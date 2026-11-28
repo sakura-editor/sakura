@@ -38,6 +38,7 @@
 #include "window/EditorTestSuite.hpp"
 #include "util/os/MockBcrypt.hpp"
 #include "util/os/MockKernel32.hpp"
+#include "util/os/MockOle32.hpp"
 #include "util/os/MockUser32.hpp"
 
 #include <fstream>
@@ -1488,6 +1489,38 @@ TEST_F(Kernel32, OpenExisting103)
 	EXPECT_CALL(*pKernel32, CreateFileW(_, dwDesiredAccess, dwShareMode, nullptr, OPEN_EXISTING, 0, nullptr))
 		.WillOnce(testing::Throw(std::system_error(ERROR_NOT_FOUND, std::system_category())));		// 指定ファイル作成失敗
 	EXPECT_THROW(FileHandle::OpenExisting(fileName, dwDesiredAccess, dwShareMode), std::system_error);
+}
+
+/*!
+ * Ole32のAPI呼出テスト
+ */
+struct Ole32 : public ::testing::Test {
+	using Target = ::Ole32;
+
+	void SetUp() override
+	{
+		Target::setInstance<MockOle32>();
+		pOle32 = static_cast<MockOle32*>(Target::getInstance());
+	}
+
+	void TearDown() override
+	{
+		Target::resetInstance();
+	}
+
+	MockOle32* pOle32 = nullptr;
+};
+
+TEST_F(Ole32, OleGetClipboard101)
+{
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Return(CLIPBRD_E_CANT_OPEN));
+
+	EXPECT_THAT(([] {
+			CClipboard::GetOleDataObject();
+		}),
+		ThrowsMessage<std::system_error>(StartsWith("OleGetClipboard() failed"))
+	);
 }
 
 /*!

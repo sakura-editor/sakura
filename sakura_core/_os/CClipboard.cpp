@@ -1,23 +1,35 @@
 ﻿/*! @file */
 /*
 	Copyright (C) 2008, kobake
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
-*/
+ */
 
 #include "StdAfx.h"
-#include <shellapi.h>// HDROP
 #include "_os/CClipboard.h"
 
 #include "_os/CDropTarget.h"
-#include "doc/CEditDoc.h"
+#include "basis/CEol.h"
 #include "charset/CCodeMediator.h"
 #include "charset/CCodeFactory.h"
 #include "charset/CShiftJis.h"
 #include "charset/CUtf8.h"
-#include "basis/CEol.h"
+#include "doc/CEditDoc.h"
 #include "mem/CNativeA.h"
+#include "util/os/make_system_error.hpp"
+#include "util/os/Ole32.hpp"
+
+/* static */ cxx::com_pointer<IDataObject> CClipboard::GetOleDataObject()
+{
+	cxx::com_pointer<IDataObject> pDataObject;
+	if (const auto hr = Ole32::getInstance()->OleGetClipboard(&pDataObject);
+		FAILED(hr))
+	{
+		throw cxx::make_system_error("OleGetClipboard() failed");
+	}
+	return pDataObject;
+}
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 //               コンストラクタ・デストラクタ                  //
