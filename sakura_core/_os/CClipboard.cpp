@@ -20,6 +20,8 @@
 #include "util/os/make_system_error.hpp"
 #include "util/os/Ole32.hpp"
 
+#include <set>
+
 /* static */ cxx::com_pointer<IDataObject> CClipboard::GetOleDataObject()
 {
 	cxx::com_pointer<IDataObject> pDataObject;
@@ -29,6 +31,114 @@
 		throw cxx::make_system_error("OleGetClipboard() failed");
 	}
 	return pDataObject;
+}
+
+/* static */ SCopiedText CClipboard::GetCopiedText(
+	LPDATAOBJECT pDataObject
+)
+{
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!pDataObject) throw std::invalid_argument("pDataObject is required.");
+
+	const auto formats = GetAvailableClipFormats(pDataObject);
+
+	const auto isDataAvailable = [&pDataObject, &formats](CLIPFORMAT cfFormat) {
+		return
+			formats.contains(cfFormat) &&
+			IsDataAvailable(pDataObject, cfFormat);
+	};
+
+	const auto bColumnSelect = isDataAvailable(CDataObject::cfColumnSelect);
+
+	const auto bLineSelect = std::ranges::any_of(std::array{ CDataObject::cfLineSelect2, CDataObject::cfLineSelect1 }, isDataAvailable);
+
+	std::wstring buffer;
+
+	STGMEDIUM me = {};
+
+	FORMATETC fe{};
+	fe.ptd = nullptr;
+	fe.dwAspect = DVASPECT_CONTENT;
+	fe.lindex = -1;
+	fe.tymed = TYMED_HGLOBAL;
+
+	if (isDataAvailable(CF_TEXT))
+	{
+		fe.cfFormat = CF_LOCALE;
+
+		const auto lcidJaJP = MAKELCID(MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN), SORT_DEFAULT);
+
+		LCID lcid = ::GetUserDefaultLCID();
+
+		if (isDataAvailable(CF_LOCALE) &&
+			SUCCEEDED(pDataObject->GetData(&fe, &me)))
+		{
+			auto mem = cxx::GlobalData<LCID>{ me.hGlobal };
+			lcid = mem.value();
+			mem.release();
+
+			// IDataObjectが確保したストレージを解放する
+			::ReleaseStgMedium(&me);
+		}
+
+		fe.cfFormat = CF_TEXT;
+
+		// CF_LOCALEが存在しない、または、ロケールが日本語の場合
+		if (lcidJaJP == lcid &&
+			SUCCEEDED(pDataObject->GetData(&fe, &me)))
+		{
+			auto mem = cxx::GlobalString{ me.hGlobal };
+			if (auto convResult = CCodeFactory::LoadFromCode(ECodeType::CODE_SJIS, mem.string());
+				RESULT_FAILURE != convResult.result)
+			{
+				buffer = std::move(convResult.destination);
+			}
+			mem.release();
+
+			// IDataObjectが確保したストレージを解放する
+			::ReleaseStgMedium(&me);
+		}
+	}
+
+	fe.cfFormat = CDataObject::cfSakuraClip;
+
+	// CF_TEXTを取得できなかった、かつ、独自形式が存在する場合
+	if (buffer.empty() &&
+		isDataAvailable(CDataObject::cfSakuraClip) &&
+		SUCCEEDED(pDataObject->GetData(&fe, &me)))
+	{
+		auto mem = cxx::GlobalSakura{ me.hGlobal };
+		buffer = mem.wstring();
+		mem.release();
+
+		// IDataObjectが確保したストレージを解放する
+		::ReleaseStgMedium(&me);
+	}
+
+	fe.cfFormat = CF_UNICODETEXT;
+
+	// CF_TEXTも独自形式も取得できなかった場合
+	if (buffer.empty() &&
+		SUCCEEDED(pDataObject->GetData(&fe, &me)))
+	{
+		auto mem = cxx::GlobalWString{ me.hGlobal };
+		auto wstr = mem.wstring();
+		if (auto convResult = CCodeFactory::LoadFromCode(ECodeType::CODE_UTF16LE, std::string_view{ LPCSTR(wstr.c_str()), wstr.length() * sizeof(WCHAR) });
+			RESULT_FAILURE != convResult.result)
+		{
+			buffer = std::move(convResult.destination);
+		}
+		mem.release();
+
+		// IDataObjectが確保したストレージを解放する
+		::ReleaseStgMedium(&me);
+	}
+
+	return SCopiedText{
+		std::move(buffer),
+		bColumnSelect,
+		bLineSelect
+	};
 }
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //

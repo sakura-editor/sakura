@@ -29,6 +29,8 @@
 #include "apiwrap/CommonControl.h"
 #include "_os/CClipboard.h"
 
+#include <system_error>
+
 /** 切り取り(選択範囲をクリップボードにコピーして削除)
 
 	@date 2007.11.18 ryoji 「選択なしでコピーを可能にする」オプション処理追加
@@ -189,14 +191,30 @@ void CViewCommander::Command_PASTE( int option )
 		sEdit.m_bEnableLineModePaste && (mode & DisableLineModePaste) != DisableLineModePaste;
 
 	// クリップボードからデータを取得 -> clipData, bColumnSelect
-	std::wstring	clipData;
-	bool		bColumnSelect;
-	bool		bLineSelect = false;
-
-	if( !m_pCommanderView->MyGetClipboardData( clipData, &bColumnSelect, bLineSelectOption ? &bLineSelect: nullptr ) ){
+	cxx::com_pointer<IDataObject> pDataObject = nullptr;
+	try
+	{
+		pDataObject = CClipboard::GetOleDataObject();
+	}
+	catch (const std::system_error&)
+	{
 		ErrorBeep();
 		return;
 	}
+
+	auto copiedText = CClipboard::GetCopiedText(pDataObject);
+
+	if (!copiedText) return;
+
+	const auto bColumnSelect =
+		bAutoColumnPaste &&
+		copiedText.bColumnSelect;
+
+	const auto bLineSelect =
+		bLineSelectOption &&
+		copiedText.bLineSelect;
+
+	auto clipData{ std::move(copiedText.text) };
 
 	// クリップボードデータ取得 -> pszText, nTextLen
 	size_t nTextLen = clipData.size();

@@ -63,6 +63,27 @@ struct StdWStringBuffer : public IWBuffer {
 	std::wstring* wstr;
 };
 
+struct SCopiedText {
+	SCopiedText() = default;
+
+	SCopiedText(
+		std::wstring&& text_,
+		bool bColumnSelect_,
+		bool bLineSelect_
+	)
+		: text(std::move(text_))
+		, bColumnSelect(bColumnSelect_)
+		, bLineSelect( bLineSelect_ )
+	{
+	}
+
+	explicit operator bool() const noexcept { return !text.empty(); }
+
+	std::wstring text;
+	bool bColumnSelect = false;
+	bool bLineSelect = false;
+};
+
 //!サクラエディタ用クリップボードクラス。後々はこの中で全てのクリップボードAPIを呼ばせたい。
 class CClipboard{
 private:
@@ -70,6 +91,10 @@ private:
 
 public:
 	static cxx::com_pointer<IDataObject> GetOleDataObject();
+
+	static SCopiedText GetCopiedText(
+		LPDATAOBJECT pDataObject
+	);
 
 	//コンストラクタ・デストラクタ
 	explicit CClipboard(HWND hwnd); //!< コンストラクタ内でクリップボードが開かれる
