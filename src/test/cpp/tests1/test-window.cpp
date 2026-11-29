@@ -3572,6 +3572,10 @@ TEST_F(EditWndTest, DropTarget002)
 	//1回目はDragLeaveでキャンセルさせる
 	EXPECT_HRESULT_EQ(target->DragLeave(), S_OK);
 
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.WillOnce(Return(0));
+
 	//DragEnter～DragOverを実行させる(2回目)
 	dwEffect = DROPEFFECT_COPY | DROPEFFECT_LINK;
 	EXPECT_HRESULT_EQ(target->DragEnter(hDrop, dwKeyState, pt, &dwEffect), S_OK);
