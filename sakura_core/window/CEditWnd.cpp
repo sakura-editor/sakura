@@ -256,6 +256,31 @@ bool CDropTargetWnd::AttachDropTarget<CEditWnd>(
 	CEditWnd* pThis
 );
 
+/*!
+ * @brief WM_NCCREATEハンドラ
+ *
+ * CreateWindowEx()がウィンドウを作成するときに送られます。
+ * ウィンドウ作成を中止する場合はfalseを返します。
+ *
+ * @retval true  ウィンドウ作成を続行する
+ * @retval false ウィンドウ作成を中止する
+ */
+bool CEditWnd_OnNCCreate(HWND hWnd, LPCREATESTRUCT)
+{
+	bool bRet = false;
+
+	// 編集ウィンドウ数の上限チェック
+	if (GetDllShareData().m_sNodes.m_nEditArrNum < MAX_EDITWINDOWS) {
+		bRet = true;
+	}
+	else {
+		// "編集ウィンドウ数の上限は%dです。\nこれ以上は同時に開けません。"
+		OkMessage(hWnd, LS(STR_MAXWINDOW), MAX_EDITWINDOWS);
+	}
+
+	return bRet;
+}
+
 //	/* メッセージループ */
 //	DWORD MessageLoop_Thread( DWORD pCEditWndObject );
 
@@ -266,8 +291,16 @@ LRESULT CALLBACK CEditWndProc(
 	LPARAM	lParam 	// second message parameter
 )
 {
-	CEditWnd* pcWnd = ( CEditWnd* )::GetWindowLongPtr( hwnd, GWLP_USERDATA );
-	if( pcWnd ){
+	const auto hWnd = hwnd;
+
+	if (WM_NCCREATE == uMsg) {
+		return HANDLE_WM_NCCREATE(hWnd, wParam, lParam, CEditWnd_OnNCCreate);
+	}
+
+	using CEditWndPtr = CEditWnd*;
+	if (auto pcWnd = CEditWndPtr(::GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+		pcWnd)
+	{
 		return pcWnd->DispatchEvent( hwnd, uMsg, wParam, lParam );
 	}
 	return ::DefWindowProc( hwnd, uMsg, wParam, lParam );
@@ -670,12 +703,6 @@ HWND CEditWnd::CreateMainWnd(
 
 	// ウィンドウ毎にアクセラレータテーブルを作成する
 	CreateAccelTbl();
-
-	//ウィンドウ数制限
-	if( m_pShareData->m_sNodes.m_nEditArrNum >= MAX_EDITWINDOWS ){	//最大値修正	//@@@ 2003.05.31 MIK
-		OkMessage( nullptr, LS(STR_MAXWINDOW), MAX_EDITWINDOWS );
-		return nullptr;
-	}
 
 	// グループIDを取得
 	int nGroup = CCommandLine::getInstance()->GetGroupId();

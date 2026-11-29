@@ -85,6 +85,13 @@ void extract_zip_resource(WORD id, const std::optional<std::filesystem::path>& o
 
 void MacroError(BSTR Description, BSTR Source, void *Data);
 
+LRESULT CALLBACK CEditWndProc(
+	HWND	hwnd,	// handle of window
+	UINT	uMsg,	// message identifier
+	WPARAM	wParam,	// first message parameter
+	LPARAM	lParam 	// second message parameter
+);
+
 namespace cxx {
 
 HRESULT MakeDataObject(
@@ -1938,6 +1945,29 @@ TEST_F(EditWndTest, DISABLED_OnSetFocus101)	// パラメーター不正の考慮
 {
 	HWND hWndEdit = nullptr;
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, WM_SETFOCUS, 0L, 0L), IsFalse());
+}
+
+TEST_F(EditWndTest, OnNcCreate001)
+{
+	HWND hWndEdit = nullptr;
+	EXPECT_TRUE(CEditWndProc(hWndEdit, WM_NCCREATE, 0L, 0L));
+}
+
+TEST_F(EditWndTest, OnNcCreate101)
+{
+	// 開いているファイルの数を上限値に設定する
+	GetDllShareData().m_sNodes.m_nEditArrNum = MAX_EDITWINDOWS;
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(strprintf(LS(STR_MAXWINDOW), MAX_EDITWINDOWS)), _, _, _))
+		.Times(1)
+		.WillOnce(Return(IDOK));
+
+	HWND hWndEdit = nullptr;
+	EXPECT_FALSE(CEditWndProc(hWndEdit, WM_NCCREATE, 0L, 0L));
+
+	// 設定を元に戻す
+	GetDllShareData().m_sNodes.m_nEditArrNum = 0;
 }
 
 TEST_F(EditWndTest, OnEnable101)
