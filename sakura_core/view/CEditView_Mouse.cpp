@@ -1837,40 +1837,15 @@ IFACEMETHODIMP CEditView::Drop(
 
 	bBoxData = m_bDragBoxData;
 
-	CLIPFORMAT cf = 0;
-
-	if (m_Formats.contains(CDataObject::cfSakuraClip)) cf = CDataObject::cfSakuraClip;
-	if (0 == cf && m_Formats.contains(CF_UNICODETEXT)) cf = CF_UNICODETEXT;
-	if (0 == cf && m_Formats.contains(CF_TEXT)) cf = CF_TEXT;
-
 	// ドロップデータの取得
-	HGLOBAL hData = GetGlobalData( pDataObject, cf );
-	if (hData == nullptr)
-		return E_INVALIDARG;
-	LPVOID pData = ::GlobalLock( hData );
-	SIZE_T nSize = ::GlobalSize( hData );
-	if( cf == CClipboard::GetSakuraFormat() ){
-		using LengthField = CClipboard::SAKURAClipW_LengthFieldType;
-		if( nSize > sizeof(LengthField) ){
-			const auto nStoredLength = *(LengthField*)pData;
-			const SIZE_T nMaxLength = (nSize - sizeof(LengthField)) / sizeof(wchar_t);
-			wchar_t* pszData = (wchar_t*)((BYTE*)pData + sizeof(LengthField));
-			cmemBuf.SetString( pszData, (nStoredLength <= 0)? 0: t_min( (SIZE_T)nStoredLength, nMaxLength ) );	// 途中のNUL文字も含める
-		}
-	}else if( cf == CF_UNICODETEXT ){
-		cmemBuf.SetString( (wchar_t*)pData, wcsnlen( (wchar_t*)pData, nSize / sizeof(wchar_t) ) );
-	}else{
-		CNativeA binary;
-		binary.SetString((char*)pData, nSize / sizeof(char));
-		auto pcCodeBase = std::unique_ptr<CCodeBase>(CCodeFactory::CreateCodeBase(ECodeType::CODE_SJIS, 0));
-		pcCodeBase->CodeToUnicode(*binary._GetMemory(), &cmemBuf);
-	}
+	auto copiedText = CClipboard::GetCopiedText(pDataObject);
+
+	if (!copiedText) return E_INVALIDARG;
+
+	cmemBuf.SetString(copiedText.text.c_str(), copiedText.text.length());
 
 	// アンドゥバッファの準備
-	if( nullptr == m_cCommander.GetOpeBlk() ){
-		m_cCommander.SetOpeBlk(new COpeBlk);
-	}
-	m_cCommander.GetOpeBlk()->AddRef();
+	auto undoBuffer = GetDocEditor().AllocUndoBuffer();
 
 	/* 移動の場合、位置関係を算出 */
 	if( bMove ){
@@ -2058,14 +2033,8 @@ IFACEMETHODIMP CEditView::Drop(
 	}
 	GetSelectionInfo().DrawSelectArea();
 
-	/* アンドゥバッファの処理 */
-	SetUndoBuffer();
-
-	::GlobalUnlock( hData );
-	// 2004.07.12 fotomo/もか メモリリークの修正
-	if( 0 == (GMEM_LOCKCOUNT & ::GlobalFlags(hData)) ){
-		::GlobalFree( hData );
-	}
+	// アンドゥバッファの後始末
+	undoBuffer = nullptr;
 
 	return S_OK;
 }
@@ -2361,15 +2330,14 @@ void CEditView::DragSelection()
 		// 移動範囲を削除する
 		// ドロップ先が移動を処理したが自ドキュメントにここまで変更が無い
 		// →ドロップ先は外部のウィンドウである
-		if (!GetCommander().GetOpeBlk()) {
-			GetCommander().SetOpeBlk(new COpeBlk);
-		}
-		GetCommander().GetOpeBlk()->AddRef();
+
+		// アンドゥバッファの準備
+		auto undoBuffer = GetDocEditor().AllocUndoBuffer();
 
 		// 選択範囲を削除
 		DeleteData(true);
 
-		// アンドゥバッファの処理
-		SetUndoBuffer();
+		// アンドゥバッファの後始末
+		undoBuffer = nullptr;
 	}
 }

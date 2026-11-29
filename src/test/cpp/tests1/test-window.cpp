@@ -2785,6 +2785,362 @@ TEST_F(EditWndTest, DISABLED_Command_OPEN_POWERSHELL_AS_ADMIN001)
 }
 
 /*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * 改行コードを含まないテキスト
+ * （改行コードを含まないテキストを矩形扱いしても差は出ない。）
+ */
+TEST_F(EditWndTest, Command_PASTE001)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto data = CDataObject::make_instance(L"テスト", false);	// 通常のテキスｔ
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	const auto hWnd = pcEditWnd->GetHwnd();
+	FORWARD_WM_PASTE(hWnd, pcEditWnd->DispatchEvent);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n33\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * 改行コードを含むテキスト
+ */
+TEST_F(EditWndTest, Command_PASTE002)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト\r\nテスト2\r\n33\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * 矩形テキスト（改行コードを含む）
+ */
+TEST_F(EditWndTest, Command_PASTE003)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", true);	// 矩形テキスト
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n3テスト3\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * ラインモード貼り付け
+ */
+TEST_F(EditWndTest, Command_PASTE004)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	cxx::com_pointer<IDataObject> data;
+	EXPECT_HRESULT_SUCCEEDED(::SHCreateDataObject(
+        nullptr, 0, nullptr, nullptr,
+        IID_PPV_ARGS(&data)));
+
+	{
+		auto mem = cxx::GlobalWString{ L"テスト" };
+
+		FORMATETC fe{ CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+
+		STGMEDIUM me{};
+		me.tymed = TYMED_HGLOBAL;
+		me.hGlobal = mem.release();
+
+		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
+	}
+
+	{
+		auto mem = cxx::GlobalData<BYTE>{ 1 };
+
+		FORMATETC fe{ CDataObject::cfLineSelect2, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+
+		STGMEDIUM me{};
+		me.tymed = TYMED_HGLOBAL;
+		me.hGlobal = mem.release();
+
+		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
+	}
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\nテスト\r\n22\r\n33\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * 改行コード変換
+ */
+TEST_F(EditWndTest, Command_PASTE005)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	cxx::com_pointer<IDataObject> data;
+	EXPECT_HRESULT_SUCCEEDED(::SHCreateDataObject(
+        nullptr, 0, nullptr, nullptr,
+        IID_PPV_ARGS(&data)));
+
+	{
+		auto mem = cxx::GlobalSakura{ L"テスト\nテスト" };
+
+		FORMATETC fe{ CDataObject::cfSakuraClip, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+
+		STGMEDIUM me{};
+		me.tymed = TYMED_HGLOBAL;
+		me.hGlobal = mem.release();
+
+		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
+	}
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	// 改行コード変換のモード
+	const auto bConvertEOLPaste_Old = GetDllShareData().m_Common.m_sEdit.m_bConvertEOLPaste;
+
+	GetDllShareData().m_Common.m_sEdit.m_bConvertEOLPaste = true;
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト\r\nテスト2\r\n33\r\n"));
+
+	GetDllShareData().m_Common.m_sEdit.m_bConvertEOLPaste = bConvertEOLPaste_Old;
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * SJISテキストの貼り付け
+ */
+TEST_F(EditWndTest, Command_PASTE006)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	cxx::com_pointer<IDataObject> data;
+	EXPECT_HRESULT_SUCCEEDED(::SHCreateDataObject(
+        nullptr, 0, nullptr, nullptr,
+        IID_PPV_ARGS(&data)));
+
+	{
+		auto mem = cxx::GlobalData<LCID>{ 4 };
+
+		const auto lcidJaJP = MAKELCID(MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN), SORT_DEFAULT);
+		mem.SetValue(lcidJaJP);
+
+		FORMATETC fe{ CF_LOCALE, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+
+		STGMEDIUM me{};
+		me.tymed = TYMED_HGLOBAL;
+		me.hGlobal = mem.release();
+
+		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
+	}
+
+	{
+		auto mem = cxx::GlobalString{ "テスト" };
+
+		FORMATETC fe{ CF_TEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+
+		STGMEDIUM me{};
+		me.tymed = TYMED_HGLOBAL;
+		me.hGlobal = mem.release();
+
+		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
+	}
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n33\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * クリップボードからデータを取得できない
+ */
+TEST_F(EditWndTest, Command_PASTE101)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto data = CDataObject::make_instance(L"テスト", false);	// 通常のテキスｔ
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Return(CLIPBRD_E_CANT_OPEN));
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：矩形貼り付け(クリップボードから貼り付け)
+ */
+TEST_F(EditWndTest, Command_PASTEBOX001)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", true);	// 矩形テキスト
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	ExecEditorCommand(F_PASTEBOX);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n3テスト3\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
+ * コマンド：矩形貼り付け(クリップボードから貼り付け)
+ */
+TEST_F(EditWndTest, Command_PASTEBOX002)
+{
+	Ole32::setInstance<MockOle32>();
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	ExecEditorCommand(F_PASTEBOX);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト\r\nテスト2\r\n33\r\n"));
+
+	Ole32::resetInstance();
+}
+
+/*!
  * コマンド：プロファイルマネージャ
  */
 TEST_F(EditWndTest, Command_PROFILEMGR101)
@@ -2918,6 +3274,21 @@ TEST_F(EditWndTest, Command_TAGJUMP001)
 
 	// タグジャンプ発動
 	ExecEditorCommand(F_TAGJUMP);
+}
+
+/*!
+ * コマンド：タグジャンプ(行から読んだジャンプ先へ飛べないとき)
+ *
+ * カーソルの行の :HWND: のタグを読み、そのウィンドウが無いので、
+ * 移動せずに false を返す。
+ */
+TEST_F(EditWndTest, Command_TAGJUMP101)
+{
+	ResetText(L":HWND:[00000000]無題1(3,1): x\n", CLogicPoint(0, 0));
+
+	auto& cCommander = pcEditWnd->GetActiveView().GetCommander();
+	EXPECT_THAT(cCommander.Command_TagJumpNoMessage(false), IsFalse());
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 0));
 }
 
 /*!
@@ -3556,6 +3927,10 @@ TEST_F(EditWndTest, DropTarget002)
 
 	//1回目はDragLeaveでキャンセルさせる
 	EXPECT_HRESULT_EQ(target->DragLeave(), S_OK);
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.WillOnce(Return(0));
 
 	//DragEnter～DragOverを実行させる(2回目)
 	dwEffect = DROPEFFECT_COPY | DROPEFFECT_LINK;
@@ -7009,6 +7384,49 @@ TEST_F(EditWndTest, DISABLED_Timeout101)
 		std::unique_lock lock(mutex);
 		condition.wait_for(lock, st, std::chrono::seconds(31), [] { return false; });
 	});
+}
+
+/*!
+ * アンドゥバッファのテスト
+ *
+ * 旧式のテスト
+ */
+TEST_F(EditWndTest, UndoBuffer001)
+{
+	auto& view = GetActiveView();
+
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
+
+	if (!view.GetCommander().GetOpeBlk()) {
+		view.GetCommander().SetOpeBlk(new COpeBlk);
+	}
+	view.GetCommander().GetOpeBlk()->AddRef();
+
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), NotNull());
+
+	view.SetUndoBuffer();
+
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
+}
+
+/*!
+ * アンドゥバッファのテスト
+ *
+ * 新方式のテスト
+ */
+TEST_F(EditWndTest, UndoBuffer002)
+{
+	auto& view = GetActiveView();
+
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
+
+	auto undoBuffer = GetDocEditor().AllocUndoBuffer();
+
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), NotNull());
+
+	undoBuffer = nullptr;
+
+	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
 }
 
 TEST(CDiffManager, test001)
