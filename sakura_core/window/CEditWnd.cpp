@@ -721,9 +721,6 @@ HWND CEditWnd::CreateMainWnd(
 		return hWnd;
 	}
 
-	//コモンコントロール初期化
-	MyInitCommonControls();
-
 	//イメージ、ヘルパなどの作成
 	m_cMenuDrawer.Create(GetAppInstance(), hWnd, &GetIcons());
 	m_cToolbar.Create(&GetIcons());
