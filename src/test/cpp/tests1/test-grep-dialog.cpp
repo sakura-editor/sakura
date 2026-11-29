@@ -16,6 +16,7 @@
 #include "config/app_constants.h"
 
 #include <initializer_list>
+#include <tuple>
 
 namespace grep_test {
 
@@ -1248,6 +1249,79 @@ TEST_F(GrepDialogTest, FromThisTextAccepted)
 	EXPECT_THAT(Contains(GetDocumentText(), L"a.txt"), IsFalse());
 	EXPECT_THAT(checkedOnOpen, IsTrue());
 	EXPECT_THAT(fileAfterUncheck, StrEq(L"*.*"));
+}
+
+/*!
+	OK が入力の誤りで拒否されたら、文字コード・結果の出力・出力形式・出力のオプション・除外の正規表現を
+	共有設定に書かない(その後キャンセルで閉じても、ダイアログを開いたときの値のまま)
+*/
+TEST_F(GrepDialogTest, RejectedOkKeepsSavedSettings)
+{
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	using Settings = std::tuple<ECodeType, int, int, bool, bool, bool, bool>;
+	const auto fields = [&search]() {
+		return std::tie(search.m_nGrepCharSet, search.m_nGrepOutputLineType, search.m_nGrepOutputStyle,
+			search.m_bGrepOutputFileOnly, search.m_bGrepOutputBaseFolder, search.m_bGrepSeparateFolder,
+			search.m_bGrepExceptFileRegexp);
+	};
+	const Settings saved = fields();
+	const Settings initial(CODE_AUTODETECT, 1, 1, false, false, false, false);
+	fields() = initial;
+
+	const auto shown = RejectGrepDialog([this](HWND hDlg) {
+		SetConditions(hDlg, L"HIT", L"*.txt");
+		SetText(hDlg, IDC_COMBO_FOLDER, L"");
+		SelectCharset(hDlg, CODE_UTF8);
+		SelectOutputLineType(hDlg, IDC_RADIO_NOHIT);
+		SelectOutputStyle(hDlg, IDC_RADIO_OUTPUTSTYLE2);
+		Check(hDlg, IDC_CHECK_FILE_ONLY, true);
+		Check(hDlg, IDC_CHECK_BASE_PATH, true);
+		Check(hDlg, IDC_CHECK_SEP_FOLDER, true);
+		Check(hDlg, IDC_CHK_EXCLUDE_FILE_REGEXP, true);
+	});
+	const Settings after = fields();
+	fields() = saved;	// 後続のテストのために戻す
+
+	EXPECT_THAT(shown, Eq(std::wstring(LS(STR_DLGGREP4))));
+	EXPECT_THAT(after, Eq(initial));
+}
+
+/*!
+	「編集中のテキストから検索」で OK が入力の誤り(正しくない正規表現)で拒否されたとき、
+	チェックを外すと、チェックを入れる前のファイル・フォルダー・除外の値が欄に戻る
+*/
+TEST_F(GrepDialogTest, FromThisTextRestoresFieldsAfterRejectedOk)
+{
+	auto& dlg = pcEditWnd->m_cDlgGrep;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Return(IDOK));
+	std::wstring file;
+	std::wstring folderText;
+	std::wstring excludeFile;
+	std::wstring excludeFolder;
+	dialog::ModalDialogCloser closer(L"Grep", [&](HWND hDlg) {
+		SetConditions(hDlg, L"(", L"*.txt");
+		SetText(hDlg, IDC_COMBO_EXCLUDE_FILE, L"*.bak");
+		SetText(hDlg, IDC_COMBO_EXCLUDE_FOLDER, L"tmp");
+		Check(hDlg, IDC_CHK_REGULAREXP, true);
+		Check(hDlg, IDC_CHK_FROMTHISTEXT, true);
+		SendDlgCommand(hDlg, IDC_CHK_FROMTHISTEXT);
+		SendDlgCommand(hDlg, IDOK);
+		Check(hDlg, IDC_CHK_FROMTHISTEXT, false);
+		SendDlgCommand(hDlg, IDC_CHK_FROMTHISTEXT);
+		file = GetText(hDlg, IDC_COMBO_FILE);
+		folderText = GetText(hDlg, IDC_COMBO_FOLDER);
+		excludeFile = GetText(hDlg, IDC_COMBO_EXCLUDE_FILE);
+		excludeFolder = GetText(hDlg, IDC_COMBO_EXCLUDE_FOLDER);
+		SendDlgCommand(hDlg, IDCANCEL);
+	});
+	FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_DIALOG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+	dlg.m_bFromThisText = FALSE;	// 後続のテストのために戻す
+
+	EXPECT_THAT(file, StrEq(L"*.txt"));
+	EXPECT_THAT(folderText, StrEq(folder.Path().native()));
+	EXPECT_THAT(excludeFile, StrEq(L"*.bak"));
+	EXPECT_THAT(excludeFolder, StrEq(L"tmp"));
 }
 
 } // namespace grep_test
