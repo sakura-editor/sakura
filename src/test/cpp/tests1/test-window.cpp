@@ -1954,8 +1954,16 @@ TEST_F(EditWndTest, OnEnable101)
 
 TEST_F(EditWndTest, OnSetText101)
 {
+	const auto bEditWndChanging_Old = GetDllShareData().m_sFlags.m_bEditWndChanging;
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = true;
+
 	HWND hWndEdit = nullptr;
-	pcEditWnd->DispatchEvent(hWndEdit, WM_SETTEXT, 0L, LPARAM(L"title-from-test"));
+	FORWARD_WM_SETTEXT(hWndEdit, L"title-from-test", pcEditWnd->DispatchEvent);
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = bEditWndChanging_Old;
+
+	FORWARD_WM_SETTEXT(hWndEdit, L"title-from-test", pcEditWnd->DispatchEvent);
 }
 
 TEST_F(EditWndTest, DISABLED_OnClose101)	// パラメーター不正の考慮がないので呼べない
@@ -2086,6 +2094,19 @@ TEST_F(EditWndTest, OnTimer101)
 {
 	HWND hWndEdit = nullptr;
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, WM_TIMER, 2 /* IDT_EDITCHECK */, 0L), IsFalse());
+}
+
+// #define IDT_CAPTION		457
+TEST_F(EditWndTest, OnTimer_IDT_CAPTION101)
+{
+	const auto bEditWndChanging_Old = GetDllShareData().m_sFlags.m_bEditWndChanging;
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = false;
+
+	HWND hWndEdit = nullptr;
+	FORWARD_WM_TIMER(hWndEdit, 457 /* IDT_CAPTION */, pcEditWnd->DispatchEvent);
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = bEditWndChanging_Old;
 }
 
 TEST_F(EditWndTest, OnExitMenuLoop101)

@@ -293,8 +293,6 @@ CEditWnd::~CEditWnd()
 	CColorStrategyPool::resetInstance();
 	CFigureManager::resetInstance();
 
-	delete[] m_pszLastCaption;
-
 	m_hWnd = nullptr;
 }
 
@@ -2168,11 +2166,13 @@ LRESULT CEditWnd::DispatchEvent(
 	case WM_SETTEXT:
 		// 編集ウィンドウ切替中（タブまとめ時）はタイトルバーのアクティブ／非アクティブ状態をできるだけ変更しないように（２）	// 2007.04.03 ryoji
 		// タイマーを使用してタイトルの変更を遅延する
-		if( m_pShareData->m_sFlags.m_bEditWndChanging ){
-			delete[] m_pszLastCaption;
-			m_pszLastCaption = new WCHAR[ ::wcslen((LPCWSTR)lParam) + 1 ];
-			::wcscpy( m_pszLastCaption, (LPCWSTR)lParam );	// 変更後のタイトルを記憶しておく
-			::SetTimer( GetHwnd(), IDT_CAPTION, 50, nullptr );
+		if (const auto pszNewCaption = LPCWSTR(lParam);
+			lParam &&
+			!IS_INTRESOURCE(lParam) &&
+			m_pShareData->m_sFlags.m_bEditWndChanging)
+		{
+			m_LastCaption = pszNewCaption;	// 変更後のタイトルを記憶しておく
+			::SetTimer(hWnd, IDT_CAPTION, 50, nullptr);
 			return 0L;
 		}
 		::KillTimer( GetHwnd(), IDT_CAPTION );	// タイマーが残っていたら削除する（遅延タイトルを破棄）
@@ -3021,11 +3021,16 @@ LRESULT CEditWnd::OnTimer( WPARAM wParam, [[maybe_unused]] LPARAM lParam )
 */
 void CEditWnd::OnCaptionTimer() const
 {
+	const auto hWnd = GetHwnd();
+
 	// 編集画面の切替（タブまとめ時）が終わっていたらタイマーを終了してタイトルバーを更新する
 	// まだ切替中ならタイマー継続
-	if( !m_pShareData->m_sFlags.m_bEditWndChanging ){
-		::KillTimer( GetHwnd(), IDT_CAPTION );
-		::SetWindowText( GetHwnd(), m_pszLastCaption );
+	if (!m_pShareData->m_sFlags.m_bEditWndChanging) {
+		// タイマーを止める
+		::KillTimer(hWnd, IDT_CAPTION);
+
+		// タイトルバーを更新する
+		apiwrap::SetWindowTextW(hWnd, m_LastCaption);
 	}
 }
 
