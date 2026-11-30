@@ -322,6 +322,13 @@ CEditWnd::CEditWnd()
 	m_pcEditView = m_pcEditViewArr[0].get();
 
 	InitMenubarMessageFont();
+
+	SelectCharWidthCache(CWM_FONT_MINIMAP, CWM_CACHE_LOCAL); // Init
+	InitCharWidthCache(m_pcViewFontMiniMap->GetLogfont(), CWM_FONT_MINIMAP);
+	SelectCharWidthCache(CWM_FONT_EDIT, GetLogfontCacheMode());
+
+	SelectCharWidthCache(CWM_FONT_EDIT, GetLogfontCacheMode());
+	InitCharWidthCache(GetLogfont());
 }
 
 CEditWnd::~CEditWnd()
@@ -753,11 +760,6 @@ HWND CEditWnd::CreateMainWnd(
 
 	// プラグインコマンドを登録する
 	RegisterPluginCommand();
-
-	SelectCharWidthCache( CWM_FONT_MINIMAP, CWM_CACHE_LOCAL ); // Init
-	InitCharWidthCache( m_pcViewFontMiniMap->GetLogfont(), CWM_FONT_MINIMAP );
-	SelectCharWidthCache( CWM_FONT_EDIT, GetLogfontCacheMode() );
-	InitCharWidthCache( GetLogfont() );
 
 	// -- -- -- -- 子ウィンドウ作成 -- -- -- -- //
 
