@@ -738,6 +738,97 @@ void CDlgGrep::SetDataFromThisText( bool bChecked )
 	return;
 }
 
+namespace {
+
+/*!
+	入力の確認で戻るとき、ファイル・フォルダー・除外の値を GetData() に入る前の値に戻す
+
+	「編集中のテキストから検索」のチェックを入れたとき、欄の値をこれらに退避している。
+	GetData() はこれらを :HWND: などで上書きするので、戻さないと、チェックを外しても元の値が欄に戻らない。
+*/
+class CGrepDialogPathsRestorer {
+public:
+	explicit CGrepDialogPathsRestorer( CDlgGrep& dlg ) noexcept
+		: m_dlg( dlg )
+		, m_szFile( dlg.m_szFile )
+		, m_szFolder( dlg.m_szFolder )
+		, m_szExcludeFile( dlg.m_szExcludeFile )
+		, m_szExcludeFolder( dlg.m_szExcludeFolder )
+	{
+	}
+	CGrepDialogPathsRestorer( const CGrepDialogPathsRestorer& ) = delete;
+	CGrepDialogPathsRestorer& operator = ( const CGrepDialogPathsRestorer& ) = delete;
+	CGrepDialogPathsRestorer( CGrepDialogPathsRestorer&& ) = delete;
+	CGrepDialogPathsRestorer& operator = ( CGrepDialogPathsRestorer&& ) = delete;
+	~CGrepDialogPathsRestorer() noexcept
+	{
+		if( !m_bAccepted ){
+			m_dlg.m_szFile = m_szFile;
+			m_dlg.m_szFolder = m_szFolder;
+			m_dlg.m_szExcludeFile = m_szExcludeFile;
+			m_dlg.m_szExcludeFolder = m_szExcludeFolder;
+		}
+	}
+
+	//! 入力の確認がすべて通った。値を戻さない
+	void Accept() noexcept { m_bAccepted = true; }
+
+private:
+	CDlgGrep&		m_dlg;
+	SFilePathLong	m_szFile;
+	SFilePathLong	m_szFolder;
+	SFilePathLong	m_szExcludeFile;
+	SFilePathLong	m_szExcludeFolder;
+	bool			m_bAccepted = false;
+};
+
+/*!
+	Grep ダイアログの入力を共有設定と履歴に書く。入力の確認がすべて通った後に呼ぶ
+*/
+void SaveGrepDialogToShareData( const CDlgGrep& dlg, CommonSetting_Search& sSearch )
+{
+	sSearch.m_nGrepCharSet = dlg.m_nGrepCharSet;			// 文字コード自動判別
+	sSearch.m_nGrepOutputLineType = dlg.m_nGrepOutputLineType;	// 行を出力/該当部分/否マッチ行 を出力
+	sSearch.m_nGrepOutputStyle = dlg.m_nGrepOutputStyle;	// Grep: 出力形式
+	sSearch.m_bGrepOutputFileOnly = dlg.m_bGrepOutputFileOnly;
+	sSearch.m_bGrepOutputBaseFolder = dlg.m_bGrepOutputBaseFolder;
+	sSearch.m_bGrepSeparateFolder = dlg.m_bGrepSeparateFolder;
+	sSearch.m_bGrepExceptFileRegexp = dlg.m_bGrepExceptFileRegexp;
+
+//@@@ 2002.2.2 YAZAKI CShareData.AddToSearchKeyArr()追加に伴う変更
+	/* 検索文字列 */
+	if( 0 < dlg.m_strText.size() ){
+		if( dlg.m_strText.size() < _MAX_PATH ){
+			CSearchKeywordManager().AddToSearchKeyArr( dlg.m_strText.c_str() );
+			sSearch.m_sSearchOption = dlg.m_sSearchOption;		// 検索オプション
+		}
+	}else{
+		// 2014.07.01 空キーも登録する
+		CSearchKeywordManager().AddToSearchKeyArr( L"" );
+	}
+
+	// この編集中のテキストから検索する場合、履歴に残さない	Uchi 2008/5/23
+	// 2016.03.08 Moca 「このファイルから検索」の場合はサブフォルダー共通設定を更新しない
+	if (!dlg.m_bFromThisText) {
+		/* 検索ファイル */
+		CSearchKeywordManager().AddToGrepFileArr( dlg.m_szFile );
+
+		/* 検索フォルダー */
+		CSearchKeywordManager().AddToGrepFolderArr( dlg.m_szFolder );
+
+		/* 除外ファイル */
+		CSearchKeywordManager().AddToExcludeFileArr(dlg.m_szExcludeFile);
+
+		/* 除外フォルダー */
+		CSearchKeywordManager().AddToExcludeFolderArr(dlg.m_szExcludeFolder);
+
+		// Grep：サブフォルダーも検索
+		sSearch.m_bGrepSubFolder = dlg.m_bSubFolder;
+	}
+}
+
+} // namespace
+
 /*! ダイアログデータの取得
 	@retval TRUE  正常
 	@retval FALSE 入力エラー
@@ -799,6 +890,9 @@ int CDlgGrep::GetData( void )
 	/* 検索文字列 */
 	m_bSetText = ApiWrap::DlgItem_GetText( GetHwnd(), IDC_COMBO_TEXT, m_strText );;
 
+	// 入力の確認で戻るときは、ファイル・フォルダー・除外の値をここでの値に戻す
+	CGrepDialogPathsRestorer cPathsRestorer( *this );
+
 	/* 検索ファイル */
 	ApiWrap::DlgItem_GetText( GetHwnd(), IDC_COMBO_FILE, m_szFile, std::size(m_szFile) );
 	bool bFromThisText = IsDlgButtonCheckedBool(GetHwnd(), IDC_CHK_FROMTHISTEXT);
@@ -823,14 +917,6 @@ int CDlgGrep::GetData( void )
 	ApiWrap::DlgItem_GetText( GetHwnd(), IDC_COMBO_EXCLUDE_FILE, m_szExcludeFile, std::size(m_szExcludeFile));
 	/* 除外フォルダー */
 	ApiWrap::DlgItem_GetText( GetHwnd(), IDC_COMBO_EXCLUDE_FOLDER, m_szExcludeFolder, std::size(m_szExcludeFolder));
-
-	m_pShareData->m_Common.m_sSearch.m_nGrepCharSet = m_nGrepCharSet;			// 文字コード自動判別
-	m_pShareData->m_Common.m_sSearch.m_nGrepOutputLineType = m_nGrepOutputLineType;	// 行を出力/該当部分/否マッチ行 を出力
-	m_pShareData->m_Common.m_sSearch.m_nGrepOutputStyle = m_nGrepOutputStyle;	// Grep: 出力形式
-	m_pShareData->m_Common.m_sSearch.m_bGrepOutputFileOnly = m_bGrepOutputFileOnly;
-	m_pShareData->m_Common.m_sSearch.m_bGrepOutputBaseFolder = m_bGrepOutputBaseFolder;
-	m_pShareData->m_Common.m_sSearch.m_bGrepSeparateFolder = m_bGrepSeparateFolder;
-	m_pShareData->m_Common.m_sSearch.m_bGrepExceptFileRegexp = m_bGrepExceptFileRegexp;
 
 	// 引用符の閉じ忘れがあると、後ろに連結する除外パターンまで引用符の中に入ってしまう
 	if( CGrepEnumKeys::HasUnclosedQuote( m_szFile )
@@ -906,7 +992,6 @@ int CDlgGrep::GetData( void )
 		wcscpy( m_szFolder, szFolder );
 	}
 
-//@@@ 2002.2.2 YAZAKI CShareData.AddToSearchKeyArr()追加に伴う変更
 	/* 検索文字列 */
 	if( 0 < m_strText.size() ){
 		// From Here Jun. 26, 2001 genta
@@ -917,33 +1002,11 @@ int CDlgGrep::GetData( void )
 			return FALSE;
 		}
 		// To Here Jun. 26, 2001 genta 正規表現ライブラリ差し替え
-		if( m_strText.size() < _MAX_PATH ){
-			CSearchKeywordManager().AddToSearchKeyArr( m_strText.c_str() );
-			m_pShareData->m_Common.m_sSearch.m_sSearchOption = m_sSearchOption;		// 検索オプション
-		}
-	}else{
-		// 2014.07.01 空キーも登録する
-		CSearchKeywordManager().AddToSearchKeyArr( L"" );
 	}
 
-	// この編集中のテキストから検索する場合、履歴に残さない	Uchi 2008/5/23
-	// 2016.03.08 Moca 「このファイルから検索」の場合はサブフォルダー共通設定を更新しない
-	if (!m_bFromThisText) {
-		/* 検索ファイル */
-		CSearchKeywordManager().AddToGrepFileArr( m_szFile );
-
-		/* 検索フォルダー */
-		CSearchKeywordManager().AddToGrepFolderArr( m_szFolder );
-
-		/* 除外ファイル */
-		CSearchKeywordManager().AddToExcludeFileArr(m_szExcludeFile);
-
-		/* 除外フォルダー */
-		CSearchKeywordManager().AddToExcludeFolderArr(m_szExcludeFolder);
-
-		// Grep：サブフォルダーも検索
-		m_pShareData->m_Common.m_sSearch.m_bGrepSubFolder = m_bSubFolder;
-	}
+	// 入力の確認がすべて通った。共有設定と履歴に書くのは、ここまで来てからにする
+	cPathsRestorer.Accept();
+	SaveGrepDialogToShareData( *this, m_pShareData->m_Common.m_sSearch );
 
 	return TRUE;
 }
