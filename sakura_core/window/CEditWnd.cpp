@@ -276,6 +276,8 @@ LRESULT CALLBACK CEditWndProc(
 CEditWnd::CEditWnd()
 	: CAppMainWnd(G_AppInstance())
 {
+	wmemset(m_pszMenubarMessage, L' ', MENUBAR_MESSAGE_MAX_LEN);
+
 	const auto& cTypeConfig = GetEditDoc().m_cDocType.GetDocumentAttribute();
 	auto& cLayoutMgr = GetEditDoc().m_cLayoutMgr;
 	cLayoutMgr.SetLayoutInfo( true, false, cTypeConfig,
@@ -285,6 +287,8 @@ CEditWnd::CEditWnd()
 	// [0] - [3] まで作成・初期化していたものを[0]だけ作る。ほかは分割されるまで何もしない
 	m_pcEditViewArr[0] = std::make_unique<CEditView>();
 	m_pcEditView = m_pcEditViewArr[0].get();
+
+	InitMenubarMessageFont();
 }
 
 CEditWnd::~CEditWnd()
@@ -660,11 +664,6 @@ HWND CEditWnd::CreateMainWnd(
 )
 {
 	MY_RUNNINGTIMER( cRunningTimer, L"CEditWnd::Create" );
-
-	wmemset( m_pszMenubarMessage, L' ', MENUBAR_MESSAGE_MAX_LEN );	// null終端は不要
-
-	//	Dec. 4, 2002 genta
-	InitMenubarMessageFont();
 
 	// 2009.01.17 nasukoji	ホイールスクロール有無状態をクリア
 	ClearMouseState();
