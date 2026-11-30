@@ -888,7 +888,17 @@ DWORD CGrepAgent::DoGrep(
 	{
 		int nHwndRet = GetHwndTitle(hWndTarget, &cmemWork, szWindowName, szWindowPath, gi.cmGrepFile.GetStringPtr());
 		if( -1 == nHwndRet ){
-			cmemMessage.AppendString(L"HWND handle error.\n");
+			cmemMessage.AppendString(L"HWND handle error.\r\n");
+			if( sGrepOption.bGrepHeader ){
+				AppendResult( *pcOutput, cmemMessage );
+			}
+			cRestorer.Restore();
+			return 0;
+		}else if( 1 == nHwndRet && gi.bGrepReplace ){
+			// Grep 置換ダイアログと同じく、編集中のテキスト(:HWND:)の Grep 置換は受け付けない。
+			// 編集中のテキストは書き換えないので、検索だけをして「置換しました」と出すことになるため
+			cmemMessage.AppendString( LS(STR_DLGGREP_THISDOC_ERROR) );
+			cmemMessage.AppendString( L"\r\n" );
 			if( sGrepOption.bGrepHeader ){
 				AppendResult( *pcOutput, cmemMessage );
 			}
@@ -1078,7 +1088,7 @@ DWORD CGrepAgent::DoGrep(
 				CEditWnd::getInstance()->RedrawAllViews( pcViewDst );
 			cmemMessage.Clear();
 		}
-		nHitCount = nGrepTreeResult;
+		// 件数は DoGrepFile() が nHitCount に足している。中断しても(nGrepTreeResult が -1 でも)、見つけた数を返す
 	}else{
 		for( int nPath = 0; nPath < (int)vPaths.size(); nPath++ ){
 			SGrepOutput out{ pcOutput, pcProgress, &nHitCount, cmemMessage, cUnicodeBuffer };
@@ -1921,7 +1931,12 @@ public:
 		// 場合によっては改行ごとではないので、JIS/UTF-7での出力が一定でない可能性あり
 		out->Write(dest.GetRawPtr(), dest.GetRawLength());
 	}
-	void Close()
+	/*!
+		@brief 一時ファイルを閉じ、元のファイルと置き換える
+		@retval true	置き換えた(一致が無く、置き換えなくてよいときも)
+		@retval false	置き換えられなかった(メッセージを足した)
+	*/
+	bool Close()
 	{
 		if( nHitCount && out ){
 			out->Close();
@@ -1934,28 +1949,28 @@ public:
 					if( FALSE == ::DeleteFile( oldFile.c_str() ) ){
 						memMessage.AppendString( LS(STR_GREP_REP_ERR_DELETE) );
 						memMessage.AppendStringF( L"[%s]\r\n", oldFile.c_str());
-						return;
+						return false;
 					}
 				}
 				if( FALSE == ::MoveFile( fileName, oldFile.c_str() ) ){
 					memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
 					memMessage.AppendStringF( L"[%s]\r\n", oldFile.c_str());
-					return;
+					return false;
 				}
 			}else{
 				if( FALSE == ::DeleteFile( fileName ) ){
 					memMessage.AppendString( LS(STR_GREP_REP_ERR_DELETE) );
 					memMessage.AppendStringF( L"[%s]\r\n", fileName );
-					return;
+					return false;
 				}
 			}
 			if( FALSE == ::MoveFile( name.c_str(), fileName ) ){
 				memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
 				memMessage.AppendStringF( L"[%s]\r\n", fileName );
-				return;
+				return false;
 			}
 		}
-		return;
+		return true;
 	}
 	~CWriteData()
 	{
@@ -2008,6 +2023,7 @@ int CGrepAgent::DoGrepReplaceFile(
 	}
 	CFileLoad	cfl( type->m_encoding );	// 2012/12/18 Uchi 検査するファイルのデフォルトの文字コードを取得する様に
 	bool bBom;
+	bool bReplaced = false;	// 元のファイルを置き換えたか(一致が無く、置き換えなくてよいときも true)
 
 	try{
 		// ファイルを開く
@@ -2053,6 +2069,8 @@ int CGrepAgent::DoGrepReplaceFile(
 			if( pProgress->IsCheckTime() ){
 				/* 処理中のユーザー操作を可能にし、中断ボタン押下をチェックする */
 				if( pProgress->IsCancelRequested() ){
+					// 中断したファイルは書き換えないので、このファイルの一致は置換した数に入れない
+					*pnHitCount -= nHitCount;
 					return -1;
 				}
 				//	2003.06.23 Moca 表示設定をチェック
@@ -2060,7 +2078,12 @@ int CGrepAgent::DoGrepReplaceFile(
 				// 2002/08/30 Moca 進行状態を表示する(5MB以上)
 				if( 5000000 < cfl.GetFileSize() ){
 					grep::ShowReadPercent( pProgress, pszFile, cfl.GetPercent(), nOldPercent );
+				}else{
+					pProgress->SetFileName( pszFile );
 				}
+				// Grep(DoGrepFile())と同じく、ヒット数とフォルダーも表示する
+				pProgress->SetHitCount( *pnHitCount );
+				pProgress->SetFolder( pszFolder );
 			}
 			cOutBuffer.SetString( L"", 0 );
 			bool bOutput = true;
@@ -2134,7 +2157,7 @@ int CGrepAgent::DoGrepReplaceFile(
 
 		// ファイルを明示的に閉じるが、ここで閉じないときはデストラクタで閉じている
 		cfl.FileClose();
-		output.Close();
+		bReplaced = output.Close();
 	} // try
 	catch( const CError_FileOpen& ){
 		CNativeW str(LS(STR_GREP_ERR_FILEOPEN));
@@ -2155,5 +2178,10 @@ int CGrepAgent::DoGrepReplaceFile(
 		cmemMessage.AppendNativeData( str );
 	} // 例外処理終わり
 
+	// 書き換えなかったファイル(読み取り・一時ファイルの作成・置き換えに失敗した)の一致は、置換した数に入れない
+	if( !bReplaced ){
+		*pnHitCount -= nHitCount;
+		nHitCount = 0;
+	}
 	return nHitCount;
 }

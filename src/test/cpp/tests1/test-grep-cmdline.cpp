@@ -838,7 +838,7 @@ TEST_F(GrepCommandLineTest, LargeFile)
 TEST_F(GrepCommandLineTest, InvalidHwndTarget)
 {
 	EXPECT_THAT(Grep(L"HIT", L":HWND:0", L"X"), Eq(0u));
-	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error."), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error.\r\n"), IsTrue());	// ほかの見出しの行と同じく CRLF
 }
 
 /*!
@@ -1668,14 +1668,13 @@ TEST_F(GrepReplaceDetailTest, LargeFileFlushesBuffer)
 }
 
 /*!
-	置換に失敗したファイル(読み取り専用で消せない)は、置換した数に数えない
-
-	今は数えるので DISABLED_ にしている(#2743 の 5)。ファイルは変わらない。
+	置換に失敗したファイル(読み取り専用で消せない)は、書き換えないので、置換した数に数えない
  */
-TEST_F(GrepReplaceDetailTest, DISABLED_FailedReplaceIsNotCounted)
+TEST_F(GrepReplaceDetailTest, FailedReplaceIsNotCounted)
 {
 	folder.AddFile(L"ro.txt", "HIT\r\n", FILE_ATTRIBUTE_READONLY);
 	EXPECT_THAT(Grep(L"HIT", L"ro.txt", L"X", LR"(-GREPR="REP")"), Eq(0u));
+	EXPECT_THAT(folder.ReadFile(L"ro.txt"), Eq("HIT\r\n"));
 }
 
 /*!
@@ -2014,15 +2013,20 @@ TEST_F(GrepHwndTargetTest, StopsAtLineDataError)
 	EXPECT_THAT(hitCount, Eq(1u));
 }
 
-//! 置換(-GREPR)を指定しても、:HWND: では検索だけを行い、文書と同じ名前のファイルを書き換えない
-TEST_F(GrepHwndTargetTest, ReplaceOnlySearches)
+//! 置換(-GREPR)は、:HWND: では受け付けない(Grep 置換ダイアログと同じ)。検索せず、文書と同じ名前のファイルも書き換えない
+TEST_F(GrepHwndTargetTest, ReplaceIsRejected)
 {
 	folder.AddFile(L"doc.txt", "HIT\r\n");
 	FakeEditWindow window(DocPath(), { L"HIT a\r\n", L"HIT b\r\n" });
 	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
 
 	const auto replace = LR"(-GREPR="REP")";
-	EXPECT_THAT(Grep(L"HIT", window.Target(), L"XH", replace), Eq(2u));
+	EXPECT_THAT(Grep(L"HIT", window.Target(), L"X", replace), Eq(0u));
+	const auto text = GetDocumentText();
+	EXPECT_THAT(Contains(text, LS(STR_DLGGREP_THISDOC_ERROR)), IsTrue());
+	EXPECT_THAT(Contains(text, L"HIT a"), IsFalse());
+	const std::wstring replaceCount = LS(STR_GREP_REPLACE_COUNT);	// "%d 個を置換しました。\r\n"
+	EXPECT_THAT(Contains(text, replaceCount.substr(replaceCount.find(L"%d") + 2)), IsFalse());
 	EXPECT_THAT(folder.ReadFile(L"doc.txt"), StrEq("HIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"doc.txt.skrold"), IsFalse());
 }
@@ -2193,6 +2197,25 @@ TEST_F(GrepProgressTest, CancelInsideFile)
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
 }
 
+/*!
+	編集中のテキスト(:HWND:)の Grep を途中(32 行目)で中断すると、その前の 31 行の数を返し、件数の行にも出す
+
+	:HWND: は DoGrepFiles() を通らないので、中断の確認の 1 回目はファイルを開いた後、2 回目は 32 行目になる。
+*/
+TEST_F(GrepProgressTest, CancelHwndTargetReturnsFoundCount)
+{
+	const std::vector<std::wstring> lines(64, L"HIT\r\n");
+	FakeEditWindow window((folder.Path() / L"doc.txt").native(), lines);
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	FakeGrepProgress progress(2);
+	EXPECT_THAT(GrepWith(progress, L"HIT", window.Target(), L"X"), Eq(31u));
+	const auto text = GetDocumentText();
+	EXPECT_THAT(Contains(text, LS(STR_GREP_SUSPENDED)), IsTrue());
+	EXPECT_THAT(Contains(text, MatchCountText(31)), IsTrue());
+	EXPECT_THAT(progress.checkCount, Eq(2));
+}
+
 //! サブフォルダーに入る前に中断すると、サブフォルダーは探さない
 TEST_F(GrepProgressTest, CancelBeforeSubFolder)
 {
@@ -2209,7 +2232,7 @@ TEST_F(GrepProgressTest, CancelReplaceKeepsFile)
 {
 	folder.AddFile(L"r.txt", "HIT\r\nHIT\r\n");
 	FakeGrepProgress progress(4);
-	GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")");	// 置換した数は DISABLED_CancelReplaceIsNotCounted で確かめる
+	GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")");	// 置換した数は CancelReplaceIsNotCounted で確かめる
 	EXPECT_THAT(folder.ReadFile(L"r.txt"), StrEq("HIT\r\nHIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"r.txt.skrnew"), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
@@ -2218,10 +2241,9 @@ TEST_F(GrepProgressTest, CancelReplaceKeepsFile)
 /*!
 	Grep 置換をファイルの途中で中断したファイルは、書き換えないので、置換した数に数えない
 
-	置換に失敗したファイルを数えない(DISABLED_FailedReplaceIsNotCounted)のと同じ考え方。
-	今は中断までの 1 件を数えるので DISABLED_ にしている(#2887 の 3)。
+	置換に失敗したファイルを数えない(FailedReplaceIsNotCounted)のと同じ考え方。
 */
-TEST_F(GrepProgressTest, DISABLED_CancelReplaceIsNotCounted)
+TEST_F(GrepProgressTest, CancelReplaceIsNotCounted)
 {
 	folder.AddFile(L"r.txt", "HIT\r\nHIT\r\n");
 	FakeGrepProgress progress(4);
@@ -2250,6 +2272,18 @@ TEST_F(GrepProgressTest, ShowsProgressInsideFile)
 	EXPECT_THAT(progress.hitCounts, ::testing::ElementsAre(31, 63));
 	EXPECT_THAT(progress.fileNames, ::testing::ElementsAre(StrEq(L"many.txt"), StrEq(L"many.txt"), StrEq(L"many.txt"), StrEq(L" ")));
 	EXPECT_THAT(progress.folders, ::testing::SizeIs(2));
+}
+
+//! Grep 置換でも、ファイルの途中では、ファイル名・ヒット数・フォルダーを表示する(Grep 置換は 1 行ごと。その行を置換する前の数)
+TEST_F(GrepProgressTest, ShowsProgressInsideReplace)
+{
+	AddLinesFile(L"r.txt", 3);
+	FakeGrepProgress progress;
+	EXPECT_THAT(GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")"), Eq(3u));
+	EXPECT_THAT(progress.hitCounts, ::testing::ElementsAre(0, 1, 2));
+	EXPECT_THAT(progress.fileNames, ::testing::ElementsAre(StrEq(L"r.txt"), StrEq(L"r.txt"), StrEq(L"r.txt"), StrEq(L"r.txt"), StrEq(L" ")));
+	EXPECT_THAT(progress.folders, ::testing::SizeIs(3));
+	EXPECT_THAT(folder.ReadFile(L"r.txt"), StrEq("REP\r\nREP\r\nREP\r\n"));
 }
 
 //! 5MB を超えるファイルでは、読んだ割合をファイル名に付けて表示する(Grep・Grep 置換とも)
