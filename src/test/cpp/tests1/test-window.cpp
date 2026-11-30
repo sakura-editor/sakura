@@ -2502,6 +2502,76 @@ TEST_F(EditWndTest, Command_CURLINETOP001)
 }
 
 /*!
+ * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
+ *
+ * 「選択なし」でコピー発動、キャレットのある行をカットする。
+ */
+TEST_F(EditWndTest, Command_CUT001)
+{
+	const auto bEnableLineModePaste_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste;
+	const auto bEnableNoSelectCopy_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy;
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = false;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = true;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	ExecEditorCommand(F_CUT);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n33\r\n"));
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
+}
+
+/*!
+ * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
+ *
+ * 「選択なし」でコピー発動、設定で許可されないためカット失敗。
+ */
+TEST_F(EditWndTest, Command_CUT002)
+{
+	const auto bEnableLineModePaste_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste;
+	const auto bEnableNoSelectCopy_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy;
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = false;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = false;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	ExecEditorCommand(F_CUT);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
+}
+
+/*!
+ * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
+ *
+ * 「選択あり」でコピー発動、選択範囲をコピーして削除する
+ */
+TEST_F(EditWndTest, Command_CUT003)
+{
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	ExecEditorCommand(F_CUT);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2\r\n33\r\n"));
+
+	// クリップボードの内容確認は一旦省略
+}
+
+/*!
  * コマンド：行切り取り(折り返し単位)
  */
 TEST_F(EditWndTest, Command_CUT_LINE001)
