@@ -3715,73 +3715,81 @@ TEST_F(EditWndTest, Command_WCHAR005)
 /*!
  * コマンド：ホイール下回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELDOWN001)
+TEST_F(EditWndTest, Command_WHEELDOWN001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELDOWN);
 }
 
 /*!
  * コマンド：ホイール左回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELLEFT001)
+TEST_F(EditWndTest, Command_WHEELLEFT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGELEFT);
 }
 
 /*!
  * コマンド：ホイールページダウン
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGEDOWN001)
+TEST_F(EditWndTest, Command_WHEELPAGEDOWN001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGEDOWN);
 }
 
 /*!
  * コマンド：ホイールページ左
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGELEFT001)
+TEST_F(EditWndTest, Command_WHEELPAGELEFT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGELEFT);
 }
 
 /*!
  * コマンド：ホイールページ右
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGERIGHT001)
+TEST_F(EditWndTest, Command_WHEELPAGERIGHT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGERIGHT);
 }
 
 /*!
  * コマンド：ホイールページアップ
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGEUP001)
+TEST_F(EditWndTest, Command_WHEELPAGEUP001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGEUP);
 }
 
 /*!
  * コマンド：ホイール右回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELRIGHT001)
+TEST_F(EditWndTest, Command_WHEELRIGHT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELRIGHT);
 }
 
 /*!
  * コマンド：ホイール上回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELUP001)
+TEST_F(EditWndTest, Command_WHEELUP001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELUP);
 }
 
 /*!
