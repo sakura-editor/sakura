@@ -155,6 +155,9 @@ namespace window {
 	pcEditWnd = std::make_unique<CEditWnd>();
 	CEditApp::getInstance()->m_pcEditWnd = pcEditWnd.get();
 
+	//コモンコントロール初期化
+	MyInitCommonControls();
+
 #pragma region CanBeMove
 	// 編集ウインドウがあるので値を返す
 	EXPECT_THAT(GetEditWndPtr(), pcEditWnd.get());

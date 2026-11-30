@@ -57,6 +57,7 @@
 #include "print/CPrintPreview.h"
 
 #include <memory>
+#include <string>
 
 static const int MENUBAR_MESSAGE_MAX_LEN = 30;
 
@@ -384,7 +385,7 @@ private:
 
 	//状態
 	bool			m_bIsActiveApp = false;		//!< 自アプリがアクティブかどうか	// 2007.03.08 ryoji
-	LPWSTR			m_pszLastCaption = nullptr;
+	std::wstring	m_LastCaption{};
 	SMenubarMessage m_pszMenubarMessage;		//!< メニューバー右端に表示するメッセージ
 public:
 	int				m_nTimerCount = 0;		//!< OnTimer用 2003.08.29 wmlhq

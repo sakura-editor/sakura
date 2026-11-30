@@ -85,6 +85,13 @@ void extract_zip_resource(WORD id, const std::optional<std::filesystem::path>& o
 
 void MacroError(BSTR Description, BSTR Source, void *Data);
 
+LRESULT CALLBACK CEditWndProc(
+	HWND	hwnd,	// handle of window
+	UINT	uMsg,	// message identifier
+	WPARAM	wParam,	// first message parameter
+	LPARAM	lParam 	// second message parameter
+);
+
 namespace cxx {
 
 HRESULT MakeDataObject(
@@ -1940,6 +1947,29 @@ TEST_F(EditWndTest, DISABLED_OnSetFocus101)	// パラメーター不正の考慮
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, WM_SETFOCUS, 0L, 0L), IsFalse());
 }
 
+TEST_F(EditWndTest, OnNcCreate001)
+{
+	HWND hWndEdit = nullptr;
+	EXPECT_TRUE(CEditWndProc(hWndEdit, WM_NCCREATE, 0L, 0L));
+}
+
+TEST_F(EditWndTest, OnNcCreate101)
+{
+	// 開いているファイルの数を上限値に設定する
+	GetDllShareData().m_sNodes.m_nEditArrNum = MAX_EDITWINDOWS;
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(strprintf(LS(STR_MAXWINDOW), MAX_EDITWINDOWS)), _, _, _))
+		.Times(1)
+		.WillOnce(Return(IDOK));
+
+	HWND hWndEdit = nullptr;
+	EXPECT_FALSE(CEditWndProc(hWndEdit, WM_NCCREATE, 0L, 0L));
+
+	// 設定を元に戻す
+	GetDllShareData().m_sNodes.m_nEditArrNum = 0;
+}
+
 TEST_F(EditWndTest, OnEnable101)
 {
 	auto pUser32 = (MockUser32*)User32::getInstance();
@@ -1954,8 +1984,16 @@ TEST_F(EditWndTest, OnEnable101)
 
 TEST_F(EditWndTest, OnSetText101)
 {
+	const auto bEditWndChanging_Old = GetDllShareData().m_sFlags.m_bEditWndChanging;
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = true;
+
 	HWND hWndEdit = nullptr;
-	pcEditWnd->DispatchEvent(hWndEdit, WM_SETTEXT, 0L, LPARAM(L"title-from-test"));
+	FORWARD_WM_SETTEXT(hWndEdit, L"title-from-test", pcEditWnd->DispatchEvent);
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = bEditWndChanging_Old;
+
+	FORWARD_WM_SETTEXT(hWndEdit, L"title-from-test", pcEditWnd->DispatchEvent);
 }
 
 TEST_F(EditWndTest, DISABLED_OnClose101)	// パラメーター不正の考慮がないので呼べない
@@ -2086,6 +2124,19 @@ TEST_F(EditWndTest, OnTimer101)
 {
 	HWND hWndEdit = nullptr;
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, WM_TIMER, 2 /* IDT_EDITCHECK */, 0L), IsFalse());
+}
+
+// #define IDT_CAPTION		457
+TEST_F(EditWndTest, OnTimer_IDT_CAPTION101)
+{
+	const auto bEditWndChanging_Old = GetDllShareData().m_sFlags.m_bEditWndChanging;
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = false;
+
+	HWND hWndEdit = nullptr;
+	FORWARD_WM_TIMER(hWndEdit, 457 /* IDT_CAPTION */, pcEditWnd->DispatchEvent);
+
+	GetDllShareData().m_sFlags.m_bEditWndChanging = bEditWndChanging_Old;
 }
 
 TEST_F(EditWndTest, OnExitMenuLoop101)
@@ -3664,73 +3715,81 @@ TEST_F(EditWndTest, Command_WCHAR005)
 /*!
  * コマンド：ホイール下回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELDOWN001)
+TEST_F(EditWndTest, Command_WHEELDOWN001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELDOWN);
 }
 
 /*!
  * コマンド：ホイール左回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELLEFT001)
+TEST_F(EditWndTest, Command_WHEELLEFT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGELEFT);
 }
 
 /*!
  * コマンド：ホイールページダウン
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGEDOWN001)
+TEST_F(EditWndTest, Command_WHEELPAGEDOWN001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGEDOWN);
 }
 
 /*!
  * コマンド：ホイールページ左
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGELEFT001)
+TEST_F(EditWndTest, Command_WHEELPAGELEFT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGELEFT);
 }
 
 /*!
  * コマンド：ホイールページ右
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGERIGHT001)
+TEST_F(EditWndTest, Command_WHEELPAGERIGHT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGERIGHT);
 }
 
 /*!
  * コマンド：ホイールページアップ
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELPAGEUP001)
+TEST_F(EditWndTest, Command_WHEELPAGEUP001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELPAGEUP);
 }
 
 /*!
  * コマンド：ホイール右回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELRIGHT001)
+TEST_F(EditWndTest, Command_WHEELRIGHT001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELRIGHT);
 }
 
 /*!
  * コマンド：ホイール上回転
  */
-TEST_F(EditWndTest, DISABLED_Command_WHEELUP001)
+TEST_F(EditWndTest, Command_WHEELUP001)
 {
-	// 回転量をパラメーターで渡す必要があり、操作条件が不明のため枠のみ作成。
-	GTEST_SKIP() << "操作条件が不明なため未実装";
+	// 呼ぶだけ
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_WHEELUP);
 }
 
 /*!

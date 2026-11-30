@@ -256,6 +256,31 @@ bool CDropTargetWnd::AttachDropTarget<CEditWnd>(
 	CEditWnd* pThis
 );
 
+/*!
+ * @brief WM_NCCREATEハンドラ
+ *
+ * CreateWindowEx()がウィンドウを作成するときに送られます。
+ * ウィンドウ作成を中止する場合はfalseを返します。
+ *
+ * @retval true  ウィンドウ作成を続行する
+ * @retval false ウィンドウ作成を中止する
+ */
+bool CEditWnd_OnNCCreate(HWND hWnd, LPCREATESTRUCT)
+{
+	bool bRet = false;
+
+	// 編集ウィンドウ数の上限チェック
+	if (GetDllShareData().m_sNodes.m_nEditArrNum < MAX_EDITWINDOWS) {
+		bRet = true;
+	}
+	else {
+		// "編集ウィンドウ数の上限は%dです。\nこれ以上は同時に開けません。"
+		OkMessage(hWnd, LS(STR_MAXWINDOW), MAX_EDITWINDOWS);
+	}
+
+	return bRet;
+}
+
 //	/* メッセージループ */
 //	DWORD MessageLoop_Thread( DWORD pCEditWndObject );
 
@@ -266,8 +291,16 @@ LRESULT CALLBACK CEditWndProc(
 	LPARAM	lParam 	// second message parameter
 )
 {
-	CEditWnd* pcWnd = ( CEditWnd* )::GetWindowLongPtr( hwnd, GWLP_USERDATA );
-	if( pcWnd ){
+	const auto hWnd = hwnd;
+
+	if (WM_NCCREATE == uMsg) {
+		return HANDLE_WM_NCCREATE(hWnd, wParam, lParam, CEditWnd_OnNCCreate);
+	}
+
+	using CEditWndPtr = CEditWnd*;
+	if (auto pcWnd = CEditWndPtr(::GetWindowLongPtrW(hWnd, GWLP_USERDATA));
+		pcWnd)
+	{
 		return pcWnd->DispatchEvent( hwnd, uMsg, wParam, lParam );
 	}
 	return ::DefWindowProc( hwnd, uMsg, wParam, lParam );
@@ -276,6 +309,8 @@ LRESULT CALLBACK CEditWndProc(
 CEditWnd::CEditWnd()
 	: CAppMainWnd(G_AppInstance())
 {
+	wmemset(m_pszMenubarMessage, L' ', MENUBAR_MESSAGE_MAX_LEN);
+
 	const auto& cTypeConfig = GetEditDoc().m_cDocType.GetDocumentAttribute();
 	auto& cLayoutMgr = GetEditDoc().m_cLayoutMgr;
 	cLayoutMgr.SetLayoutInfo( true, false, cTypeConfig,
@@ -285,6 +320,15 @@ CEditWnd::CEditWnd()
 	// [0] - [3] まで作成・初期化していたものを[0]だけ作る。ほかは分割されるまで何もしない
 	m_pcEditViewArr[0] = std::make_unique<CEditView>();
 	m_pcEditView = m_pcEditViewArr[0].get();
+
+	InitMenubarMessageFont();
+
+	SelectCharWidthCache(CWM_FONT_MINIMAP, CWM_CACHE_LOCAL); // Init
+	InitCharWidthCache(m_pcViewFontMiniMap->GetLogfont(), CWM_FONT_MINIMAP);
+	SelectCharWidthCache(CWM_FONT_EDIT, GetLogfontCacheMode());
+
+	SelectCharWidthCache(CWM_FONT_EDIT, GetLogfontCacheMode());
+	InitCharWidthCache(GetLogfont());
 }
 
 CEditWnd::~CEditWnd()
@@ -292,8 +336,6 @@ CEditWnd::~CEditWnd()
 	CMacroFactory::resetInstance();
 	CColorStrategyPool::resetInstance();
 	CFigureManager::resetInstance();
-
-	delete[] m_pszLastCaption;
 
 	m_hWnd = nullptr;
 }
@@ -663,22 +705,11 @@ HWND CEditWnd::CreateMainWnd(
 {
 	MY_RUNNINGTIMER( cRunningTimer, L"CEditWnd::Create" );
 
-	wmemset( m_pszMenubarMessage, L' ', MENUBAR_MESSAGE_MAX_LEN );	// null終端は不要
-
-	//	Dec. 4, 2002 genta
-	InitMenubarMessageFont();
-
 	// 2009.01.17 nasukoji	ホイールスクロール有無状態をクリア
 	ClearMouseState();
 
 	// ウィンドウ毎にアクセラレータテーブルを作成する
 	CreateAccelTbl();
-
-	//ウィンドウ数制限
-	if( m_pShareData->m_sNodes.m_nEditArrNum >= MAX_EDITWINDOWS ){	//最大値修正	//@@@ 2003.05.31 MIK
-		OkMessage( nullptr, LS(STR_MAXWINDOW), MAX_EDITWINDOWS );
-		return nullptr;
-	}
 
 	// グループIDを取得
 	int nGroup = CCommandLine::getInstance()->GetGroupId();
@@ -723,20 +754,12 @@ HWND CEditWnd::CreateMainWnd(
 		return hWnd;
 	}
 
-	//コモンコントロール初期化
-	MyInitCommonControls();
-
 	//イメージ、ヘルパなどの作成
 	m_cMenuDrawer.Create(GetAppInstance(), hWnd, &GetIcons());
 	m_cToolbar.Create(&GetIcons());
 
 	// プラグインコマンドを登録する
 	RegisterPluginCommand();
-
-	SelectCharWidthCache( CWM_FONT_MINIMAP, CWM_CACHE_LOCAL ); // Init
-	InitCharWidthCache( m_pcViewFontMiniMap->GetLogfont(), CWM_FONT_MINIMAP );
-	SelectCharWidthCache( CWM_FONT_EDIT, GetLogfontCacheMode() );
-	InitCharWidthCache( GetLogfont() );
 
 	// -- -- -- -- 子ウィンドウ作成 -- -- -- -- //
 
@@ -2168,11 +2191,13 @@ LRESULT CEditWnd::DispatchEvent(
 	case WM_SETTEXT:
 		// 編集ウィンドウ切替中（タブまとめ時）はタイトルバーのアクティブ／非アクティブ状態をできるだけ変更しないように（２）	// 2007.04.03 ryoji
 		// タイマーを使用してタイトルの変更を遅延する
-		if( m_pShareData->m_sFlags.m_bEditWndChanging ){
-			delete[] m_pszLastCaption;
-			m_pszLastCaption = new WCHAR[ ::wcslen((LPCWSTR)lParam) + 1 ];
-			::wcscpy( m_pszLastCaption, (LPCWSTR)lParam );	// 変更後のタイトルを記憶しておく
-			::SetTimer( GetHwnd(), IDT_CAPTION, 50, nullptr );
+		if (const auto pszNewCaption = LPCWSTR(lParam);
+			lParam &&
+			!IS_INTRESOURCE(lParam) &&
+			m_pShareData->m_sFlags.m_bEditWndChanging)
+		{
+			m_LastCaption = pszNewCaption;	// 変更後のタイトルを記憶しておく
+			::SetTimer(hWnd, IDT_CAPTION, 50, nullptr);
 			return 0L;
 		}
 		::KillTimer( GetHwnd(), IDT_CAPTION );	// タイマーが残っていたら削除する（遅延タイトルを破棄）
@@ -3021,11 +3046,16 @@ LRESULT CEditWnd::OnTimer( WPARAM wParam, [[maybe_unused]] LPARAM lParam )
 */
 void CEditWnd::OnCaptionTimer() const
 {
+	const auto hWnd = GetHwnd();
+
 	// 編集画面の切替（タブまとめ時）が終わっていたらタイマーを終了してタイトルバーを更新する
 	// まだ切替中ならタイマー継続
-	if( !m_pShareData->m_sFlags.m_bEditWndChanging ){
-		::KillTimer( GetHwnd(), IDT_CAPTION );
-		::SetWindowText( GetHwnd(), m_pszLastCaption );
+	if (!m_pShareData->m_sFlags.m_bEditWndChanging) {
+		// タイマーを止める
+		::KillTimer(hWnd, IDT_CAPTION);
+
+		// タイトルバーを更新する
+		apiwrap::SetWindowTextW(hWnd, m_LastCaption);
 	}
 }
 

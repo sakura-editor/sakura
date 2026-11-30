@@ -217,6 +217,9 @@ bool CNormalProcess::InitializeProcess(
 	m_pcEditApp->Create(GetProcessInstance());
 	CEditWnd* pEditWnd = m_pcEditApp->GetEditWindow();
 
+	//コモンコントロール初期化
+	MyInitCommonControls();
+
 	// 編集ウィンドウの作成
 	const auto hEditWnd = pEditWnd->CreateMainWnd(nCmdShow);
 	if (!hEditWnd) {
