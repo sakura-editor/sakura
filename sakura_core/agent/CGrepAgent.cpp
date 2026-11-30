@@ -888,7 +888,7 @@ DWORD CGrepAgent::DoGrep(
 	{
 		int nHwndRet = GetHwndTitle(hWndTarget, &cmemWork, szWindowName, szWindowPath, gi.cmGrepFile.GetStringPtr());
 		if( -1 == nHwndRet ){
-			cmemMessage.AppendString(L"HWND handle error.\n");
+			cmemMessage.AppendString(L"HWND handle error.\r\n");
 			if( sGrepOption.bGrepHeader ){
 				AppendResult( *pcOutput, cmemMessage );
 			}
@@ -1078,7 +1078,7 @@ DWORD CGrepAgent::DoGrep(
 				CEditWnd::getInstance()->RedrawAllViews( pcViewDst );
 			cmemMessage.Clear();
 		}
-		nHitCount = nGrepTreeResult;
+		// 件数は DoGrepFile() が nHitCount に足している。中断しても(nGrepTreeResult が -1 でも)、見つけた数を返す
 	}else{
 		for( int nPath = 0; nPath < (int)vPaths.size(); nPath++ ){
 			SGrepOutput out{ pcOutput, pcProgress, &nHitCount, cmemMessage, cUnicodeBuffer };

@@ -838,7 +838,7 @@ TEST_F(GrepCommandLineTest, LargeFile)
 TEST_F(GrepCommandLineTest, InvalidHwndTarget)
 {
 	EXPECT_THAT(Grep(L"HIT", L":HWND:0", L"X"), Eq(0u));
-	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error."), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error.\r\n"), IsTrue());	// ほかの見出しの行と同じく CRLF
 }
 
 /*!
@@ -2191,6 +2191,25 @@ TEST_F(GrepProgressTest, CancelInsideFile)
 	FakeGrepProgress progress(3);
 	EXPECT_THAT(GrepWith(progress, L"HIT", L"many.txt", L"X"), Eq(31u));
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
+}
+
+/*!
+	編集中のテキスト(:HWND:)の Grep を途中(32 行目)で中断すると、その前の 31 行の数を返し、件数の行にも出す
+
+	:HWND: は DoGrepFiles() を通らないので、中断の確認の 1 回目はファイルを開いた後、2 回目は 32 行目になる。
+*/
+TEST_F(GrepProgressTest, CancelHwndTargetReturnsFoundCount)
+{
+	const std::vector<std::wstring> lines(64, L"HIT\r\n");
+	FakeEditWindow window((folder.Path() / L"doc.txt").native(), lines);
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	FakeGrepProgress progress(2);
+	EXPECT_THAT(GrepWith(progress, L"HIT", window.Target(), L"X"), Eq(31u));
+	const auto text = GetDocumentText();
+	EXPECT_THAT(Contains(text, LS(STR_GREP_SUSPENDED)), IsTrue());
+	EXPECT_THAT(Contains(text, MatchCountText(31)), IsTrue());
+	EXPECT_THAT(progress.checkCount, Eq(2));
 }
 
 //! サブフォルダーに入る前に中断すると、サブフォルダーは探さない
