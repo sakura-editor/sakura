@@ -8,8 +8,36 @@
 #include "grep/GrepMessageFormat.h"
 
 #include "charset/charcode.h"	//WCODE::IsLineDelimiter
+#include "charset/codechecker.h"	//IsSurrogatePair
 #include "env/CShareData.h"	//GetDllShareData
 #include "env/DLLSHAREDATA.h"
+
+namespace {
+
+/*!
+	@brief 本文を上限の文字数で切るときの、出力する文字数を返す
+
+	サロゲートペアと CR・LF の途中では切らず、その手前で切る(上限より 1 文字短くなる)。
+	@param[in] pData	本文の先頭
+	@param[in] nLen		本文の文字数
+	@param[in] nMaxLen	上限の文字数
+	@return 出力する文字数。nLen が上限以下なら nLen
+*/
+int GetTruncatedLength( const wchar_t* pData, int nLen, int nMaxLen )
+{
+	if( nLen <= nMaxLen ){
+		return nLen;
+	}
+	// nMaxLen < nLen なので、pData[nMaxLen] は本文の中にある
+	if( 0 < nMaxLen &&
+		( IsSurrogatePair( std::wstring_view( pData + nMaxLen - 1, 2 ) ) ||
+		  ( pData[nMaxLen - 1] == WCODE::CR && pData[nMaxLen] == WCODE::LF ) ) ){
+		return nMaxLen - 1;
+	}
+	return nMaxLen;
+}
+
+} // namespace
 
 void SetGrepResult(
 	/* データ格納先 */
@@ -63,21 +91,15 @@ void SetGrepResult(
 	if( gi.nGrepOutputLineType != 0 ){
 		// 行全体を出力する。改行コードは含めない
 		pDispData = pCompareData;
-		k = nLineLen - nEolCodeLen;
-		if( nMaxOutStr < k ){
-			// 極端に長い行で結果ウィンドウが埋まらないよう切り捨てる
-			k = nMaxOutStr; // 2003.06.10 Moca 最大長変更
-		}
+		// 極端に長い行で結果ウィンドウが埋まらないよう切り捨てる
+		k = GetTruncatedLength( pDispData, nLineLen - nEolCodeLen, nMaxOutStr );
 	}
 	/* 該当部分 */
 	else{
 		// マッチした部分だけを出力する
 		pDispData = pMatchData;
-		k = nMatchLen;
-		if( nMaxOutStr < k ){
-			// 極端に長いマッチで結果ウィンドウが埋まらないよう切り捨てる
-			k = nMaxOutStr; // 2003.06.10 Moca 最大長変更
-		}
+		// 極端に長いマッチで結果ウィンドウが埋まらないよう切り捨てる
+		k = GetTruncatedLength( pDispData, nMatchLen, nMaxOutStr );
 		// 該当部分に改行を含む場合はその改行コードをそのまま利用する(次の行に空行を作らない)
 		// 2003.06.10 Moca k==0のときにバッファアンダーランしないように
 		if( 0 < k && WCODE::IsLineDelimiter(pMatchData[ k - 1 ], GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol) ){
