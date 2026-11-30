@@ -2306,6 +2306,157 @@ TEST_F(EditWndTest, Command_BEGIN_BOXSELECT001)
 }
 
 /*!
+ * コマンド：折り返し位置に改行をつけてコピー
+ *
+ * 「選択あり」でコピー発動、折り返し位置に改行をつけてコピーする
+ */
+TEST_F(EditWndTest, Command_COPY_ADD_EOL001)
+{
+	//TODO: テストデータの改善
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	ExecEditorCommand(F_COPY_ADDCRLF);	//FIXME: 機能コード名が誤解を招くかも。
+
+	// クリップボードの内容確認は一旦省略
+}
+
+/*!
+ * コマンド：CRLF改行でコピー
+ *
+ * 「選択あり」でコピー発動、CRLF改行でコピーする
+ */
+TEST_F(EditWndTest, Command_COPY_CRLF001)
+{
+	//TODO: テストデータの改善
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	ExecEditorCommand(F_COPY_CRLF);
+
+	// クリップボードの内容確認は一旦省略
+}
+
+/*!
+ * コマンド：選択範囲をクリップボードにコピー
+ *
+ * 「選択なし」でコピー発動、キャレットのある行をコピーする。
+ */
+TEST_F(EditWndTest, Command_COPY001)
+{
+	const auto bEnableLineModePaste_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste;
+	const auto bEnableNoSelectCopy_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy;
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = false;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = true;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto hWnd = pcEditWnd->GetHwnd();
+	FORWARD_WM_COPY(hWnd, pcEditWnd->DispatchEvent);
+	EXPECT_FALSE(GetSelectionInfo().IsTextSelected());
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
+}
+
+/*!
+ * コマンド：選択範囲をクリップボードにコピー
+ *
+ * 「選択なし」でコピー発動、設定で許可されないためコピー失敗。
+ */
+TEST_F(EditWndTest, Command_COPY002)
+{
+	const auto bEnableLineModePaste_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste;
+	const auto bEnableNoSelectCopy_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy;
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = false;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = false;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	ExecEditorCommand(F_COPY);
+	EXPECT_FALSE(GetSelectionInfo().IsTextSelected());
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
+}
+
+/*!
+ * コマンド：選択範囲をクリップボードにコピー
+ *
+ * 「選択あり」でコピー発動、選択範囲をコピーする
+ */
+TEST_F(EditWndTest, Command_COPY003)
+{
+	const auto bCopyAndDisablSelection_Old = GetDllShareData().m_Common.m_sEdit.m_bCopyAndDisablSelection;
+
+	GetDllShareData().m_Common.m_sEdit.m_bCopyAndDisablSelection = false;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+	EXPECT_TRUE(GetSelectionInfo().IsTextSelected());
+
+	ExecEditorCommand(F_COPY);
+	EXPECT_TRUE(GetSelectionInfo().IsTextSelected());
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bCopyAndDisablSelection = bCopyAndDisablSelection_Old;
+}
+
+/*!
+ * コマンド：選択範囲をクリップボードにコピー
+ *
+ * 「選択あり」でコピー発動、選択範囲をコピーする
+ */
+TEST_F(EditWndTest, Command_COPY004)
+{
+	const auto bCopyAndDisablSelection_Old = GetDllShareData().m_Common.m_sEdit.m_bCopyAndDisablSelection;
+
+	GetDllShareData().m_Common.m_sEdit.m_bCopyAndDisablSelection = true;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+	EXPECT_TRUE(GetSelectionInfo().IsTextSelected());
+
+	ExecEditorCommand(F_COPY);
+	EXPECT_FALSE(GetSelectionInfo().IsTextSelected());
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bCopyAndDisablSelection = bCopyAndDisablSelection_Old;
+}
+
+/*!
  * コマンド：選択範囲内全行行番号付きコピー
  */
 TEST_F(EditWndTest, Command_COPYLINESWITHLINENUMBER001)
@@ -2348,6 +2499,76 @@ TEST_F(EditWndTest, Command_CURLINETOP001)
 	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
 	ExecEditorCommand(F_CURLINETOP);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
+}
+
+/*!
+ * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
+ *
+ * 「選択なし」でコピー発動、キャレットのある行をカットする。
+ */
+TEST_F(EditWndTest, Command_CUT001)
+{
+	const auto bEnableLineModePaste_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste;
+	const auto bEnableNoSelectCopy_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy;
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = false;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = true;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	ExecEditorCommand(F_CUT);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n33\r\n"));
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
+}
+
+/*!
+ * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
+ *
+ * 「選択なし」でコピー発動、設定で許可されないためカット失敗。
+ */
+TEST_F(EditWndTest, Command_CUT002)
+{
+	const auto bEnableLineModePaste_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste;
+	const auto bEnableNoSelectCopy_Old = GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy;
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = false;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = false;
+
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	ExecEditorCommand(F_CUT);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
+
+	// クリップボードの内容確認は一旦省略
+
+	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
+	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
+}
+
+/*!
+ * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
+ *
+ * 「選択あり」でコピー発動、選択範囲をコピーして削除する
+ */
+TEST_F(EditWndTest, Command_CUT003)
+{
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	ExecEditorCommand(F_CUT);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2\r\n33\r\n"));
+
+	// クリップボードの内容確認は一旦省略
 }
 
 /*!

@@ -203,8 +203,8 @@ public:
 //	int Command_UP_BOX( BOOL );				/* (矩形選択)カーソル上移動 */
 
 	/* クリップボード系 */
-	void Command_CUT( void );						/* 切り取り（選択範囲をクリップボードにコピーして削除）*/
-	void Command_COPY( bool bIgnoreLockAndDisable, bool bAddCRLFWhenCopy, EEolType neweol = EEolType::none );/* コピー(選択範囲をクリップボードにコピー) */
+	void Command_CUT(LPARAM option = 0);						/* 切り取り（選択範囲をクリップボードにコピーして削除）*/
+	bool Command_COPY(LPARAM option, std::optional<EEolType> optNewEol = std::nullopt);
 	void Command_PASTE( int option );						/* 貼り付け（クリップボードから貼り付け）*/
 
 	//<< 2002/03/29 Azumaiya
