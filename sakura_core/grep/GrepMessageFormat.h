@@ -80,7 +80,8 @@ wchar_t* lineColumnToString(
 	@note 出力する本文は gi.nGrepOutputLineType で切り替わる。
 	      0 ならマッチした部分だけ、それ以外なら行全体を出力する。
 	@note 1行が長すぎる場合は出力形式ごとの上限(ノーマル2000文字、
-	      それ以外2500文字)で切り捨てる。
+	      それ以外2500文字)で切り捨てる。上限の位置がサロゲートペアや
+	      CR・LF の途中なら、その手前で切る。
 
 	@date 2002/08/29 Moca バイナリーデータに対応 pnWorkLen 追加
 	@date 2013.11.05 Moca cmemMessageに直接追加するように

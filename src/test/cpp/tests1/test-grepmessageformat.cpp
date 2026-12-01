@@ -415,6 +415,71 @@ TEST_F(SetGrepResultTest, MatchedPartIsTruncated)
 }
 
 /*!
+ * @brief SetGrepResult のテスト
+ *  上限の位置がサロゲートペアの途中なら、そのペアの手前で切ること
+ */
+TEST_F(SetGrepResultTest, TruncationDoesNotSplitSurrogatePair)
+{
+	CNativeW cmemMessage(L"");
+	GrepInfo gi;
+	gi.nGrepOutputStyle = 1;	// ノーマルの上限は2000文字
+	gi.nGrepOutputLineType = 1;
+
+	// 2000 文字目がサロゲートペアの前半
+	const std::wstring line = std::wstring(1999, L'a') + L"\U00020BB7" + std::wstring(100, L'a') + L"\r\n";	// 𠮷
+	SetGrepResult( cmemMessage, L"a.txt", L"  [SJIS]", 1, 1,
+		line.data(), static_cast<int>(line.length()), 2,
+		nullptr, 0, gi );
+
+	const std::wstring expected =
+		std::wstring(L"a.txt(1,1)  [SJIS]: ") + std::wstring(1999, L'a') + L"\r\n";
+	EXPECT_THAT(cmemMessage.GetStringPtr(), StrEq(expected.c_str()));
+}
+
+/*!
+ * @brief SetGrepResult のテスト
+ *  サロゲートペアが上限の内側で終わるなら、そのまま出すこと
+ */
+TEST_F(SetGrepResultTest, TruncationKeepsSurrogatePairInsideLimit)
+{
+	CNativeW cmemMessage(L"");
+	GrepInfo gi;
+	gi.nGrepOutputStyle = 1;
+	gi.nGrepOutputLineType = 1;
+
+	// 1999・2000 文字目がサロゲートペア
+	const std::wstring line = std::wstring(1998, L'a') + L"\U00020BB7" + std::wstring(100, L'a') + L"\r\n";	// 𠮷
+	SetGrepResult( cmemMessage, L"a.txt", L"  [SJIS]", 1, 1,
+		line.data(), static_cast<int>(line.length()), 2,
+		nullptr, 0, gi );
+
+	const std::wstring expected =
+		std::wstring(L"a.txt(1,1)  [SJIS]: ") + std::wstring(1998, L'a') + L"\U00020BB7" + L"\r\n";	// 𠮷
+	EXPECT_THAT(cmemMessage.GetStringPtr(), StrEq(expected.c_str()));
+}
+
+/*!
+ * @brief SetGrepResult のテスト
+ *  該当部分の上限の位置が CR と LF の間なら、CR の手前で切り、改行を足すこと(CR だけで終わらない)
+ */
+TEST_F(SetGrepResultTest, TruncationDoesNotSplitCrLf)
+{
+	CNativeW cmemMessage(L"");
+	GrepInfo gi;
+	gi.nGrepOutputStyle = 3;	// 結果のみの上限は2500文字
+	gi.nGrepOutputLineType = 0;
+
+	// 2500 文字目が CR、2501 文字目が LF の一致(正規表現 b{2499}\r\n など)
+	const std::wstring match = std::wstring(2499, L'b') + L"\r\n";
+	SetGrepResult( cmemMessage, L"a.txt", L"  [SJIS]", 1, 1,
+		match.data(), static_cast<int>(match.length()), 2,
+		match.data(), static_cast<int>(match.length()), gi );
+
+	const std::wstring expected = std::wstring(2499, L'b') + L"\r\n";
+	EXPECT_THAT(cmemMessage.GetStringPtr(), StrEq(expected.c_str()));
+}
+
+/*!
  * CGrepResultWriter のテストのためのフィクスチャクラス
  *
  * CGrepResultWriter は SetGrepResult を使い、該当部分の出力では共有データを参照するため、共有データを用意する。
