@@ -21,9 +21,12 @@ public:
 public:
 	CError_FileOpen() : m_reason(UNKNOWN) {}
 	CError_FileOpen(EReason reason) : m_reason(reason) {}
+	explicit CError_FileOpen(DWORD dwError) : m_reason(UNKNOWN), m_dwError(dwError) {}	//!< dwError: 開けなかった理由(Windows のエラーコード)
 	EReason Reason() const { return m_reason; }
+	DWORD ErrorCode() const { return m_dwError; }	//!< 開けなかった理由(Windows のエラーコード。取れなかったときは 0)
 private:
 	EReason m_reason;
+	DWORD m_dwError = 0;
 };
 
 class CError_FileWrite{};	//!< 例外：ファイル書き込み失敗
