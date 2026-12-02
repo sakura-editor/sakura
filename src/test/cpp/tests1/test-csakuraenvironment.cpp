@@ -576,6 +576,51 @@ TEST_F(Kernel32, CControlTrayOpenNewEditor101)
 	EXPECT_FALSE(CControlTray::OpenNewEditor(nullptr, HWND(nullptr), sLoadInfo, additionalOpts.c_str()));
 }
 
+/*!
+ * 入りきらない長さの追加オプションは、引数に分けずにレスポンスファイルで渡す(#2889)
+ *
+ * 引用符で囲んだ長い引数を分けようとすると、SplitLegacyCommandLine() の正規表現の再帰でスタックが足りなくなる。
+ */
+TEST_F(Kernel32, CControlTrayOpenNewEditor103)
+{
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, GetModuleFileNameW(_, _, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, FindResourceG(_, _, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, LoadResource(_, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, SizeofResource(_, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, LockResource(_))
+		.WillRepeatedly(testing::DoDefault());
+
+	// プロセス起動は失敗させ、渡されたコマンドラインを取っておく
+	std::wstring commandLine;
+	EXPECT_CALL(*pKernel32, CreateProcessW(_, _, _, _, _, _, _, _, _, _))
+		.WillOnce([&commandLine](LPCWSTR, LPWSTR lpCommandLine, auto...) {
+			commandLine = lpCommandLine;
+			return FALSE;
+		});
+
+	SLoadInfo sLoadInfo;
+
+	// Grep の除外を足した -GFILE のような、引用符で囲んだ長い引数
+	const auto additionalOpts = std::format(LR"(-GREPMODE -GKEY="a" -GFILE="{}")", std::wstring(20000, L'a'));
+
+	EXPECT_FALSE(CControlTray::OpenNewEditor(nullptr, HWND(nullptr), sLoadInfo, additionalOpts.c_str()));
+	EXPECT_THAT(commandLine, ::testing::HasSubstr(L"-@="));
+	EXPECT_THAT(commandLine, ::testing::Not(::testing::HasSubstr(L"-GFILE=")));
+}
+
 TEST_F(Kernel32, CControlTrayOpenNewEditor102)
 {
 	// デフォルト処理を呼んで成功させる

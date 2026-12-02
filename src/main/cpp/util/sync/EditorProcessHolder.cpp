@@ -123,7 +123,8 @@ BOOL CALLBACK EnumEditorWindowProc(
 	}
 	while (
 		WAIT_OBJECT_0 != dwRet &&	// エディター初期化完了
-		WAIT_OBJECT_0 + 1 != dwRet	// エディタープロセス終了
+		WAIT_OBJECT_0 + 1 != dwRet &&	// エディタープロセス終了
+		WAIT_FAILED != dwRet		// 待てない(初期化完了イベントを作れなかったなど)
 	);
 
 	// メインウインドウを取得する
@@ -133,14 +134,16 @@ BOOL CALLBACK EnumEditorWindowProc(
 	::EnumThreadWindows(ep.dwThreadId, &EnumEditorWindowProc, LPARAM(&param));
 
 	// プロセス起動正常、かつ、Grepモードの場合
-	if (isGrepMode) {
+	// (Grep完了イベントを作れなかったときは待たない。待つと WAIT_FAILED が続き、ループから出られない)
+	if (isGrepMode && nullptr != grepEvent.get()) {
 		dwRet = WAIT_TIMEOUT;
 
 		constexpr auto waitIntervals = 100; // 100ms
 
 		while (
 			WAIT_OBJECT_0 != dwRet &&	// Grep完了
-			WAIT_OBJECT_0 + 1 != dwRet	// エディタープロセス終了
+			WAIT_OBJECT_0 + 1 != dwRet &&	// エディタープロセス終了
+			WAIT_FAILED != dwRet		// 待てない
 		) {
 			dwRet = cxx::MsgWaitForMultipleObjects(std::array{ grepEvent.get(), ep.get() }, false, waitIntervals, QS_SENDMESSAGE);
 

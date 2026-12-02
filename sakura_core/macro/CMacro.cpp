@@ -1127,12 +1127,16 @@ bool CMacro::HandleCommand(
 			sLoadInfo.cFilePath = L"";
 			sLoadInfo.eCharCode = CODE_NONE;
 			sLoadInfo.bViewMode = false;
-			CControlTray::OpenNewEditor(
+			// 開けなかったとき(ウィンドウ数の上限など)は、OpenNewEditor() がメッセージを出している。
+			// 引数の誤りと同じく、マクロを止める
+			if( !CControlTray::OpenNewEditor(
 				G_AppInstance(),
 				pcEditView->GetHwnd(),
 				sLoadInfo,
 				cmdLine.c_str()
-			);
+			) ){
+				return false;
+			}
 			/*======= Grepの実行 =============*/
 			/* Grep結果ウィンドウの表示 */
 		}
