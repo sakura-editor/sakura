@@ -82,6 +82,7 @@ using ::testing::Lt;
 using ::testing::Pair;
 
 void extract_zip_resource(WORD id, const std::optional<std::filesystem::path>& optOutDir);
+bool isMultiLineText(std::wstring_view text);
 
 void MacroError(BSTR Description, BSTR Source, void *Data);
 
@@ -2314,6 +2315,24 @@ TEST_F(EditWndTest, Command_1PageUp001)
 }
 
 /*!
+ * コマンド：最後にテキストを追加
+ *
+ * ドキュメントの末尾にテキストを挿入。
+ * 挿入後のキャレット位置はドキュメント末尾。
+ */
+TEST_F(EditWndTest, Command_ADDTAIL001)
+{
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	std::wstring text{ L"てすと" };
+	GetActiveView().GetCommander().HandleCommand(F_ADDTAIL_W, true, LPARAM(text.c_str()), LPARAM(text.length()), 0L, 0L);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\nてすと"));
+
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().y, Eq(CLogicInt(3)));	//最終行
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().x, Eq(CLogicInt(3)));	//最終桁
+}
+
+/*!
  * コマンド：オートスクロール
  */
 TEST_F(EditWndTest, DISABLED_Command_AUTOSCROLL001)
@@ -4488,6 +4507,30 @@ TEST_F(EditWndTest, HelpSearch101)
 	EXPECT_CALL(*pUser32, WinHelpW(_, IsNull(), HELP_KEY, _)).WillRepeatedly(testing::DoDefault());	// IDC_BUTTON_HELP
 
 	ExecEditorCommand(F_HELP_SEARCH);
+}
+
+TEST_F(EditWndTest, isMultiLineText001)
+{
+	// 空文字列
+	EXPECT_FALSE(isMultiLineText(L""));
+}
+
+TEST_F(EditWndTest, isMultiLineText002)
+{
+	// 改行コードを含まない
+	EXPECT_FALSE(isMultiLineText(L"test"));
+}
+
+TEST_F(EditWndTest, isMultiLineText003)
+{
+	// 改行コードで終わる
+	EXPECT_FALSE(isMultiLineText(L"test\r\n"));
+}
+
+TEST_F(EditWndTest, isMultiLineText004)
+{
+	// 改行コードの後に改行コード以外の文字がある
+	EXPECT_TRUE(isMultiLineText(L"\r\n2行目"));
 }
 
 /*!

@@ -12,7 +12,7 @@
 	Copyright (C) 2005, genta
 	Copyright (C) 2007, ryoji
 	Copyright (C) 2010, ryoji
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	This source code is designed for sakura editor.
 	Please contact the copyright holders to use this code for other purpose.
@@ -637,34 +637,43 @@ end_of_func:
 	return;
 }
 
-/* 最後にテキストを追加 */
+/*!
+ * @brief 最後にテキストを追加
+ *
+ * @param[in] pszData 追加するテキスト。
+ * @param[in] cchData 追加するテキストの長さ。
+ * 
+ * @note 「テキスト長自動計算」は削除。
+ */
 void CViewCommander::Command_ADDTAIL(
-	const wchar_t*	pszData,	//!< 追加するテキスト
-	int				nDataLen	//!< 追加するテキストの長さ。文字単位。-1を指定すると、テキスト終端まで。
+	const wchar_t*	pszData,
+	size_t			cchData
 )
 {
-	//テキスト長自動計算
-	if(nDataLen==-1 && pszData!=nullptr)nDataLen = (int)wcslen(pszData);
+#if 0 //カバレッジ確保できないので一旦無効化
 
-	GetDocument()->m_cDocEditor.SetModified(true,true);	//	Jan. 22, 2002 genta
+	// マウスによる範囲選択中は実行させない
+	if (GetSelectionInfo().IsMouseSelecting()) {
+		ErrorBeep();
+		return;
+	}
 
-	/*ファイルの最後に移動 */
-	Command_GOFILEEND( false );
+#endif
 
-	/* 現在位置にデータを挿入 */
-	CLayoutPoint ptLayoutNew;	// 挿入された部分の次の位置
-	m_pCommanderView->InsertData_CEditView(
-		GetCaret().GetCaretLayoutPos(),
-		pszData,
-		nDataLen,
-		&ptLayoutNew,
-		true
-	);
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
-	/* 挿入データの最後へカーソルを移動 */
-	// Sep. 2, 2002 すなふき アンダーラインの表示が残ってしまう問題を修正
-	GetCaret().MoveCursor( ptLayoutNew, true );
-	GetCaret().m_nCaretPosX_Prev = GetCaret().GetCaretLayoutPos().GetX2();
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (0 != cchData && !pszData) throw std::invalid_argument("pszData is required");
+
+	// ファイルの最後に移動
+	Command_GOFILEEND(false);
+
+	// 挿入するテキストを取得する
+	std::wstring_view text{ pszData, cchData };
+
+	// 現在位置にデータを挿入
+	_InsText(text);
 }
 
 //選択範囲内全行コピー

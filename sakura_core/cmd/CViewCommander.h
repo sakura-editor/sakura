@@ -15,6 +15,8 @@
 #include "types/CType.h"
 #include "util/MessageBoxF.h"
 
+#include <string_view>
+
 class CEditView;
 enum EFunctionCode;
 class CEditDoc;
@@ -229,7 +231,7 @@ public:
 		const CLogicRange*	psDelRangeLogicFast = nullptr	//!< [out, opt] 高速モードのときの削除範囲ロジック単位。🌟そのうち削除します。
 	);
 
-	void Command_ADDTAIL( const wchar_t* pszData, int nDataLen);	/* 最後にテキストを追加 */
+	void Command_ADDTAIL(const wchar_t* pszData, size_t cchData);
 	void Command_COPYFILENAME( void );				/* このファイル名をクリップボードにコピー */ //2002/2/3 aroka
 	void Command_COPYPATH( void );					/* このファイルのパス名をクリップボードにコピー */
 	void Command_COPYDIRPATH( void );				/* このファイルのフォルダー名をクリップボードにコピー */
@@ -410,6 +412,14 @@ public:
 	/* その他 */
 
 private:
+	/*!
+	 * @brief 現在位置にテキストを挿入する
+	 */
+	bool _InsText(
+		std::wstring_view text,
+		bool bRedraw = true
+	);
+
 	void MoveViewTopLine(CLayoutInt nViewTopLine);
 
 	/*!
