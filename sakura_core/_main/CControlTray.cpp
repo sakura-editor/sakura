@@ -1105,7 +1105,8 @@ bool CControlTray::OpenNewEditor(
 		// 新規エディタをウインドウで開く、の指定がない
 		else if (const auto pMainWnd = GetAppMainWndPtr()) {
 			// 現在の編集ウィンドウのグループIDを使用する
-			nGroup = CAppNodeManager::getInstance()->GetEditNode(pMainWnd->GetHwnd())->GetGroup();
+			// 編集ウィンドウの一覧に無いウィンドウ(トレイなど)なら null になるので、null を受け付ける版で取る
+			nGroup = EditNode::GetGroup_Safe(CAppNodeManager::getInstance()->GetEditNode(pMainWnd->GetHwnd()));
 		}
 
 		// 妥当なグループIDを取得できた場合のみ引数に反映する
