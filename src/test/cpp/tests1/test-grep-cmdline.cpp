@@ -725,6 +725,40 @@ TEST_F(GrepCommandLineTest, CharsetAutoDetectUtf16WithoutBom)
 }
 
 /*!
+	自動判別: 検索キーが空のファイルの一覧も、検索と同じ長さで判別する
+
+	先頭の約 25KB が ASCII だけで、最後の行だけ SJIS のファイル。
+	先頭 16384 バイトだけで判別すると既定の文字コード(UTF-8)になり、32768 バイトなら SJIS になる。
+*/
+TEST_F(GrepCommandLineTest, CharsetAutoDetectFileListSameAsSearch)
+{
+	std::string text;
+	while (text.size() < 25000) {
+		text += std::string(99, 'a') + "\r\n";
+	}
+	folder.AddFile(L"sj.txt", text + Encode(L"日本語テスト\r\n", 932));
+
+	EXPECT_THAT(Grep(L"テスト", L"*.txt", L"XK"), Eq(1u));
+	EXPECT_THAT(Contains(LineContaining(GetDocumentText(), L"sj.txt("), CodeBracket(CODE_SJIS)), IsTrue());
+
+	ResetDocument();
+	Grep(L"", L"*.txt", L"XK");
+	EXPECT_THAT(Contains(LineContaining(GetDocumentText(), L"sj.txt"), CodeBracket(CODE_SJIS)), IsTrue());
+}
+
+//! 自動判別: 検索キーが空のファイルの一覧で、開けないファイルは判別エラーとして出し、1 件と数える
+TEST_F(GrepCommandLineTest, CharsetAutoDetectFileListLockedFile)
+{
+	AddBasicFiles();
+	const auto locked = folder.Path() / L"a.txt";
+	HANDLE hLocked = ::CreateFileW(locked.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
+	EXPECT_THAT(Grep(L"", L"a.txt", L"XK"), Eq(1u));
+	::CloseHandle(hLocked);
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt  [(DetectError)]\r\n"), IsTrue());
+}
+
+/*!
 	自動判別: ASCII だけ・空・NUL を含むファイルでも止まらずに続けること
 */
 TEST_F(GrepCommandLineTest, CharsetAutoDetectEdgeFiles)
@@ -2022,6 +2056,18 @@ TEST_F(GrepHwndTargetTest, EmptyKeyListsDocumentName)
 	const std::wstring expected = DocPath() + L"\r\n";
 	DWORD hitCount = 0;
 	EXPECT_THAT(GrepStdout(L"", window.Target(), L"1", &hitCount), StrEq(expected));
+	EXPECT_THAT(hitCount, Eq(1u));
+}
+
+//! 検索キーが空で自動判別(K)のときも、文書の文字コードを出す(文書のファイルは無いので、ファイルからは判別できない)
+TEST_F(GrepHwndTargetTest, EmptyKeyCodeNameFromWindow)
+{
+	FakeEditWindow window(DocPath(), { L"alpha HIT one\r\n" }, CODE_EUC);
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	const std::wstring expected = DocPath() + CodeBracket(CODE_EUC) + L"\r\n";
+	DWORD hitCount = 0;
+	EXPECT_THAT(GrepStdout(L"", window.Target(), L"1K", &hitCount), StrEq(expected));
 	EXPECT_THAT(hitCount, Eq(1u));
 }
 
