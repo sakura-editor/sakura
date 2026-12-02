@@ -19,13 +19,13 @@ public:
 		TOO_BIG
 	};
 public:
-	CError_FileOpen() : m_reason(UNKNOWN) {}
+	CError_FileOpen() = default;
 	CError_FileOpen(EReason reason) : m_reason(reason) {}
-	explicit CError_FileOpen(DWORD dwError) : m_reason(UNKNOWN), m_dwError(dwError) {}	//!< dwError: 開けなかった理由(Windows のエラーコード)
+	explicit CError_FileOpen(DWORD dwError) : m_dwError(dwError) {}	//!< dwError: 開けなかった理由(Windows のエラーコード)
 	EReason Reason() const { return m_reason; }
 	DWORD ErrorCode() const { return m_dwError; }	//!< 開けなかった理由(Windows のエラーコード。取れなかったときは 0)
 private:
-	EReason m_reason;
+	EReason m_reason = UNKNOWN;
 	DWORD m_dwError = 0;
 };
 
