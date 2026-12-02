@@ -174,6 +174,9 @@ std::vector<std::unique_ptr<CBregexp>> CreateWorkerRegexps( const CSearchStringP
 // 検索したファイルの合計(KB)に、ファイル 1 つの大きさを足す(上限を超えるなら足さずに false を返す)
 bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize );
 
+// 結果に出す「ファイルを開けなかった」行を作る(理由が取れたときは Windows のメッセージを付ける)
+std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError );
+
 } // namespace grep
 
 //	Jun. 26, 2001 genta	正規表現ライブラリの差し替え

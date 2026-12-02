@@ -334,6 +334,38 @@ bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize )
 	return true;
 }
 
+/*!
+	@brief 結果に出す「ファイルを開けなかった」行を作る
+
+	理由が取れたときは、文言の末尾の改行の前に、空白を挟んで Windows のメッセージを付ける。
+	メッセージは OS の言語で出る。理由が取れないとき(0、またはメッセージの無いコード)は付けない。
+
+	@param[in]	pszFullPath	開けなかったファイルのパス
+	@param[in]	dwError		開けなかった理由(Windows のエラーコード。取れなかったときは 0)
+	@return	結果に足す 1 行(末尾の改行を含む)
+*/
+std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
+{
+	CNativeW cmemLine( LS(STR_GREP_ERR_FILEOPEN) );
+	cmemLine.Replace( L"%s", pszFullPath );
+	std::wstring strLine( cmemLine.GetStringPtr(), cmemLine.GetStringLength() );
+
+	std::array<WCHAR, 512> szReason{};
+	DWORD nReasonLen = 0;
+	if( dwError != 0 ){
+		nReasonLen = ::FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, dwError,
+			MAKELANGID( LANG_NEUTRAL, SUBLANG_DEFAULT ), szReason.data(), DWORD( szReason.size() ), nullptr );
+	}
+	// メッセージの末尾の改行と空白は落とす
+	std::wstring_view reason( szReason.data(), nReasonLen );
+	reason = reason.substr( 0, reason.find_last_not_of( L"\r\n " ) + 1 );
+	if( reason.empty() ){
+		return strLine;
+	}
+	strLine.insert( strLine.find_last_not_of( L"\r\n" ) + 1, std::wstring( L" " ).append( reason ) );
+	return strLine;
+}
+
 } // namespace grep
 
 /*!
@@ -404,8 +436,8 @@ public:
 		if( m_hWnd ){
 			DWORD_PTR dwMsgResult = 0;
 			if( 0 == ::SendMessageTimeout(m_hWnd, MYWM_GETLINECOUNT, 0, 0, SMTO_NORMAL, 10000, &dwMsgResult) ){
-				// エラーかタイムアウト
-				throw CError_FileOpen();
+				// エラーかタイムアウト(理由は GetLastError() で取れる。タイムアウトなら ERROR_TIMEOUT)
+				throw CError_FileOpen( ::GetLastError() );
 			}
 			m_nLineCurrent = 0;
 			m_nLineNum = (int)dwMsgResult;
@@ -1845,10 +1877,9 @@ int CGrepAgent::DoGrepFile(
 		// ファイルを明示的に閉じるが、ここで閉じないときはデストラクタで閉じている
 		cfl.FileClose();
 	} // try
-	catch( const CError_FileOpen& ){
-		CNativeW str(LS(STR_GREP_ERR_FILEOPEN));
-		str.Replace(L"%s", pszFullPath);
-		cmemMessage.AppendNativeData( str );
+	catch( const CError_FileOpen& ex ){
+		const std::wstring strLine = grep::FormatFileOpenError( pszFullPath, ex.ErrorCode() );
+		cmemMessage.AppendString( strLine.c_str(), strLine.length() );
 		return 0;
 	}
 	catch( const CError_FileRead& ){
@@ -2136,10 +2167,9 @@ int CGrepAgent::DoGrepReplaceFile(
 		cfl.FileClose();
 		output.Close();
 	} // try
-	catch( const CError_FileOpen& ){
-		CNativeW str(LS(STR_GREP_ERR_FILEOPEN));
-		str.Replace(L"%s", pszFullPath);
-		cmemMessage.AppendNativeData( str );
+	catch( const CError_FileOpen& ex ){
+		const std::wstring strLine = grep::FormatFileOpenError( pszFullPath, ex.ErrorCode() );
+		cmemMessage.AppendString( strLine.c_str(), strLine.length() );
 		return 0;
 	}
 	catch( const CError_FileRead& ){
