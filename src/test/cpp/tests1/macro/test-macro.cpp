@@ -535,6 +535,34 @@ struct MacroResultTest : public MacroMgrTest {
 };
 
 /*!
+ * Grep・GrepReplace は、新しいウィンドウを開けなかったら(ウィンドウ数の上限)、マクロを止める(#2889)
+ */
+TEST_F(MacroResultTest, GrepStopsWhenNewWindowFails)
+{
+	auto& nodes = GetDllShareData().m_sNodes;
+	const auto savedCount = nodes.m_nEditArrNum;
+
+	// 上限のメッセージが Grep・GrepReplace で 1 回ずつ出る
+	EXPECT_CALL(*user32, MessageBoxExW(_, _, _, _, _)).Times(2).WillRepeatedly(Return(IDOK));
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"mac"));
+	ASSERT_THAT(mgr, NotNull());
+
+	const std::wstring grepMacro = L"S_Grep('a', '*.txt', 'C:', 0)";
+	const std::wstring replaceMacro = L"S_GrepReplace('a', 'b', '*.txt', 'C:', 0)";
+
+	nodes.m_nEditArrNum = MAX_EDITWINDOWS;
+	EXPECT_THAT(mgr->LoadKeyMacroStr(nullptr, grepMacro.c_str()), IsTrue());
+	const bool grepResult = mgr->ExecKeyMacro(&pcEditWnd->GetActiveView(), 0);
+	EXPECT_THAT(mgr->LoadKeyMacroStr(nullptr, replaceMacro.c_str()), IsTrue());
+	const bool replaceResult = mgr->ExecKeyMacro(&pcEditWnd->GetActiveView(), 0);
+	nodes.m_nEditArrNum = savedCount;
+
+	EXPECT_THAT(grepResult, IsFalse());
+	EXPECT_THAT(replaceResult, IsFalse());
+}
+
+/*!
  * 未読み込み・範囲外・未登録のマクロは通常の失敗として返る。
  */
 TEST_F(MacroResultTest, ExecUnavailable)

@@ -402,7 +402,7 @@ TEST_F(GrepCommandLineTest, InvalidFileKeys)
 	EXPECT_THAT(Grep(L"HIT", LR"(C:\x\*.txt)", L"X"), Eq(0u));
 }
 
-//! 開けないファイルはメッセージを結果に出して続ける
+//! 開けないファイルはメッセージを結果に出して続ける。メッセージには開けなかった理由(共有違反)を付ける
 TEST_F(GrepCommandLineTest, FileOpenError)
 {
 	AddBasicFiles();
@@ -411,7 +411,43 @@ TEST_F(GrepCommandLineTest, FileOpenError)
 	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
 	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"XS"), Eq(1u));
 	::CloseHandle(hLocked);
-	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEOPEN)), IsTrue());
+	const auto prefix = ResourcePrefix(STR_GREP_ERR_FILEOPEN);
+	EXPECT_THAT(Contains(GetDocumentText(), prefix), IsTrue());
+	// 文言の「%s」から後ろ(ファイル名・理由・改行)が、共有違反で開けなかったときの行と同じ
+	const auto expected = grep::FormatFileOpenError(L"a.txt", ERROR_SHARING_VIOLATION).substr(prefix.length());
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\" + expected), IsTrue());
+}
+
+/*!
+	「ファイルを開けなかった」行は、理由が取れたら、文言の末尾の改行の前に空白を挟んで Windows のメッセージを付ける
+
+	メッセージの文は OS の言語で決まるので、文そのものは比べない。
+	理由が取れないとき(0、メッセージの無いコード)は、理由を付けない(今までと同じ行)。
+*/
+TEST_F(GrepCommandLineTest, FileOpenErrorLine)
+{
+	const std::wstring path = LR"(C:\x\a.txt)";
+	std::wstring plain = LS(STR_GREP_ERR_FILEOPEN);
+	plain.replace(plain.find(L"%s"), 2, path);
+	ASSERT_THAT(plain, ::testing::EndsWith(L"\r\n"));
+	const std::wstring head = plain.substr(0, plain.length() - 2) + L" ";
+
+	EXPECT_THAT(grep::FormatFileOpenError(path.c_str(), 0), StrEq(plain));
+	EXPECT_THAT(grep::FormatFileOpenError(path.c_str(), 0x2000FFFFu), StrEq(plain));	// システムにメッセージの無いコード
+
+	for (const DWORD dwError : { DWORD(ERROR_FILE_NOT_FOUND), DWORD(ERROR_ACCESS_DENIED), DWORD(ERROR_SHARING_VIOLATION), DWORD(ERROR_TIMEOUT) }) {
+		SCOPED_TRACE(dwError);
+		const std::wstring line = grep::FormatFileOpenError(path.c_str(), dwError);
+		ASSERT_THAT(line, StartsWith(head));
+		ASSERT_THAT(line, ::testing::EndsWith(L"\r\n"));
+		// 理由は 1 行で、前後に空白や改行が残らない
+		const std::wstring reason = line.substr(head.length(), line.length() - head.length() - 2);
+		EXPECT_THAT(reason, ::testing::Not(IsEmpty()));
+		EXPECT_THAT(reason.find_first_of(L"\r\n"), Eq(std::wstring::npos));
+		EXPECT_THAT(reason, ::testing::Not(::testing::EndsWith(L" ")));
+	}
+	// 理由が違えば、付く文も違う
+	EXPECT_THAT(grep::FormatFileOpenError(path.c_str(), ERROR_FILE_NOT_FOUND), StrNe(grep::FormatFileOpenError(path.c_str(), ERROR_ACCESS_DENIED)));
 }
 
 //! X が無いと、カレントディレクトリが検索したフォルダーに移る
@@ -961,6 +997,28 @@ TEST_F(GrepCommandLineTest, ReplaceWriteOpenError)
 	ASSERT_THAT(ResourcePrefix(STR_GREP_ERR_FILEWRITE).empty(), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEWRITE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+}
+
+/*!
+	置換: 開けないファイル(共有なしで開かれている)は、検索と同じく、開けなかった理由(共有違反)を付けたメッセージを結果に出し、ファイルは変わらない
+
+	ファイルを開く前に失敗するので、書き込み用の .skrnew も作らない。
+*/
+TEST_F(GrepCommandLineTest, ReplaceFileOpenError)
+{
+	AddBasicFiles();
+	const auto locked = folder.Path() / L"a.txt";
+	HANDLE hLocked = ::CreateFileW(locked.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
+	Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")");
+	::CloseHandle(hLocked);
+
+	// 文言の「%s」から後ろ(ファイル名・理由・改行)が、共有違反で開けなかったときの行と同じ
+	const auto prefix = ResourcePrefix(STR_GREP_ERR_FILEOPEN);
+	const auto expected = grep::FormatFileOpenError(L"a.txt", ERROR_SHARING_VIOLATION).substr(prefix.length());
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\" + expected), IsTrue());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsFalse());
 }
 
 /*!
@@ -1800,6 +1858,9 @@ public:
 	//! この行(0 始まり)の要求にエラー(-2)を返す
 	void SetErrorLine(size_t nLine) noexcept { m_nErrorLine = nLine; }
 
+	//! 文書の情報(MYWM_GETFILEINFO)を返した後に、ウィンドウを閉じる(Grep の途中で文書のウィンドウが閉じられたとき)
+	void SetDestroyOnFileInfo() noexcept { m_bDestroyOnFileInfo = true; }
+
 private:
 	static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	{
@@ -1807,12 +1868,15 @@ private:
 			const auto pcs = reinterpret_cast<const CREATESTRUCTW*>(lParam);
 			::SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pcs->lpCreateParams));
 		}
-		if (const auto self = reinterpret_cast<const FakeEditWindow*>(::GetWindowLongPtrW(hWnd, GWLP_USERDATA))) {
+		if (const auto self = reinterpret_cast<FakeEditWindow*>(::GetWindowLongPtrW(hWnd, GWLP_USERDATA))) {
 			switch (uMsg) {
 			case MYWM_GETLINECOUNT:
 				return LRESULT(self->m_lines.size());
 			case MYWM_GETFILEINFO:
 				self->OnGetFileInfo();
+				if (self->m_bDestroyOnFileInfo) {
+					self->Destroy();
+				}
 				return 0;
 			case MYWM_GETLINEDATA:
 				return self->OnGetLineData(size_t(wParam), int(lParam));
@@ -1855,6 +1919,7 @@ private:
 	std::vector<std::wstring> m_lines;
 	ECodeType m_charCode;
 	size_t m_nErrorLine = SIZE_MAX;
+	bool m_bDestroyOnFileInfo = false;
 	bool m_bRegistered = false;
 	HWND m_hWnd = nullptr;
 };
@@ -2012,6 +2077,26 @@ TEST_F(GrepHwndTargetTest, StopsAtLineDataError)
 	DWORD hitCount = 0;
 	EXPECT_THAT(GrepStdout(L"HIT", window.Target(), L"1P", &hitCount), StrEq(expected));
 	EXPECT_THAT(hitCount, Eq(1u));
+}
+
+/*!
+	Grep を始めてから文書のウィンドウが閉じられると、file open error の行に、開けなかった理由(ウィンドウのハンドルが無効)を付ける
+
+	偽のウィンドウは、GetHwndTitle() が送る MYWM_GETFILEINFO に答えた後に閉じる。
+	その後の行数の問い合わせ(SendMessageTimeout)が失敗し、理由は ERROR_INVALID_WINDOW_HANDLE になる。
+*/
+TEST_F(GrepHwndTargetTest, ClosedWindowIsFileOpenError)
+{
+	FakeEditWindow window(DocPath(), { L"HIT a\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.SetDestroyOnFileInfo();
+	const auto target = window.Target();
+
+	EXPECT_THAT(Grep(L"HIT", target, L"X"), Eq(0u));
+	EXPECT_THAT(window.GetHwnd(), IsNull());
+	const auto text = GetDocumentText();
+	EXPECT_THAT(Contains(text, grep::FormatFileOpenError(DocPath().c_str(), ERROR_INVALID_WINDOW_HANDLE)), IsTrue());
+	EXPECT_THAT(Contains(text, L"HWND handle error."), IsFalse());
 }
 
 //! 置換(-GREPR)を指定しても、:HWND: では検索だけを行い、文書と同じ名前のファイルを書き換えない

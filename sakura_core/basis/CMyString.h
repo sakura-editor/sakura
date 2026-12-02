@@ -129,8 +129,14 @@ private:
 public:
 	CCommandLineString() = default;
 
+	/*!
+	 * @brief 書式付き文字列を末尾に足す
+	 *
+	 * @retval true  足した
+	 * @retval false 入りきらなかった。何も足さない（途中まで書かれた分は消す）
+	 */
 	template <typename... Args>
-	void AppendF(
+	bool AppendF(
 		_In_z_ _Printf_format_string_ LPCWSTR format,
 		const Args&... args
 	)
@@ -148,10 +154,14 @@ public:
 			std::as_const(args)...
 		);
 
-		// エラーは想定していない
-		assert(0 <= written);
+		// 入りきらないときは、途中まで書かれた分を消して、書く位置を変えない
+		if (written < 0) {
+			*m_pHead = L'\0';
+			return false;
+		}
 
 		m_pHead += written;
+		return true;
 	}
 
 	/*!

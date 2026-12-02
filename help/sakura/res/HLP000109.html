@@ -89,7 +89,7 @@ Windowsの起動と同時にサクラエディタを常駐したい場合、シ�
 <tr><td>-GFOLDER=</td><td>Grepの検索対象のフォルダー<br>'"'で囲む。条件中の'"'は二つの連続した'"'にする</td></tr>
 <tr><td>-GREPDLG</td><td>サクラエディタが起動すると同時にGrepダイアログを表示します。<br></td></tr>
 <tr><td>-GCODE=</td><td>Grepでの文字コードを指定します。<br>-CODEと同じように数字で指定します。</td></tr>
-<tr><td>-GOPT=</td><td>Grepの検索条件<br>[S][L][R][P][W][1|2|3][K][F][B][G][X][C][O][E][U][H]</td></tr>
+<tr><td>-GOPT=</td><td>Grepの検索条件<br>[S][L][R][P|N][W][1|2|3][K][F][B][D][X][C][O][E][U][H]</td></tr>
 </table>
 <br>
 -GOPTのオプション<br>
@@ -100,12 +100,13 @@ Windowsの起動と同時にサクラエディタを常駐したい場合、シ�
 <tr><td>L</td><td>大文字と小文字を区別</td></tr>
 <tr><td>R</td><td>正規表現</td></tr>
 <tr><td>P</td><td>該当行を出力／未指定時は該当部分だけ出力</td></tr>
+<tr><td>N</td><td>否ヒット行を出力(P と N を両方指定したときは、後に書いた方が有効)</td></tr>
 <tr><td>W</td><td>単語単位で探す</td></tr>
 <tr><td>1|2|3</td><td>結果出力形式。1か2か3のどれかを指定します。<br>(1=ノーマル、2=ファイル毎、3=結果のみ)</td></tr>
 <tr><td>K</td><td>-GCODE=99と同じ意味です。<br>互換性のためだけに残されています。</td></tr>
 <tr><td>F</td><td>ファイル毎最初のみ</td></tr>
 <tr><td>B</td><td>ベースフォルダー表示</td></tr>
-<tr><td>G</td><td>フォルダー毎に表示</td></tr>
+<tr><td>D</td><td>フォルダー毎に表示</td></tr>
 <tr><td>X</td><td>Grep実行後カレントディレクトリを移動しない</td></tr>
 <tr><td>C</td><td>(置換)クリップボードから貼り付け (sakura:2.2.0.0以降)</td></tr>
 <tr><td>O</td><td>(置換)バックアップ作成 (sakura:2.2.0.0以降)</td></tr>
