@@ -1114,12 +1114,6 @@ bool CControlTray::OpenNewEditor(
 		}
 	}
 
-	// 追加のコマンドラインオプション
-	auto additionalOpts = std::vector<std::wstring_view>{};
-	if (szCmdLineOption) {
-		additionalOpts = SplitLegacyCommandLine(szCmdLineOption);
-	}
-
 	//FIXME: 追加のコマンドラインがあふれた場合の仕様を再検討する必要がある
 	// 一時ファイルの使い方が微妙
 	//  ファイル名生成→オープンなのでTICTOU問題が起きうる。
@@ -1167,6 +1161,10 @@ bool CControlTray::OpenNewEditor(
 			commandArgs.emplace_back(std::format(LR"(-@="{:s}")", szResponseFile.c_str()));
 		}
 		else {
+			// 入りきるときだけ引数に分ける。
+			// SplitLegacyCommandLine() の正規表現は、引用符の中の 1 文字ごとに再帰するので、
+			// 長い引数(Grep の除外を足した -GFILE など)ではスタックが足りなくなり、プロセスが落ちる
+			const auto additionalOpts = SplitLegacyCommandLine(opts);
 			std::ranges::transform(
 				additionalOpts,
 				std::back_inserter(commandArgs),
