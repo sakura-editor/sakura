@@ -24,6 +24,32 @@
 #include "plugin/CJackManager.h"
 #include "CSelectLang.h"
 
+namespace {
+
+/*!
+	同じウィンドウに Grep・Grep置換の結果を出す前に、空の文書なら文書タイプを Grep の結果用(grepout)にして固定する
+
+	@retval false grepout の文書タイプの設定を取れなかった(Grep を実行しない)
+	@date 2011.01.23 Grepタイプ別適用
+*/
+bool LockGrepOutputDocumentType( CEditDoc& cDoc )
+{
+	if( cDoc.m_cDocEditor.IsModified() || cDoc.m_cDocLineMgr.GetLineCount() != 0 ){
+		return true;
+	}
+	const CTypeConfig cTypeGrep = CDocTypeManager().GetDocumentTypeOfExt( L"grepout" );
+	const STypeConfigMini* pConfig = nullptr;
+	if( !CDocTypeManager().GetTypeConfigMini( cTypeGrep, &pConfig ) ){
+		return false;
+	}
+	cDoc.m_cDocType.SetDocumentTypeIdx( pConfig->m_id );
+	cDoc.m_cDocType.LockDocumentType();
+	cDoc.OnChangeType();
+	return true;
+}
+
+} // namespace
+
 /*! GREPダイアログの表示
 
 	@date 2005.01.10 genta CEditView_Commandより移動
@@ -70,16 +96,8 @@ void CViewCommander::Command_GREP( void )
 		  !CAppMode::getInstance()->IsDebugMode()
 		)
 	){
-		// 2011.01.23 Grepタイプ別適用
-		if( !GetDocument()->m_cDocEditor.IsModified() && GetDocument()->m_cDocLineMgr.GetLineCount() == 0 ){
-			CTypeConfig cTypeGrep = CDocTypeManager().GetDocumentTypeOfExt( L"grepout" );
-			const STypeConfigMini* pConfig = nullptr;
-			if( !CDocTypeManager().GetTypeConfigMini( cTypeGrep, &pConfig ) ){
-				return;
-			}
-			GetDocument()->m_cDocType.SetDocumentTypeIdx( pConfig->m_id );
-			GetDocument()->m_cDocType.LockDocumentType();
-			GetDocument()->OnChangeType();
+		if( !LockGrepOutputDocumentType( *GetDocument() ) ){
+			return;
 		}
 		
 		const GrepInfo gi = GetEditWindow()->m_cDlgGrep.MakeGrepInfo();
@@ -149,12 +167,19 @@ void CViewCommander::Command_GREP_REPLACE( void )
 		  !CAppMode::getInstance()->IsDebugMode()
 		)
 	){
+		// Grep と同じく、文書タイプを Grep の結果用にし、プラグインの DocumentOpen を呼ぶ
+		if( !LockGrepOutputDocumentType( *GetDocument() ) ){
+			return;
+		}
 		CEditApp::getInstance()->m_pcGrepAgent->DoGrep( m_pCommanderView, gi );
+
+		//プラグイン：DocumentOpenイベント実行
+		CJackManager::getInstance()->InvokePlugins( PP_DOCUMENT_OPEN, &GetEditWindow()->GetActiveView() );
 	}
 	else{
 		// 編集ウィンドウの上限チェック
 		if( GetDllShareData().m_sNodes.m_nEditArrNum >= MAX_EDITWINDOWS ){	//最大値修正	//@@@ 2003.05.31 MIK
-			OkMessage( m_pCommanderView->GetHwnd(), L"編集ウィンドウ数の上限は%dです。\nこれ以上は同時に開けません。", MAX_EDITWINDOWS );
+			OkMessage( m_pCommanderView->GetHwnd(), LS(STR_MAXWINDOW), MAX_EDITWINDOWS );
 			return;
 		}
 		/*======= Grepの実行 =============*/

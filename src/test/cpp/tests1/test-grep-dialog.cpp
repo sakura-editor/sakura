@@ -601,6 +601,28 @@ TEST_F(GrepDialogTest, ReplaceWithBackup)
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 }
 
+/*!
+	無題・未編集の文書で Grep 置換をすると、Grep と同じく文書タイプを Grep の結果用にして固定する(#2889)
+	(テストの環境に grepout の文書タイプが無くても、固定したかは確かめられる)
+*/
+TEST_F(GrepDialogTest, ReplaceLocksDocumentType)
+{
+	AddBasicFiles();
+	ASSERT_THAT(pcEditDoc->m_cDocType.GetDocumentLockState(), IsFalse());
+
+	dialog::ModalDialogCloser closer(L"Grep置換", [this](HWND hDlg) {
+		SetConditions(hDlg, L"HIT", L"a.txt");
+		SetText(hDlg, IDC_COMBO_TEXT2, L"REP");
+		Check(hDlg, IDC_CHK_PASTE, false);
+		Check(hDlg, IDC_CHK_BACKUP, false);
+		SendDlgCommand(hDlg, IDOK);
+	});
+	FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
+	EXPECT_THAT(pcEditDoc->m_cDocType.GetDocumentLockState(), IsTrue());
+}
+
 // ---------------------------------------------------------------------------
 // 文字コード・そのほかのイレギュラーケース
 // ---------------------------------------------------------------------------
