@@ -324,7 +324,7 @@ EEncodingTrait CCodePage::GetEncodingTrait(int charcodeEx)
 
 	switch(codepage){
 	case 1200:
-		return ENCODING_TRAIT_UTF16BE;
+		return ENCODING_TRAIT_UTF16LE;
 	case 1201:
 		return ENCODING_TRAIT_UTF16BE;
 	case 12000:
