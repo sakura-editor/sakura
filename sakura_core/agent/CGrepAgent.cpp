@@ -1698,8 +1698,14 @@ int CGrepAgent::DoGrepFile(
 			// 判別エラーでもファイル数にカウントするため
 			// ファイルの日本語コードセット判別
 			// 2014.06.19 Moca ファイル名のタイプ別のm_encodingに変更
-			CCodeMediator cmediator( type->m_encoding );
-			nCharCode = cmediator.CheckKanjiCodeOfFile( pszFullPath );
+			// 検索するときと同じく、CFileLoadOrWnd で判別する(判別に使う長さが揃い、:HWND: ならウィンドウの文字コードになる)
+			try{
+				nCharCode = cfl.FileOpen( pszFullPath, true, CODE_AUTODETECT, GetDllShareData().m_Common.m_sFile.GetAutoMIMEdecode() );
+				cfl.FileClose();
+			}
+			catch( const CError_FileOpen& ){
+				nCharCode = CODE_ERROR;
+			}
 			if( !IsValidCodeOrCPType(nCharCode) ){
 				pszCodeName = L"  [(DetectError)]";
 			}else{
