@@ -183,6 +183,7 @@ public:
 	}
 
 protected:
+	void GuessValidUtf8( void );	//!< 不正バイトの無い UTF-8 を優先する
 	void GuessEucOrSjis( void );	//!< EUC か SJIS かを判定
 	void GuessUtf8OrCesu8( void );	//!< UTF-8 か CESU-8 かを判定
 public:
