@@ -727,7 +727,7 @@ void CESI::GuessValidUtf8( void )
 	if( utf8.nSpecific <= 0 || utf8.nPoints != utf8.nSpecific ){
 		return;	// マルチバイト文字が無いか、不正バイトがある
 	}
-	std::stable_partition( std::begin(m_apMbcInfo), std::end(m_apMbcInfo), [&utf8]( const MBCODE_INFO* p ){
+	std::ranges::stable_partition( m_apMbcInfo, [&utf8]( const MBCODE_INFO* p ){
 		return p == &utf8 || (p->eCodeID == CODE_CESU8 && p->nPoints == utf8.nPoints);
 	} );
 }
