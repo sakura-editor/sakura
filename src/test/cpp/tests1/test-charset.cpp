@@ -151,3 +151,12 @@ TEST(CCodePage, GetNameBracketThrowsForEmptyBuffer)
 {
 	EXPECT_THROW(CCodePage::GetNameBracket(std::span<WCHAR>(), CODE_EUC), std::invalid_argument);
 }
+
+/*!
+	@brief UTF-16 のコードページ番号は、1200 を LE、1201 を BE とすること
+*/
+TEST(CCodePage, GetEncodingTraitForUtf16CodePage)
+{
+	EXPECT_THAT(CCodePage::GetEncodingTrait(1200), Eq(ENCODING_TRAIT_UTF16LE));
+	EXPECT_THAT(CCodePage::GetEncodingTrait(1201), Eq(ENCODING_TRAIT_UTF16BE));
+}
