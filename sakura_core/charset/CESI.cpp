@@ -15,6 +15,7 @@
 
 #include "StdAfx.h"
 
+#include <algorithm>
 #include <limits.h>
 #include <stdio.h>
 #include "charset/codechecker.h"
@@ -669,6 +670,7 @@ void CESI::ScanCode( const char* pS, size_t cchS )
 	GetEncodingInfo_uni( pS, nLen );
 	SortMBCInfo();
 
+	GuessValidUtf8(); // 不正バイトの無い UTF-8 を優先する
 	GuessEucOrSjis();  // EUC か SJIS かを判定
 	GuessUtf8OrCesu8(); // UTF-8 か CESU-8 かを判定
 
@@ -705,6 +707,29 @@ void CESI::GuessUtf16Bom( void )
 	}
 
 	m_eWcBomType = ebom_type;
+}
+
+/*!
+	不正バイトの無い UTF-8 を優先する
+
+	SJIS の 2 バイト目には ASCII の範囲(0x40～0x7E)も入るので、UTF-8 の文字の最後のバイトと
+	直後の ASCII(] や } など)が SJIS の 1 文字として成り立つことがある。
+	このとき SJIS のポイントが UTF-8 より多くなり、UTF-8 のファイルを SJIS と判定していた。(#2900)
+
+	SJIS のかなや多くの漢字の 1 バイト目(0x81～0x9F)は UTF-8 では不正なので、
+	SJIS の文章が不正バイトの無い UTF-8 になることはまず無い。
+	UTF-8 として不正バイトが無ければ、UTF-8 を先頭にする。
+	同じポイントの CESU-8 も一緒に移し、どちらにするかは GuessUtf8OrCesu8() に任せる。
+*/
+void CESI::GuessValidUtf8( void )
+{
+	const auto& utf8 = m_aMbcInfo[GetIndexById( CODE_UTF8 )];
+	if( utf8.nSpecific <= 0 || utf8.nPoints != utf8.nSpecific ){
+		return;	// マルチバイト文字が無いか、不正バイトがある
+	}
+	std::ranges::stable_partition( m_apMbcInfo, [&utf8]( const MBCODE_INFO* p ){
+		return p == &utf8 || (p->eCodeID == CODE_CESU8 && p->nPoints == utf8.nPoints);
+	} );
 }
 
 /*!
