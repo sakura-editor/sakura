@@ -6,6 +6,9 @@
 */
 #pragma once
 
+#include <filesystem>
+#include <vector>
+
 class CDocLineMgr;
 class CFilePath;
 
@@ -22,3 +25,4 @@ struct IndentationStyle
 
 void DetectIndentationStyle(const CFilePath& cFilePath, const CDocLineMgr& cDocLineMgr, size_t nMaxLinesToCheck, IndentationStyle& style);
 
+std::vector<std::filesystem::path> GetEditorConfigDirs(const std::filesystem::path& filePath);

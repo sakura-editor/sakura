@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "basis/CMyString.h"
 #include "doc/logic/CDocLine.h"
@@ -348,4 +349,95 @@ TEST_F(DetectIndentationStyleTest, FallsBackToDetectionFromDocumentContent)
 
 	EXPECT_EQ(style.character, IndentationStyle::Character::Spaces);
 	EXPECT_EQ(style.tabSpace, 4);
+}
+
+/*!
+ * @brief .editorconfigを探すディレクトリを、文字列にして近い順に返す
+ */
+static std::vector<std::wstring> EditorConfigDirs(std::wstring_view filePath)
+{
+	std::vector<std::wstring> dirs;
+	for (const auto& dir : GetEditorConfigDirs(filePath)) {
+		dirs.emplace_back(dir.native());
+	}
+	return dirs;
+}
+
+/*!
+ * ローカルのドライブは、ドライブのルートまで遡る。
+ */
+TEST(GetEditorConfigDirs, LocalDriveSearchesUpToDriveRoot)
+{
+	EXPECT_EQ(EditorConfigDirs(LR"(C:\dir\sub\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(C:\dir\sub)", LR"(C:\dir)", LR"(C:\)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(C:\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(C:\)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(C:/dir/test.cpp)"),
+		(std::vector<std::wstring>{ LR"(C:\dir)", LR"(C:\)" }));
+
+	// MAX_PATHを超えるパス
+	const std::wstring longDir = LR"(C:\)" + std::wstring(300, L'x');
+	EXPECT_EQ(EditorConfigDirs(longDir + LR"(\test.cpp)"),
+		(std::vector<std::wstring>{ longDir, LR"(C:\)" }));
+}
+
+/*!
+ * UNCパスは共有(\\server\share)で止め、\\server\ を探さない。
+ * \\server\.editorconfig は".editorconfig"という共有への問い合わせになり、
+ * 環境によってはファイルを開くのに十数秒かかっていた。(#2633)
+ */
+TEST(GetEditorConfigDirs, UncPathStopsAtShare)
+{
+	EXPECT_EQ(EditorConfigDirs(LR"(\\server\share\dir\sub\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\server\share\dir\sub)", LR"(\\server\share\dir)", LR"(\\server\share)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(\\server\share\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\server\share)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(//server/share/dir/test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\server\share\dir)", LR"(\\server\share)" }));
+	// 共有名の無いパスは、どこも探さない
+	EXPECT_TRUE(EditorConfigDirs(LR"(\\server\test.cpp)").empty());
+}
+
+/*!
+ * \\?\ や \\.\ の付いたパスも、ボリュームの最上位で止める。
+ */
+TEST(GetEditorConfigDirs, ExtendedLengthPathStopsAtVolume)
+{
+	EXPECT_EQ(EditorConfigDirs(LR"(\\?\C:\dir\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\?\C:\dir)", LR"(\\?\C:)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(\\?\UNC\server\share\dir\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\?\UNC\server\share\dir)", LR"(\\?\UNC\server\share)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(\\?\unc\server\share\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\?\unc\server\share)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(\\.\C:\dir\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\.\C:\dir)", LR"(\\.\C:)" }));
+	EXPECT_EQ(EditorConfigDirs(LR"(\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\dir\test.cpp)"),
+		(std::vector<std::wstring>{ LR"(\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\dir)", LR"(\\?\Volume{01234567-89ab-cdef-0123-456789abcdef})" }));
+}
+
+/*!
+ * UNCパス上のファイルも、共有の中の.editorconfigを読む。
+ * 管理共有(\\localhost\C$)を通して一時ディレクトリを参照する。
+ */
+TEST_F(DetectIndentationStyleTest, UncPathReadsEditorConfigInShare)
+{
+	const auto drive = m_dir.root_name().native();	// C:
+	if (drive.size() != 2 || drive[1] != L':') {
+		GTEST_SKIP() << "temp directory is not on a drive";
+	}
+	auto uncDir = std::filesystem::path(LR"(\\localhost\)" + drive.substr(0, 1) + L"$") / m_dir.relative_path();
+	if (std::error_code ec; !std::filesystem::is_directory(uncDir, ec)) {
+		GTEST_SKIP() << "administrative share is not available: " << uncDir;
+	}
+
+	WriteEditorConfig(
+		"[*.cpp]\n"
+		"indent_style = tab\n"
+		"tab_width = 6\n"sv);
+
+	const CDocLineMgr cDocLineMgr;
+	const auto style = Detect(uncDir / "test.cpp", cDocLineMgr);
+
+	EXPECT_EQ(style.character, IndentationStyle::Character::Tabs);
+	EXPECT_EQ(style.tabSpace, 6);
 }

@@ -13,6 +13,7 @@
 #include "config/app_constants.h"
 #include <fstream>
 #include <regex>
+#include <Shlwapi.h>	// PathSkipRootW
 
 namespace {
 
@@ -169,67 +170,99 @@ bool glob_matches_extension(std::string_view glob, std::string_view extension)
 	return false;
 }
 
+} // namespace
+
+/*!
+	.editorconfigを探すディレクトリを、近い順に返す
+
+	ファイルのあるディレクトリから親へ遡り、ボリュームの最上位のディレクトリで止める。
+	UNCパスの最上位は共有(`\\server\share`)であって、`\\server\` ではない。
+	`\\server\.editorconfig` を探すと、".editorconfig"という名前の共有を
+	サーバーに問い合わせることになり、環境によってはファイルを開くのに十数秒かかる。(#2633)
+
+	@param filePath 対象ファイルのフルパス
+*/
+std::vector<std::filesystem::path> GetEditorConfigDirs(const std::filesystem::path& filePath)
+{
+	auto path = filePath;
+	path.make_preferred();	// PathSkipRootW は '/' を区切りとして扱わない
+
+	// ルートの長さ(末尾の'\'を含む)。C:\ → 3、\\server\share\ → 15、\\?\UNC\server\share\ → 21
+	const auto& s = path.native();
+	const auto rest = ::PathSkipRootW(s.c_str());
+	if (!rest) {
+		return {};
+	}
+	const auto rootLen = static_cast<size_t>(rest - s.c_str());
+
+	// 最上位のディレクトリは、ルートそのもの(C:\)か、ルートから末尾の'\'を除いたもの(\\server\share)
+	std::vector<std::filesystem::path> dirs;
+	for (auto dir = path.parent_path(); rootLen <= dir.native().size() + 1; dir = dir.parent_path()) {
+		dirs.push_back(dir);
+		if (dir.native().size() <= rootLen) {
+			break;	// 最上位まで来た
+		}
+	}
+	return dirs;
+}
+
+namespace {
+
 /*!
 	.editorconfigの指定からインデントスタイルを決定する
 
-	@param cFilePath 対象ファイルのパス。このファイルのあるディレクトリから親へ遡って
-	                 .editorconfigを探し、root = trueが指定されたファイルで打ち切る
+	@param cFilePath 対象ファイルのパス。GetEditorConfigDirs()の返すディレクトリを
+	                 近い順に探し、root = trueが指定されたファイルで打ち切る
 	@retval true  インデントスタイルを決定できた
 	@retval false 決定できなかった。.editorconfigの読み込みに成功していても、
 	              対象セクションにindent_styleが無ければfalseを返す
 */
 bool ReadEditorConfig(const CFilePath& cFilePath, IndentationStyle& style)
 {
-	auto path = static_cast<std::filesystem::path>(cFilePath);
+	const auto path = static_cast<std::filesystem::path>(cFilePath);
 	if (cFilePath.empty() || !path.has_extension()) {
 		return false;
 	}
 	const auto extension = path.extension().string();
 	EditorConfigParser parser;
-	const auto rootPath = path.root_path();
-	while (path.has_parent_path()) {
-		path = path.parent_path();
-		auto configPath = path / ".editorconfig";
-		if (fexist(configPath)) {
-			EditorConfig config;
-			if (parser.Parse(configPath.wstring(), config)) {
-				for (auto& section : config.sections) {
-					if (glob_matches_extension(section.name, extension)) {
-						if (section.indent_style) {
-							if (section.indent_style == EditorConfig::IndentStyle::Tab) {
-								style.character = IndentationStyle::Character::Tabs;
-								// タブ幅の指定がないときはstyle.tabSpaceを-1のままとし、現在のタブ幅を維持する
-								if (section.tab_width.has_value()) {
-									style.tabSpace = section.tab_width.value();
-								}
-								else if (section.indent_size.has_value()) {
-									style.tabSpace = section.indent_size.value();
-								}
-								return true;
-							}
-							else if (section.indent_style == EditorConfig::IndentStyle::Space) {
-								style.character = IndentationStyle::Character::Spaces;
-								// インデント幅が決まらないとスペース挿入を有効化できないため(CDocEditor::OnAfterLoad参照)、
-								// 指定が無い場合はfalseを返してファイル内容からの検出に委ねる。タブ側と扱いが異なるのは意図的。
-								if (section.indent_size.has_value()) {
-									style.tabSpace = *section.indent_size;
-									if (style.tabSpace == -1 && section.tab_width.has_value()) {
-										style.tabSpace = section.tab_width.value();
-									}
-									return true;
-								}
-							}
+	for (const auto& dir : GetEditorConfigDirs(path)) {
+		// 存在の確認はしない。開けなければParseがfalseを返すので、問い合わせは1回で済む。
+		EditorConfig config;
+		if (!parser.Parse(dir / ".editorconfig", config)) {
+			continue;
+		}
+		for (auto& section : config.sections) {
+			if (glob_matches_extension(section.name, extension)) {
+				if (section.indent_style) {
+					if (section.indent_style == EditorConfig::IndentStyle::Tab) {
+						style.character = IndentationStyle::Character::Tabs;
+						// タブ幅の指定がないときはstyle.tabSpaceを-1のままとし、現在のタブ幅を維持する
+						if (section.tab_width.has_value()) {
+							style.tabSpace = section.tab_width.value();
 						}
-						return false;
+						else if (section.indent_size.has_value()) {
+							style.tabSpace = section.indent_size.value();
+						}
+						return true;
+					}
+					else if (section.indent_style == EditorConfig::IndentStyle::Space) {
+						style.character = IndentationStyle::Character::Spaces;
+						// インデント幅が決まらないとスペース挿入を有効化できないため(CDocEditor::OnAfterLoad参照)、
+						// 指定が無い場合はfalseを返してファイル内容からの検出に委ねる。タブ側と扱いが異なるのは意図的。
+						if (section.indent_size.has_value()) {
+							style.tabSpace = *section.indent_size;
+							if (style.tabSpace == -1 && section.tab_width.has_value()) {
+								style.tabSpace = section.tab_width.value();
+							}
+							return true;
+						}
 					}
 				}
-				if (config.root) {
-					return false;
-				}
+				return false;
 			}
 		}
-		if (path == rootPath) {
-			break;
+		if (config.root) {
+			return false;
 		}
 	}
 	return false;
