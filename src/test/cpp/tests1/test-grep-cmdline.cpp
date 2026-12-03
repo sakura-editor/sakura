@@ -1129,16 +1129,42 @@ TEST_F(GrepCommandLineTest, FixedUtf8BomOnlyAndInvalidBytes)
 }
 
 /*!
-	-GCODE に範囲外の値: CCommandLine はそのまま持ち、Grep は止まらずに終わる
-
-	【要実測】ファイルを開くときの文字コードの扱いによる。初回の結果で期待値を確定する。
-	落ちる・止まる場合は不具合として別の Issue にする。
+	-GCODE に範囲外の値: CCommandLine はそのまま持ち、Grep はエラーメッセージを出して何もしない
 */
 TEST_F(GrepCommandLineTest, CharsetOutOfRange)
 {
 	AddBasicFiles();
 	EXPECT_THAT(ParseGrepCommandLine(Args(L"HIT", L"a.txt", L"X", L"-GCODE=99999")).nGrepCharSet, Eq(ECodeType(99999)));
-	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", L"-GCODE=99999"), Eq(3u));
+
+	std::wstring shown;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Invoke([&shown](HWND, LPCWSTR text, LPCWSTR, UINT, WORD) {
+		shown = text ? text : L"";
+		return IDOK;
+	}));
+	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", L"-GCODE=99999"), Eq(0u));
+
+	std::wstring expected(LS(STR_GREP_ERR_CHARSET));
+	expected.replace(expected.find(L"%d"), 2, L"99999");
+	EXPECT_THAT(shown, Eq(expected));
+	EXPECT_THAT(LineContaining(GetDocumentText(), L"a.txt("), IsEmpty());
+}
+
+//! 文字コードセットの指定: 自動判別・文字コードセット・使えるコードページ・1200・1201 だけを通す
+TEST(GrepCharSet, IsValidGrepCharSet)
+{
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_AUTODETECT), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_SJIS), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_UTF8), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_UTF32LE), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_CPACP), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(ECodeType(932)), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(ECodeType(1200)), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(ECodeType(1201)), IsTrue());
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_CODEMAX), IsFalse());
+	EXPECT_THAT(grep::IsValidGrepCharSet(ECodeType(50)), IsFalse());
+	EXPECT_THAT(grep::IsValidGrepCharSet(ECodeType(99999)), IsFalse());
+	EXPECT_THAT(grep::IsValidGrepCharSet(CODE_ERROR), IsFalse());
 }
 
 // ---------------------------------------------------------------------------
