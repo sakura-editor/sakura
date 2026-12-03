@@ -366,6 +366,24 @@ std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
 	return strLine;
 }
 
+/*!
+	@brief Grep の文字コードセットの指定が使える値かを返す
+
+	ダイアログは一覧から選ぶが、マクロの 5 番目の引数と -GCODE は値を確かめずに渡ってくる。
+	UTF-16 のコードページ番号(1200・1201)は、CFileLoad::FileOpen() が UTF-16 として読むので使える値とする。
+
+	@param[in]	nCharSet	文字コードセットの指定
+	@retval true	使える(自動判別・文字コードセット・使えるコードページ)
+	@retval false	使えない
+*/
+bool IsValidGrepCharSet( ECodeType nCharSet )
+{
+	return CODE_AUTODETECT == nCharSet
+		|| 1200 == nCharSet
+		|| 1201 == nCharSet
+		|| IsValidCodeOrCPType( nCharSet );
+}
+
 } // namespace grep
 
 /*!
@@ -718,6 +736,13 @@ DWORD CGrepAgent::DoGrep(
 
 	// 戻るとき(例外で抜けるときも)に、上で変えた状態を戻す
 	grep::CGrepRunningRestorer cRestorer( this->m_bGrepRunning, pcViewDst );
+
+	// 文字コードセットの指定を確かめる(マクロ・コマンドラインからは値を確かめずに渡ってくる)
+	if( !grep::IsValidGrepCharSet( gi.nGrepCharSet ) ){
+		cRestorer.Restore();
+		ErrorMessage( pcViewDst->m_hwndParent, LS(STR_GREP_ERR_CHARSET), int(gi.nGrepCharSet) );
+		return 0;
+	}
 
 	// 置換後文字列の準備
 	CNativeW cmemReplace;
