@@ -767,6 +767,16 @@ TEST_F(GrepCommandLineTest, CharsetCodePage)
 	EXPECT_THAT(Grep(L"テスト", L"*.txt", L"X", L"-GCODE=932"), Eq(3u));
 }
 
+//! 文字コードを UTF-16 のコードページで指定する(-GCODE=1200・1201)。UTF-16LE・BE として読む
+TEST_F(GrepCommandLineTest, CharsetUtf16CodePage)
+{
+	folder.AddFile(L"le.txt", EncodeUtf16(JapaneseLines(), false, false));
+	folder.AddFile(L"be.txt", EncodeUtf16(JapaneseLines(), true, false));
+	EXPECT_THAT(Grep(L"テスト", L"le.txt", L"X", L"-GCODE=1200"), Eq(3u));
+	ResetDocument();
+	EXPECT_THAT(Grep(L"テスト", L"be.txt", L"X", L"-GCODE=1201"), Eq(3u));
+}
+
 //! 自動判別で置換しても、文字コードと BOM が保たれること
 TEST_F(GrepCommandLineTest, ReplacePreservesEncoding)
 {

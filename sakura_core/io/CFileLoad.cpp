@@ -207,6 +207,12 @@ ECodeType CFileLoad::FileOpen( LPCWSTR pFileName, bool bBigFile, ECodeType CharC
 		CharCode = mediator.CheckKanjiCode(m_pReadBufTop, nKanjiCheckLen);
 	}
 	// To Here Jun. 08, 2003
+	// UTF-16 のコードページ番号は、UTF-16 の文字コードセットとして読む(IsValidCodePage() は 1200・1201 を偽とする)
+	if( CharCode == 1200 ){
+		CharCode = CODE_UNICODE;
+	}else if( CharCode == 1201 ){
+		CharCode = CODE_UNICODEBE;
+	}
 	// 不正な文字コードのときはデフォルト(SJIS:無変換)を設定
 	if( !IsValidCodeOrCPType(CharCode) ){
 		CharCode = CODE_DEFAULT;
