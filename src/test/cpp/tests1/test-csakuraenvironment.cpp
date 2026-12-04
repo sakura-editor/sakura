@@ -1622,7 +1622,10 @@ TEST_F(User32, MsgWaitForMultipleObjects101)
 
 TEST_F(User32, TrackPopupMenu001)
 {
-	Target::getInstance()->TrackPopupMenu(
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.WillOnce(testing::DoDefault());
+
+	EXPECT_FALSE(Target::getInstance()->TrackPopupMenu(
 		HMENU(nullptr),
 		0,
 		0,
@@ -1630,7 +1633,7 @@ TEST_F(User32, TrackPopupMenu001)
 		0,
 		nullptr,
 		nullptr
-	);
+	));
 }
 
 /*!
