@@ -9,6 +9,7 @@
 
 #include "grep/CGrepEnumKeys.h"
 #include "agent/CSearchAgent.h"
+#include "_main/CAppMode.h"
 #include "cmd/CViewCommander_inline.h"	// GetOpeBlk
 #include "types/CType.h"
 #include "charset/CCodeBase.h"
@@ -941,6 +942,46 @@ TEST_F(GrepCommandLineTest, InvalidHwndTargetResetsRunningFlag)
 	// 同じウィンドウで、もう一度 Grep できる(再入とみなされない)
 	ResetDocument();
 	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"X"), Eq(3u));
+}
+
+//! 検索を始める前のエラーで戻るときは、Grep モードにせず、検索キーも文書の変更の有無も変えない(#2884)
+TEST_F(GrepCommandLineTest, FailedStartDoesNotEnterGrepMode)
+{
+	AddBasicFiles();
+	auto pGrepAgent = CEditApp::getInstance()->m_pcGrepAgent;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillRepeatedly(Return(IDOK));
+
+	const std::vector<std::wstring> argsList{
+		Args(L"HIT", LR"(C:\none\*.txt)", L"X"),	// 対象ファイルに絶対パス
+		std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" -GFOLDER="{}" -GOPT=X)", (folder.Path() / L"none").native()),	// 存在しないフォルダー
+		Args(L"HIT", L":HWND:0", L"X"),	// 無効な :HWND:
+	};
+	for (const auto& args : argsList) {
+		ResetDocument();
+		CAppMode::getInstance()->m_szGrepKey[0] = L'\0';
+
+		EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(0u)) << args;
+
+		EXPECT_THAT(pGrepAgent->m_bGrepMode, IsFalse()) << args;
+		EXPECT_THAT(CAppMode::getInstance()->m_szGrepKey, StrEq(L"")) << args;
+		EXPECT_THAT(pcEditDoc->m_cDocEditor.IsModified(), IsFalse()) << args;
+	}
+}
+
+//! Grep の結果のウィンドウで次の Grep が始まらなかったときは、前の検索キーが残る(#2884)
+TEST_F(GrepCommandLineTest, FailedStartKeepsPreviousGrepKey)
+{
+	AddBasicFiles();
+	auto pGrepAgent = CEditApp::getInstance()->m_pcGrepAgent;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Return(IDOK));
+	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"X"), Eq(3u));
+
+	EXPECT_THAT(Grep(L"other", LR"(C:\none\*.txt)", L"X"), Eq(0u));
+
+	EXPECT_THAT(pGrepAgent->m_bGrepMode, IsTrue());
+	EXPECT_THAT(CAppMode::getInstance()->m_szGrepKey, StrEq(L"HIT"));
 }
 
 namespace {

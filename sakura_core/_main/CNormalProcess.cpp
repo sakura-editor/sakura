@@ -284,6 +284,11 @@ bool CNormalProcess::InitializeProcess(
 
 			this->m_pcEditApp->m_pcGrepAgent->DoGrep( &pEditWnd->GetActiveView(), gi );
 			pEditWnd->m_cDlgFuncList.Refresh();	// アウトラインを再解析する
+			if( !this->m_pcEditApp->m_pcGrepAgent->m_bGrepMode ){
+				// Grep が始まらなかったときは、ふつうの無題のウィンドウになるので、番号を振る
+				CAppNodeManager::getInstance()->GetNoNameNumber( pEditWnd->GetHwnd() );
+				pEditWnd->UpdateCaption();
+			}
 		}
 		else{
 			CAppNodeManager::getInstance()->GetNoNameNumber( pEditWnd->GetHwnd() );
