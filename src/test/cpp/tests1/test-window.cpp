@@ -3920,7 +3920,7 @@ auto SetUpIfObj(LPDISPATCH disp)
 {
 	auto EditView = &GetEditWnd().GetActiveView();
 
-	auto Engine = std::make_unique<CWSHClient>(L"Js", MacroError, EditView);
+	auto Engine = std::make_unique<CWSHClient>(L"JScript", MacroError, EditView);
 
 	//インターフェースオブジェクトの登録
 	auto obj = reinterpret_cast<CWSHIfObj*>(disp);
@@ -4017,6 +4017,21 @@ TEST_F(EditWndTest, CSmartIndentIfObj001)
 	EXPECT_HRESULT_EQ(disp->Invoke(1, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), E_UNEXPECTED);	// 範囲外
 
 	EXPECT_HRESULT_EQ(disp->Invoke(0, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), S_OK);
+}
+
+TEST_F(EditWndTest, CWSHClient101)
+{
+	User32::setInstance<MockUser32>();
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(LS(STR_ERR_CWSH01)), _, _, _)).WillOnce(Return(MB_OK));
+
+	auto EditView = &GetEditWnd().GetActiveView();
+
+	auto Engine = std::make_unique<CWSHClient>(L"js", MacroError, EditView);
+
+	Engine = nullptr;
+
+	User32::resetInstance();
 }
 
 TEST_F(EditWndTest, CEditView_SendDropFiles001)
