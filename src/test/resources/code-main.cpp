@@ -31,6 +31,15 @@ int wmain(int argc, wchar_t **argv)
 		return testing::StartEditorProcess(command);
 	}
 
+#ifdef _MSC_VER
+
+	// MSVCの出力ウィンドウで文字化けしないようBOMを出力する。
+	constexpr auto& bom = u8"\uFEFF";
+	std::fwrite(bom, 1, sizeof(bom) - 1, stdout);
+	std::fflush(stdout);
+
+#endif // ifdef _MSC_VER
+
 	// WinMainを起動しない場合、標準のgmock_main同様の処理を実行する。
 	// InitGoogleMock は Google Test の初期化も行うため、InitGoogleTest を別に呼ぶ必要はない。
 	printf("Running main() from %s\n", std::source_location::current().file_name());
