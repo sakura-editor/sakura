@@ -2966,10 +2966,16 @@ TEST_F(EditWndTest, Command_LTRIM001)
  */
 TEST_F(EditWndTest, Command_MERGE001)
 {
+	User32::setInstance<MockUser32>();
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(L"1行をマージしました。"), _, _, _)).WillOnce(Return(MB_OK));
+
 	ResetText(L"a\na\nb\n");
 	ExecEditorCommand(F_SELECTALL);
 	ExecEditorCommand(F_MERGE);
 	EXPECT_THAT(GetAllText(), StrEq(L"a\nb\n"));
+
+	User32::resetInstance();
 }
 
 /*!
