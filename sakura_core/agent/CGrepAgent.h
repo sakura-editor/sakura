@@ -177,6 +177,9 @@ bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize );
 // 結果に出す「ファイルを開けなかった」行を作る(理由が取れたときは Windows のメッセージを付ける)
 std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError );
 
+// Grep の文字コードセットの指定が使える値か(自動判別・文字コードセット・使えるコードページ)
+bool IsValidGrepCharSet( ECodeType nCharSet );
+
 } // namespace grep
 
 //	Jun. 26, 2001 genta	正規表現ライブラリの差し替え
