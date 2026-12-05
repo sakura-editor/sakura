@@ -47,10 +47,8 @@ void CViewCommander::Command_CUT(LPARAM option)
 	// 編集設定を参照する
 	const auto& sEdit = GetDllShareData().m_Common.m_sEdit;
 
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	/* 範囲選択がされていない */
 	if (const auto isTextSelected = GetSelectionInfo().IsTextSelected();
@@ -191,10 +189,8 @@ bool CViewCommander::Command_COPY(
  */
 void CViewCommander::Command_PASTE( int option )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	// モード解釈のため enum を使う
 	using enum ECopyAndPasteMode;
@@ -470,11 +466,8 @@ void CViewCommander::Command_PASTEBOX( const wchar_t *szPaste, size_t cchPaste )
 */
 void CViewCommander::Command_INSBOXTEXT( const wchar_t *pszPaste, int nPasteSize )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() )	// マウスによる範囲選択中
-	{
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	if( !GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH )	// 現在のフォントは固定幅フォントである
 	{
@@ -503,10 +496,8 @@ void CViewCommander::Command_INSTEXT(
 	const CLogicRange*	pcSelectLogic	//!< [in] オプション。高速モードのときの削除範囲ロジック単位
 )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	if( nTextLen < 0 ){
 		nTextLen = wcslen( pszText );

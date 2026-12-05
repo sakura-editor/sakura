@@ -112,7 +112,17 @@ bool CViewCommander::IsCommandUnavailable(
 	switch (nCommand) {
 	// マウスによる範囲選択中は利用できない
 	case F_ADDTAIL_W:
+	case F_CUT:
+	case F_DELETE_BACK:
+	case F_DELETE:
+	case F_IME_CHAR:
+	case F_INSBOXTEXT:
+	case F_INSTEXT_W:
+	case F_PASTE:
 	case F_PASTEBOX:
+	case F_REDO:
+	case F_UNDO:
+	case F_WCHAR:
 		return
 			GetSelectionInfo().IsMouseSelecting();
 
