@@ -47,10 +47,8 @@ void CViewCommander::Command_CUT(LPARAM option)
 	// 編集設定を参照する
 	const auto& sEdit = GetDllShareData().m_Common.m_sEdit;
 
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	/* 範囲選択がされていない */
 	if (const auto isTextSelected = GetSelectionInfo().IsTextSelected();
@@ -191,10 +189,8 @@ bool CViewCommander::Command_COPY(
  */
 void CViewCommander::Command_PASTE( int option )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	// モード解釈のため enum を使う
 	using enum ECopyAndPasteMode;
@@ -251,22 +247,11 @@ void CViewCommander::Command_PASTE( int option )
 	size_t nTextLen = clipData.size();
 	const wchar_t*	pszText = clipData.data();
 
-	// 矩形コピーのテキストは常に矩形貼り付け
-	if( bAutoColumnPaste ){
-		// 矩形コピーのデータなら矩形貼り付け
-		if( bColumnSelect ){
-			if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){
-				ErrorBeep();
-				return;
-			}
-			if( !GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH ){
-				return;
-			}
-			Command_PASTEBOX(pszText, nTextLen);
-			m_pCommanderView->AdjustScrollBars();
-			m_pCommanderView->Redraw();
-			return;
-		}
+	// 矩形コピーのデータなら矩形貼り付け
+	if (bColumnSelect)
+	{
+		HandleCommand(F_INSBOXTEXT, true, LPARAM(pszText), LPARAM(nTextLen), 0L, 0L);
+		return;
 	}
 
 	// 2007.10.04 ryoji
@@ -297,38 +282,18 @@ void CViewCommander::Command_PASTE( int option )
 
 //<< 2002/03/28 Azumaiya
 // メモリデータを矩形貼り付け用のデータと解釈して処理する。
-//  なお、この関数は Command_PASTEBOX(void) と、
-// 2769 : GetDocument()->m_cDocEditor.SetModified(true,true);	//	Jan. 22, 2002 genta
-// から、
-// 3057 : m_pCommanderView->SetDrawSwitch(true);	// 2002.01.25 hor
-// 間まで、一緒です。
-//  ですが、コメントを削ったり、#if 0 のところを削ったりしていますので、Command_PASTEBOX(void) は
-// 残すようにしました(下にこの関数を使った使ったバージョンをコメントで書いておきました)。
 //  なお、以下にあげるように Command_PASTEBOX(void) と違うところがあるので注意してください。
-// > 呼び出し側が責任を持って、
-// ・マウスによる範囲選択中である。
-// ・現在のフォントは固定幅フォントである。
-// の 2 点をチェックする。
 // > 再描画を行わない
 // です。
-//  なお、これらを呼び出し側に期待するわけは、「すべて置換」のような何回も連続で呼び出す
-// ときに、最初に一回チェックすればよいものを何回もチェックするのは無駄と判断したためです。
-// @note 2004.06.30 現在、すべて置換では使用していない
 void CViewCommander::Command_PASTEBOX( const wchar_t *szPaste, size_t cchPaste )
 {
 	auto nPasteSize = int(cchPaste);
 
-	/* これらの動作は残しておきたいのだが、呼び出し側で責任を持ってやってもらうことに変更。
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() )	// マウスによる範囲選択中
-	{
-		ErrorBeep();
-		return;
-	}
-	if( !GetDllShareData().m_Common.m_bFontIs_FIXED_PITCH )	// 現在のフォントは固定幅フォントである
-	{
-		return;
-	}
-	*/
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
+
+	// 固定幅フォントでない場合、矩形貼り付け不可。しれっと抜ける
+	if (!GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH) return;
 
 	int				nBgn;
 	int				nPos;
@@ -472,16 +437,11 @@ void CViewCommander::Command_PASTEBOX( const wchar_t *szPaste, size_t cchPaste )
 */
 void CViewCommander::Command_INSBOXTEXT( const wchar_t *pszPaste, int nPasteSize )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() )	// マウスによる範囲選択中
-	{
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
-	if( !GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH )	// 現在のフォントは固定幅フォントである
-	{
-		return;
-	}
+	// 固定幅フォントでない場合、矩形貼り付け不可。しれっと抜ける
+	if (!GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH) return;
 
 	Command_PASTEBOX(pszPaste, nPasteSize);
 	m_pCommanderView->AdjustScrollBars(); // 2007.07.22 ryoji
@@ -505,10 +465,8 @@ void CViewCommander::Command_INSTEXT(
 	const CLogicRange*	pcSelectLogic	//!< [in] オプション。高速モードのときの削除範囲ロジック単位
 )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	if( nTextLen < 0 ){
 		nTextLen = wcslen( pszText );
@@ -650,16 +608,6 @@ void CViewCommander::Command_ADDTAIL(
 	size_t			cchData
 )
 {
-#if 0 //カバレッジ確保できないので一旦無効化
-
-	// マウスによる範囲選択中は実行させない
-	if (GetSelectionInfo().IsMouseSelecting()) {
-		ErrorBeep();
-		return;
-	}
-
-#endif
-
 	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
 	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 

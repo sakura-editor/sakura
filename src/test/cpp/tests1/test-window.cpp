@@ -2652,6 +2652,96 @@ TEST_F(EditWndTest, Command_CUT_LINE001)
 }
 
 /*!
+ * コマンド：カーソル前を削除（通常文字）
+ *
+ * 選択なし、キャレット前が通常文字
+ */
+TEST_F(EditWndTest, Command_DELETE_BACK001)
+{
+	ResetText(L"abc", CLogicPoint(2, 0));
+
+	ExecEditorCommand(F_DELETE_BACK);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ac"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル前を削除（改行）
+ *
+ * 選択なし、キャレット前が改行コード
+ */
+TEST_F(EditWndTest, Command_DELETE_BACK002)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(0, 1));
+
+	ExecEditorCommand(F_DELETE_BACK);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"abcdef"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
+}
+
+/*!
+ * コマンド：カーソル前を削除（選択範囲を削除）
+ *
+ * 選択あり、通常選択
+ */
+TEST_F(EditWndTest, Command_DELETE_BACK003)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(3, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	ExecEditorCommand(F_DELETE_BACK);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"a\r\ndef"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル前を削除（選択範囲を削除）
+ *
+ * 選択あり、矩形選択1
+ */
+TEST_F(EditWndTest, Command_DELETE_BACK004)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(1, 0));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+
+	ExecEditorCommand(F_DELETE_BACK);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ac\r\ndf"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル前を削除（選択範囲を削除、インデントしない）
+ *
+ * 選択あり、矩形選択2
+ */
+TEST_F(EditWndTest, Command_DELETE_BACK005)
+{
+	ResetText(L"abc\r\n\r\ndef", CLogicPoint(1, 0));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_DOWN2_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+
+	ExecEditorCommand(F_DELETE_BACK);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ac\r\n\r\ndf"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
  * コマンド：行削除(折り返し単位)
  */
 TEST_F(EditWndTest, Command_DELETE_LINE001)
@@ -2662,13 +2752,143 @@ TEST_F(EditWndTest, Command_DELETE_LINE001)
 }
 
 /*!
+ * コマンド：カーソル位置または選択エリアを削除（通常文字）
+ *
+ * 選択なし、キャレット位置に通常文字
+ */
+TEST_F(EditWndTest, Command_DELETE001)
+{
+	ResetText(L"abc", CLogicPoint(1, 0));
+
+	ExecEditorCommand(F_DELETE);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ac"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル位置または選択エリアを削除（改行）
+ *
+ * 選択なし、キャレット位置に改行コード
+ */
+TEST_F(EditWndTest, Command_DELETE002)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(3, 0));
+
+	ExecEditorCommand(F_DELETE);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"abcdef"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
+}
+
+/*!
+ * コマンド：カーソル位置または選択エリアを削除（選択範囲を削除）
+ *
+ * 選択あり、通常選択
+ */
+TEST_F(EditWndTest, Command_DELETE003)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(3, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	ExecEditorCommand(F_DELETE);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"a\r\ndef"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル位置または選択エリアを削除（選択範囲を削除）
+ *
+ * 選択あり、矩形選択1
+ */
+TEST_F(EditWndTest, Command_DELETE004)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(2, 1));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_LEFT_BOX);
+	ExecEditorCommand(F_UP_BOX);
+
+	ExecEditorCommand(F_DELETE);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ac\r\ndf"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル位置または選択エリアを削除（選択範囲を削除、インデントしない）
+ *
+ * 選択あり、矩形選択2
+ */
+TEST_F(EditWndTest, Command_DELETE005)
+{
+	ResetText(L"abc\r\n\r\ndef", CLogicPoint(2, 2));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_LEFT_BOX);
+	ExecEditorCommand(F_UP2_BOX);
+
+	ExecEditorCommand(F_DELETE);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ac\r\n\r\ndf"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
  * コマンド：カーソル下移動
+ *
+ * 下方向に行がある、キャレット位置の桁が同じ位置に移動する
  */
 TEST_F(EditWndTest, Command_DOWN001)
 {
 	ResetText(L"abc def\nghi\njkl\n", CLogicPoint(1, 0));
 	ExecEditorCommand(F_DOWN);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 1));
+}
+
+/*!
+ * コマンド：カーソル下移動
+ *
+ * 下方向に行がある、キャレット位置の桁がなくて最終桁に移動する
+ */
+TEST_F(EditWndTest, Command_DOWN002)
+{
+	ResetText(L"abc\rde\nfgh", CLogicPoint(3, 0));
+	ExecEditorCommand(F_DOWN);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 1));
+}
+
+/*!
+ * コマンド：カーソル下移動
+ *
+ * 下方向に行がある、キャレット位置の桁が復元される
+ */
+TEST_F(EditWndTest, Command_DOWN003)
+{
+	ResetText(L"abc\rde\nfgh", CLogicPoint(3, 0));
+	ExecEditorCommand(F_DOWN);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 1));
+	ExecEditorCommand(F_DOWN);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 2));
+}
+
+/*!
+ * コマンド：カーソル下移動
+ *
+ * 下方向に行がない
+ */
+TEST_F(EditWndTest, Command_DOWN101)
+{
+	ResetText(L"abc", CLogicPoint(3, 0));
+	ExecEditorCommand(F_DOWN);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
 }
 
 /*!
@@ -2769,6 +2989,55 @@ TEST_F(EditWndTest, Command_HalfPageUp001)
 	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
 	ExecEditorCommand(F_HalfPageUp);
 	EXPECT_THAT(GetCaretPos().x, Eq(0));
+}
+
+/*!
+ * コマンド：2バイト文字入力（通常文字）
+ */
+TEST_F(EditWndTest, Command_IME_CHAR001)
+{
+	auto& view = pcEditWnd->GetActiveView();
+
+	// WM_IME_CHARは上書きモードのみ
+	ASSERT_THAT(view.IsInsMode(), IsTrue());
+
+	ExecEditorCommand(F_CHGMOD_INS);
+	ASSERT_THAT(view.IsInsMode(), IsFalse());
+
+	ResetText(L"abc", CLogicPoint(1, 0));
+
+	const auto hWndView = view.GetHwnd();
+	view.DispatchEvent(hWndView, WM_IME_CHAR, L'あ', 0L);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"aあc"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 0));
+
+	ExecEditorCommand(F_CHGMOD_INS);
+}
+
+/*!
+ * コマンド：2バイト文字入力（選択範囲を置換）
+ */
+TEST_F(EditWndTest, Command_IME_CHAR002)
+{
+	auto& view = pcEditWnd->GetActiveView();
+
+	// WM_IME_CHARは上書きモードのみ
+	ASSERT_THAT(view.IsInsMode(), IsTrue());
+
+	ExecEditorCommand(F_CHGMOD_INS);
+	ASSERT_THAT(view.IsInsMode(), IsFalse());
+
+	ResetText(L"abc", CLogicPoint(0, 0));
+	ExecEditorCommand(F_RIGHT_SEL);
+	ExecEditorCommand(F_RIGHT_SEL);
+
+	const auto hWndView = view.GetHwnd();
+	view.DispatchEvent(hWndView, WM_IME_CHAR, L'あ', 0L);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"あ"));	// L"あc" が本来の想定値
+
+	ExecEditorCommand(F_CHGMOD_INS);
 }
 
 /*!
@@ -3612,12 +3881,52 @@ TEST_F(EditWndTest, Command_UNINDENT_TAB001)
 
 /*!
  * コマンド：カーソル上移動
+ *
+ * 上方向に桁がある、キャレット位置の桁が同じ位置に移動する
  */
 TEST_F(EditWndTest, Command_UP001)
 {
 	ResetText(L"abc def\nghi\njkl\n", CLogicPoint(1, 1));
 	ExecEditorCommand(F_UP);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル上移動
+ *
+ * 上方向に行がある、キャレット位置の桁がなくて最終桁に移動する
+ */
+TEST_F(EditWndTest, Command_UP002)
+{
+	ResetText(L"ab\rcde\nfgh", CLogicPoint(3, 1));
+	ExecEditorCommand(F_UP);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 0));
+}
+
+/*!
+ * コマンド：カーソル上移動
+ *
+ * 上方向に行がある、キャレット位置の桁が復元される
+ */
+TEST_F(EditWndTest, Command_UP003)
+{
+	ResetText(L"abc\rde\nfgh", CLogicPoint(3, 2));
+	ExecEditorCommand(F_UP);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 1));
+	ExecEditorCommand(F_UP);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
+}
+
+/*!
+ * コマンド：カーソル上移動
+ *
+ * 上方向に行がない
+ */
+TEST_F(EditWndTest, Command_UP101)
+{
+	ResetText(L"abc", CLogicPoint(3, 0));
+	ExecEditorCommand(F_UP);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
 }
 
 /*!
@@ -3714,6 +4023,7 @@ TEST_F(EditWndTest, Command_WCHAR004)
 	EXPECT_THAT(GetAllText(), StrEq(L"Xbc"));
 
 	ExecEditorCommand(F_CHGMOD_INS);
+	ASSERT_THAT(view.IsInsMode(), IsTrue());
 }
 
 /*!
@@ -3735,6 +4045,48 @@ TEST_F(EditWndTest, Command_WCHAR005)
 	EXPECT_THAT(text.find(L' '), Eq(std::wstring::npos));
 
 	pTypeData->m_bRTrimPrevLine = bOld;
+}
+
+/*!
+ * コマンド：文字入力（矩形選択中は複数行出力する）
+ *
+ * 選択あり、矩形選択1
+ */
+TEST_F(EditWndTest, Command_WCHAR006)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(2, 1));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_LEFT_BOX);
+	ExecEditorCommand(F_UP_BOX);
+
+	auto& view = pcEditWnd->GetActiveView();
+	const auto hWndView = view.GetHwnd();
+	FORWARD_WM_CHAR(hWndView, L'あ', 0, view.DispatchEvent);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"aあbc\r\ndあef"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 0));
+}
+
+/*!
+ * コマンド：文字入力（矩形選択中はインデントする）
+ *
+ * 選択あり、矩形選択2
+ */
+TEST_F(EditWndTest, Command_WCHAR007)
+{
+	ResetText(L"abc\r\n\r\ndef", CLogicPoint(2, 2));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_LEFT_BOX);
+	ExecEditorCommand(F_UP2_BOX);
+
+	auto& view = pcEditWnd->GetActiveView();
+	const auto hWndView = view.GetHwnd();
+	FORWARD_WM_CHAR(hWndView, L'あ', 0, view.DispatchEvent);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"aあbc\r\n あ\r\ndあef"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 0));
 }
 
 /*!
@@ -4017,6 +4369,85 @@ TEST_F(EditWndTest, CSmartIndentIfObj001)
 	EXPECT_HRESULT_EQ(disp->Invoke(1, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), E_UNEXPECTED);	// 範囲外
 
 	EXPECT_HRESULT_EQ(disp->Invoke(0, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), S_OK);
+}
+
+/*!
+ * 機能が利用可能ではない場合、しれっと非ゼロを返す仕様のテスト
+ */
+TEST_F(EditWndTest, CViewCommander_HandleCommand101)
+{
+	const auto bFontIs_FIXED_PITCH_Old = GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH;
+
+	GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH = false;
+
+	std::wstring_view text{ L"multi-line\r\ntext" };
+	EXPECT_TRUE(GetActiveView().GetCommander().HandleCommand(F_INSBOXTEXT, true, LPARAM(text.data()), LPARAM(text.length()), 0L, 0L));
+
+	GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH = bFontIs_FIXED_PITCH_Old;
+}
+
+/*!
+ * 印刷プレビュー中は印刷プレビュー以外のコマンドは無効とする機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable001)
+{
+	// 印刷プレビュー中にする
+	pcEditWnd->m_pPrintPreview = std::make_unique<CPrintPreview>(GetEditWndPtr());
+
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_0));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PRINT_PREVIEW));
+
+	// 印刷プレビューの後始末
+	pcEditWnd->m_pPrintPreview = nullptr;
+
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_0));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PRINT_PREVIEW));
+}
+
+/*!
+ * マウスによる範囲選択中は無効とする機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable002)
+{
+	// 謎の選択開始で範囲選択中にする
+	GetSelectionInfo().SelectBeginNazo();
+
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_ADDTAIL_W));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_CUT));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_DELETE_BACK));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_DELETE));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_IME_CHAR));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_INSBOXTEXT));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_INSTEXT_W));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_PASTE));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_PASTEBOX));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_REDO));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_UNDO));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_WCHAR));
+
+	// 範囲選択中の後始末
+	GetSelectionInfo().SelectEnd();
+
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_ADDTAIL_W));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_CUT));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_DELETE_BACK));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_DELETE));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_IME_CHAR));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_INSBOXTEXT));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_INSTEXT_W));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PASTE));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PASTEBOX));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_REDO));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_UNDO));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_WCHAR));
+}
+
+/*!
+ * 対象外機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable101)
+{
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_0));
 }
 
 TEST_F(EditWndTest, CWSHClient101)

@@ -95,6 +95,43 @@ HWND CViewCommander::GetCommanderViewHwnd(HWND hWnd) const
 }
 
 /*!
+ * @brief コマンドが現在利用できない状態か調べる
+ *
+ * HandleCommand内から呼び出すためのもの。
+ * 現時点の実装では利用できないときビープを鳴らす仕様。
+ */
+bool CViewCommander::IsCommandUnavailable(
+	EFunctionCode	nCommand
+) const
+{
+	// 印刷プレビュー中は「印刷プレビュー解除」以外を利用できない
+	if (GetEditWnd().m_pPrintPreview) {
+		return F_PRINT_PREVIEW != nCommand;
+	}
+
+	switch (nCommand) {
+	// マウスによる範囲選択中は利用できない
+	case F_ADDTAIL_W:
+	case F_CUT:
+	case F_DELETE_BACK:
+	case F_DELETE:
+	case F_IME_CHAR:
+	case F_INSBOXTEXT:
+	case F_INSTEXT_W:
+	case F_PASTE:
+	case F_PASTEBOX:
+	case F_REDO:
+	case F_UNDO:
+	case F_WCHAR:
+		return
+			GetSelectionInfo().IsMouseSelecting();
+
+	default:
+		return false;
+	}
+}
+
+/*!
 	コマンドコードによる処理振り分け
 
 	@param nCommand コマンドコード
@@ -144,12 +181,13 @@ BOOL CViewCommander::HandleCommand(
 		m_pCommanderView->m_cTipWnd.Hide();
 		m_pCommanderView->m_dwTipTimer = ::GetTickCount();	/* 辞書Tip起動タイマー */
 //	}
-	/* 印刷プレビューモードか */
-//@@@ 2002.01.14 YAZAKI 印刷プレビューをCPrintPreviewに独立させたことによる変更
-	if( GetEditWindow()->m_pPrintPreview && F_PRINT_PREVIEW != nCommand ){
+
+	// コマンドが現在利用できない場合、ビープを鳴らして中断する
+	if (IsCommandUnavailable(nCommand)) {
 		ErrorBeep();
-		return -1;
+		return TRUE;
 	}
+
 	/* キーリピート状態 */
 	if( m_bPrevCommand == nCommand ){
 		bRepeat = true;
