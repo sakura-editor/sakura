@@ -56,6 +56,7 @@ if(OpenCppCoverage_EXECUTABLE)
   add_test(NAME CoverageTest
     COMMAND ${OpenCppCoverage_EXECUTABLE}
       --export_type cobertura:${CMAKE_SOURCE_DIR_NATIVE}\\tests1-coverage.xml
+      --export_type binary:${CMAKE_SOURCE_DIR_NATIVE}\\tests1-coverage.cov
       --modules ${OUTPUT_DIRECTORY_NATIVE}\\tests1.exe
       --sources ${CMAKE_SOURCE_DIR_NATIVE}
       --excluded_sources ${CMAKE_SOURCE_DIR_NATIVE}\\build

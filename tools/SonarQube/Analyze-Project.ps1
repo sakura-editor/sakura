@@ -20,7 +20,7 @@ if ([string]::IsNullOrEmpty($env:SONAR_TOKEN)) {
 . "$PSScriptRoot\Build-Project.ps1" $Platform $Configuration $VsVersion $HomePath
 
 # Run Tests.
-. "$PSScriptRoot\Run-Tests.ps1" $Platform $Configuration $VsVersion $HomePath
+. "$PSScriptRoot\Run-Tests.ps1" $Platform $Configuration $HomePath
 
 # Run SonarScanner.
 . "$PSScriptRoot\Run-SonarScanner.ps1" $Platform $Configuration $VsVersion $HomePath
