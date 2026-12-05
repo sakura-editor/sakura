@@ -4019,6 +4019,50 @@ TEST_F(EditWndTest, CSmartIndentIfObj001)
 	EXPECT_HRESULT_EQ(disp->Invoke(0, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), S_OK);
 }
 
+/*!
+ * 印刷プレビュー中は印刷プレビュー以外のコマンドは無効とする機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable001)
+{
+	// 印刷プレビュー中にする
+	pcEditWnd->m_pPrintPreview = std::make_unique<CPrintPreview>(GetEditWndPtr());
+
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_0));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PRINT_PREVIEW));
+
+	// 印刷プレビューの後始末
+	pcEditWnd->m_pPrintPreview = nullptr;
+
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_0));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PRINT_PREVIEW));
+}
+
+/*!
+ * マウスによる範囲選択中は無効とする機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable002)
+{
+	// 謎の選択開始で範囲選択中にする
+	GetSelectionInfo().SelectBeginNazo();
+
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_ADDTAIL_W));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_PASTEBOX));
+
+	// 範囲選択中の後始末
+	GetSelectionInfo().SelectEnd();
+
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_ADDTAIL_W));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_PASTEBOX));
+}
+
+/*!
+ * 対象外機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable101)
+{
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_0));
+}
+
 TEST_F(EditWndTest, CWSHClient101)
 {
 	User32::setInstance<MockUser32>();

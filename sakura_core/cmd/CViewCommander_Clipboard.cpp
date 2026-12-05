@@ -319,16 +319,14 @@ void CViewCommander::Command_PASTEBOX( const wchar_t *szPaste, size_t cchPaste )
 	auto nPasteSize = int(cchPaste);
 
 	/* これらの動作は残しておきたいのだが、呼び出し側で責任を持ってやってもらうことに変更。
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() )	// マウスによる範囲選択中
-	{
-		ErrorBeep();
-		return;
-	}
 	if( !GetDllShareData().m_Common.m_bFontIs_FIXED_PITCH )	// 現在のフォントは固定幅フォントである
 	{
 		return;
 	}
 	*/
+
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	int				nBgn;
 	int				nPos;
@@ -650,16 +648,6 @@ void CViewCommander::Command_ADDTAIL(
 	size_t			cchData
 )
 {
-#if 0 //カバレッジ確保できないので一旦無効化
-
-	// マウスによる範囲選択中は実行させない
-	if (GetSelectionInfo().IsMouseSelecting()) {
-		ErrorBeep();
-		return;
-	}
-
-#endif
-
 	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
 	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 

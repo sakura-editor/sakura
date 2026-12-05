@@ -63,6 +63,13 @@ private:
 
 	// -- -- -- -- 以下、コマンド処理関数群 -- -- -- -- //
 public:
+	/*!
+	 * @brief コマンドが現在利用できない状態か調べる
+	 */
+	bool IsCommandUnavailable(
+		EFunctionCode	nCommand
+	) const;
+
 	BOOL HandleCommand(
 		EFunctionCode	nCommand,
 		bool			bRedraw,
