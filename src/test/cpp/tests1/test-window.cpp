@@ -4372,6 +4372,21 @@ TEST_F(EditWndTest, CSmartIndentIfObj001)
 }
 
 /*!
+ * 機能が利用可能ではない場合、しれっと非ゼロを返す仕様のテスト
+ */
+TEST_F(EditWndTest, CViewCommander_HandleCommand101)
+{
+	const auto bFontIs_FIXED_PITCH_Old = GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH;
+
+	GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH = false;
+
+	std::wstring_view text{ L"multi-line\r\ntext" };
+	EXPECT_TRUE(GetActiveView().GetCommander().HandleCommand(F_INSBOXTEXT, true, LPARAM(text.data()), LPARAM(text.length()), 0L, 0L));
+
+	GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH = bFontIs_FIXED_PITCH_Old;
+}
+
+/*!
  * 印刷プレビュー中は印刷プレビュー以外のコマンドは無効とする機能
  */
 TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable001)

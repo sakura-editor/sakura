@@ -165,9 +165,8 @@ void CViewCommander::Command_BEGIN_SELECT( void )
 /* 矩形範囲選択開始 */
 void CViewCommander::Command_BEGIN_BOXSELECT( bool bSelectingLock )
 {
-	if( !GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH ){	/* 現在のフォントは固定幅フォントである */
-		return;
-	}
+	// 固定幅フォントでない場合、矩形選択不可。しれっと抜ける
+	if (!GetDllShareData().m_Common.m_sView.m_bFontIs_FIXED_PITCH) return;
 
 //@@@ 2002.01.03 YAZAKI 範囲選択中にShift+F6を実行すると選択範囲がクリアされない問題に対処
 	if( m_pCommanderView->GetSelectionInfo().IsTextSelected() ){	/* テキストが選択されているか */
