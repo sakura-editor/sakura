@@ -41,6 +41,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <LinkIncremental>false</LinkIncremental>
+    <GenerateManifest>false</GenerateManifest>
   </PropertyGroup>
   <ItemDefinitionGroup Label="tests1.common">
     <ClCompile>
@@ -60,7 +61,6 @@
       <SubSystem>Console</SubSystem>
       <AdditionalDependencies>comctl32.lib;Imm32.lib;mpr.lib;imagehlp.lib;Shlwapi.lib;Dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>DebugFull</GenerateDebugInformation>
-      <AdditionalOptions>/MANIFESTINPUT:..\build\$(Platform)\CMakeTools\tests1.exe.manifest</AdditionalOptions>
       <Profile>true</Profile>
     </Link>
   </ItemDefinitionGroup>
@@ -111,7 +111,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <Link Include="..\build\$(Platform)\$(Configuration)\sakura_core\*.obj" />
-    <Link Include="..\build\$(Platform)\$(Configuration)\sakura_core\*.res" />
+    <Link Include="..\build\$(Platform)\$(Configuration)\sakura_core\*.res" Exclude="..\build\$(Platform)\$(Configuration)\sakura_core\sakura_manifest.res" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\test\cpp\mock\dlg\MockCDlgInput1.cpp" />
@@ -234,6 +234,7 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\src\test\resources\tests1\tests1_rc.rc" />
+    <ResourceCompile Include="$(CMakeToolsBuildDir)tests1_manifest.rc" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="..\src\test\cmake\tests1.cmake" />
@@ -283,8 +284,8 @@
     <None Include="..\build\$(Platform)\CMakeTools\resources-dllplugin.zip" />
     <None Include="..\build\$(Platform)\CMakeTools\resources.ja-JP.zip" />
   </ItemGroup>
-  <Target Name="GenerateTests1ExeManifest" Inputs="..\src\main\cmake\manifest.in;..\src\main\cmake\manifest.cmake" Outputs="$(CMakeToolsBuildDir)tests1.exe.manifest" BeforeTargets="Link">
-    <Exec Command="%22$(CMakeExe)%22 --build $(CMakeToolsPath) --config $(Configuration) --target generate_tests1_exe_manifest -- /nologo" />
+  <Target Name="GenerateTests1ExeManifest" BeforeTargets="ResourceCompile">
+    <Exec Command="%22$(CMakeExe)%22 --build %22$(CMakeToolsPath)%22 --config $(Configuration) --target generate_tests1_exe_manifest -- /nologo" />
   </Target>
   <Target Name="CopyMiniz" Condition="!Exists('$(CMakeToolsBuildDir)include\miniz-cpp\zip_file.hpp')" BeforeTargets="ClCompile">
     <Exec Command="pwsh -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command &quot;[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); &amp; '$(CMakeExe)' --build '$(CMakeToolsPath)' --config $(Configuration) --target generate_miniz -- /nologo&quot;" StdOutEncoding="UTF-8" ConsoleToMSBuild="true" />

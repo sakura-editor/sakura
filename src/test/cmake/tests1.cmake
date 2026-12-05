@@ -6,26 +6,46 @@
 #   ${CMAKE_GENERATOR_PLATFORM}
 #   ${EXE_ARCH}
 
+set(TESTS1_EXE_MANIFEST "${CMAKE_BINARY_DIR}/tests1.exe.manifest")
+set(TESTS1_MANIFEST_RC "${CMAKE_BINARY_DIR}/tests1_manifest.rc")
+
 # Create a custom command for tests1.exe.manifest generation
 add_custom_command(
-  OUTPUT "${CMAKE_BINARY_DIR}/tests1.exe.manifest"
-  COMMAND ${CMAKE_COMMAND} 
-    -DSOURCE_DIR=${CMAKE_SOURCE_DIR}
-    -DEXE_NAME="tests1.exe"
-    -DEXE_ARCH="${EXE_ARCH}"
-    -DOUTPUT_FILE="${CMAKE_BINARY_DIR}/tests1.exe.manifest"
-    -P ${CMAKE_SOURCE_DIR}/src/main/cmake/manifest.cmake
-  COMMAND ${CMAKE_COMMAND} -E touch "${CMAKE_BINARY_DIR}/tests1.exe.manifest"
+  OUTPUT "${TESTS1_EXE_MANIFEST}"
+  COMMAND ${CMAKE_COMMAND}
+    "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    -DEXE_NAME=tests1.exe
+    "-DEXE_ARCH=${EXE_ARCH}"
+    "-DOUTPUT_FILE=${TESTS1_EXE_MANIFEST}"
+    -P "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest.cmake"
+  COMMAND ${CMAKE_COMMAND} -E touch "${TESTS1_EXE_MANIFEST}"
   DEPENDS
     "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest.cmake"
     "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest.in"
   COMMENT "Generating tests1.exe.manifest"
+  VERBATIM
+)
+
+add_custom_command(
+  OUTPUT "${TESTS1_MANIFEST_RC}"
+  COMMAND ${CMAKE_COMMAND}
+    "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DOUTPUT_FILE=${TESTS1_MANIFEST_RC}"
+    "-DMANIFEST_FILE=${TESTS1_EXE_MANIFEST}"
+    -P "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest_resource.cmake"
+  COMMAND ${CMAKE_COMMAND} -E touch "${TESTS1_MANIFEST_RC}"
+  DEPENDS
+    "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest_resource.cmake"
+    "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest_resource.in"
+    "${TESTS1_EXE_MANIFEST}"
+  COMMENT "Generating tests1_manifest.rc"
+  VERBATIM
 )
 
 # Create a custom target that depends on the generated file
 add_custom_target(generate_tests1_exe_manifest
   DEPENDS
-    "${CMAKE_BINARY_DIR}/tests1.exe.manifest"
+    "${TESTS1_MANIFEST_RC}"
 )
 
 # Find GoogleTest's package(required)
@@ -320,6 +340,7 @@ add_executable(tests1
 )
 
 if(MSVC)
+  target_link_options(tests1 PRIVATE /MANIFEST:NO)
   set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/src/test/cpp/tests1/test-csakuraenvironment.cpp"
     "${CMAKE_SOURCE_DIR}/src/test/cpp/tests1/test-window.cpp"
@@ -366,31 +387,12 @@ add_custom_command(TARGET tests1 PRE_LINK
   COMMAND ${CMAKE_COMMAND} -E remove -f $<TARGET_FILE:tests1>
 )
 
+target_sources(tests1
+  PRIVATE
+    "${TESTS1_MANIFEST_RC}"
+)
+
 if(MINGW)
-  set(TESTS1_EXE_MANIFEST "${CMAKE_BINARY_DIR}/tests1.exe.manifest")
-  set(TESTS1_MANIFEST_RC "${CMAKE_BINARY_DIR}/tests1_manifest.rc")
-
-  # Create a custom command for tests1_manifest.rc generation
-  add_custom_command(
-    OUTPUT "${TESTS1_MANIFEST_RC}"
-    COMMAND ${CMAKE_COMMAND} 
-      -DSOURCE_DIR="${CMAKE_SOURCE_DIR}"
-      -DOUTPUT_FILE="${TESTS1_MANIFEST_RC}"
-      -DMANIFEST_FILE="${TESTS1_EXE_MANIFEST}"
-      -P ${CMAKE_SOURCE_DIR}/src/main/cmake/manifest_resource.cmake
-    COMMAND ${CMAKE_COMMAND} -E touch "${TESTS1_MANIFEST_RC}"
-    DEPENDS
-      "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest_resource.cmake"
-      "${CMAKE_SOURCE_DIR}/src/main/cmake/manifest_resource.in"
-      "${TESTS1_EXE_MANIFEST}"
-    COMMENT "Generating tests1_manifest.rc"
-  )
-
-  target_sources(tests1
-    PRIVATE
-      "${TESTS1_MANIFEST_RC}"
-  )
-
   # Add include directories for tests1
   target_include_directories(tests1
     PRIVATE
