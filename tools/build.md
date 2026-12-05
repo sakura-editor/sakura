@@ -189,6 +189,23 @@ build-all.bat Win32 Release
 
 - Pythonマクロのテストには、[Pythonの準備](#pythonの準備)に記載したPATHの設定も必要です。
 
+- CIと同じ失敗ケース単位のリトライは、次のコマンドで実行できます。
+
+  ```powershell
+  python src\main\py\run_ctest.py --test-dir build\x64\CMakeTools --config Debug
+  ```
+
+  `--config`は`Debug`または`Release`のみを許可し、関数を直接呼び出す場合も検証します。
+  `--test-dir`は絶対パスに変換し、シェルを介さず単一の引数としてCTestに渡します。
+  指定先のテスト定義が実行されるため、信頼できるビルドディレクトリを指定してください。
+
+  初回は通常のCTest実行、以後は`--rerun-failed`で失敗したCTestテストのみを実行します（初回を含め最大3回）。
+  GoogleTestはXMLから残っている失敗ケースを抽出し、`GTEST_FILTER`で再実行対象を限定します。
+  `tests1-googletest.xml`は再実行したケースの最新結果で置き換え、初回に成功したケースも保持します。
+  GoogleTestにはXMLのマージ機能がないため、この統合はスクリプト側で行います。
+  Debugのカバレッジは`tests1-coverage.cov`（binary形式）を`--input_coverage`で合算し、`tests1-coverage.xml`に出力します。
+  XMLがないクラッシュや失敗ケースを特定できない異常終了は、成功扱いにせずエラーにします。
+
 - Documents配下では、パスの簡易表示によって`CSakuraEnvironmentTest.ExpandParameter_mixed`が失敗する場合があります。
 期待値のフルパスに対し、実際の値が「マイドキュメント」で始まる場合は、Documents配下以外の作業フォルダーで確認してください。
 

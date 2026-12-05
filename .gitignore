@@ -44,6 +44,7 @@ SONAR_TOKEN
 # SonarScanローカル実行用したときに生成されるテスト結果ファイル
 tests*-googletest.xml
 tests*-coverage.xml
+tests*-coverage.cov
 LastCoverageResults.log
 
 # SonarScanローカル実行の失敗再現用アーカイブ

@@ -60,7 +60,7 @@ if defined no_test (
 )
 
 @rem run test.
-ctest --test-dir %BUILD_DIR% --build-config %configuration% --output-on-failure --repeat until-pass:3 -V
+python src/main/py/run_ctest.py --test-dir %BUILD_DIR% --config %configuration%
 if errorlevel 1 (
 	echo ctest failed. errorlevel %errorlevel%
 	exit /b 1
