@@ -817,12 +817,6 @@ DWORD CGrepAgent::DoGrep(
 	}
 	auto pcProgress = optProgress.value_or( pcDlgRunning.get() );
 
-	//	2008.12.13 genta パターンが長すぎる場合は登録しない
-	//	(正規表現が途中で途切れると困るので)
-	//	2011.12.10 Moca 表示の際に...に切り捨てられるので登録するように
-	wcsncpy_s( CAppMode::getInstance()->m_szGrepKey, int(std::size(CAppMode::getInstance()->m_szGrepKey)), gi.cmGrepKey.GetStringPtr(), _TRUNCATE );
-	this->m_bGrepMode = true;
-
 	//	2007.07.22 genta
 	//	バージョン番号取得のため，処理を前の方へ移動した
 	CSearchStringPattern pattern;
@@ -854,18 +848,6 @@ DWORD CGrepAgent::DoGrep(
 		pcViewOutput = std::make_unique<grep::CGrepOutputToView>( pcViewDst, sGrepOption.bGrepStdout );
 	}
 	auto pcOutput = optOutput.value_or( pcViewOutput.get() );
-
-//2002.02.08 Grepアイコンも大きいアイコンと小さいアイコンを別々にする。
-	HICON	hIconBig, hIconSmall;
-	//	Dec, 2, 2002 genta アイコン読み込み方法変更
-	hIconBig   = GetAppIcon( G_AppInstance(), ICON_DEFAULT_GREP, FN_GREP_ICON, false );
-	hIconSmall = GetAppIcon( G_AppInstance(), ICON_DEFAULT_GREP, FN_GREP_ICON, true );
-
-	//	Sep. 10, 2002 genta
-	//	CEditWndに新設した関数を使うように
-	CEditWnd*	pCEditWnd = CEditWnd::getInstance();	//	Sep. 10, 2002 genta
-	pCEditWnd->SetWindowIcon( hIconSmall, ICON_SMALL );
-	pCEditWnd->SetWindowIcon( hIconBig, ICON_BIG );
 
 	CGrepExceptFileRegexps cExceptFileRegexps;	// 除外ファイル(正規表現)。cGrepEnumKeys の照合関数が参照するので先に宣言する
 	CGrepEnumKeys cGrepEnumKeys;
@@ -946,10 +928,13 @@ DWORD CGrepAgent::DoGrep(
 		int nHwndRet = GetHwndTitle(hWndTarget, &cmemWork, szWindowName, szWindowPath, gi.cmGrepFile.GetStringPtr());
 		if( -1 == nHwndRet ){
 			cmemMessage.AppendString(L"HWND handle error.\r\n");
+			// Grep は始まらないので、エラーの行を足しても、文書の変更の有無は足す前のままにする
+			const bool bModified = pcViewDst->m_pcEditDoc->m_cDocEditor.IsModified();
 			if( sGrepOption.bGrepHeader ){
 				AppendResult( *pcOutput, cmemMessage );
 			}
 			cRestorer.Restore();
+			pcViewDst->m_pcEditDoc->m_cDocEditor.SetModified( bModified, true );
 			return 0;
 		}else if( 0 == nHwndRet ){
 			{
@@ -960,6 +945,26 @@ DWORD CGrepAgent::DoGrep(
 			}
 		}
 	}
+	// ここまでの確認がすべて通ってから、Grep モードにする(エラーで戻るときは、ウィンドウの状態を変えない)
+
+	//	2008.12.13 genta パターンが長すぎる場合は登録しない
+	//	(正規表現が途中で途切れると困るので)
+	//	2011.12.10 Moca 表示の際に...に切り捨てられるので登録するように
+	wcsncpy_s( CAppMode::getInstance()->m_szGrepKey, int(std::size(CAppMode::getInstance()->m_szGrepKey)), gi.cmGrepKey.GetStringPtr(), _TRUNCATE );
+	this->m_bGrepMode = true;
+
+//2002.02.08 Grepアイコンも大きいアイコンと小さいアイコンを別々にする。
+	HICON	hIconBig, hIconSmall;
+	//	Dec, 2, 2002 genta アイコン読み込み方法変更
+	hIconBig   = GetAppIcon( G_AppInstance(), ICON_DEFAULT_GREP, FN_GREP_ICON, false );
+	hIconSmall = GetAppIcon( G_AppInstance(), ICON_DEFAULT_GREP, FN_GREP_ICON, true );
+
+	//	Sep. 10, 2002 genta
+	//	CEditWndに新設した関数を使うように
+	CEditWnd*	pCEditWnd = CEditWnd::getInstance();	//	Sep. 10, 2002 genta
+	pCEditWnd->SetWindowIcon( hIconSmall, ICON_SMALL );
+	pCEditWnd->SetWindowIcon( hIconBig, ICON_BIG );
+
 	cmemMessage.AppendString( LS( STR_GREP_SEARCH_TARGET ) );	//L"検索対象   "
 	cmemMessage += cmemWork;
 	cmemMessage.AppendString( L"\r\n" );
