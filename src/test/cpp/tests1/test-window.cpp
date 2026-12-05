@@ -2087,15 +2087,11 @@ TEST_F(EditWndTest, OnHelp101)
 	EXPECT_THAT(User32::getInstance()->WinHelpW(hWndEdit, nullptr, HELP_CONTEXT, 0L), IsFalse());
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 TEST_F(EditWndTest, DISABLED_OnCommand101)
 {
 	HWND hWndEdit = nullptr;
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, WM_COMMAND, 0L, 0L), IsFalse());
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 TEST_F(EditWndTest, OnCommand102)
 {
@@ -2170,8 +2166,6 @@ TEST_F(EditWndTest, OnMenuChar101)
 	pcEditWnd->DispatchEvent(hWndEdit, WM_MENUCHAR, 0L, 0L);
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 TEST_F(EditWndTest, OnCopy101)
 {
 	HWND hWndEdit = nullptr;
@@ -2183,8 +2177,6 @@ TEST_F(EditWndTest, OnPaste101)
 	HWND hWndEdit = nullptr;
 	pcEditWnd->DispatchEvent(hWndEdit, WM_PASTE, 0L, 0L);
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 TEST_F(EditWndTest, OnMyWmGetLineData101)
 {
@@ -2244,8 +2236,6 @@ TEST_F(EditWndTest, OnMyWmGetLineCount101)
 	EXPECT_THAT(lineCount, Ge(0));
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 TEST_F(EditWndTest, OnMyWmAddStringLenW101)
 {
 	HWND hWndEdit = nullptr;
@@ -2253,8 +2243,6 @@ TEST_F(EditWndTest, OnMyWmAddStringLenW101)
 	::wcscpy_s(pWork, 4, L"abc");
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, MYWM_ADDSTRINGLEN_W, 3, 0L), IsFalse());
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 TEST_F(EditWndTest, OnLButtonDown101)
 {
@@ -2291,8 +2279,6 @@ TEST_F(EditWndTest, OnLButtonDblClk101)
 	HWND hWndEdit = nullptr;
 	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, WM_LBUTTONDBLCLK, 0L, MAKELPARAM(10, 20)), IsFalse());
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * コマンド：1ページダウン
@@ -4608,8 +4594,6 @@ TEST_F(EditWndTest, ShowDlgAbout101)
 	EXPECT_THAT(ExecMacroCommand(L"About()"), IsTrue());
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * キャンセルダイアログの表示テスト
  */
@@ -4704,8 +4688,6 @@ TEST_F(EditWndTest, ShowDlgCompare101)
 	HWND hWndCompareWnd = nullptr;
 	cDlgCompare.DoModal(unusedArg1, hWnd, unusedArg2, L"", &hWndCompareWnd);
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * コントロールコード入力ダイアログの表示テスト
@@ -4952,8 +4934,6 @@ TEST_F(EditWndTest, ShowDlgFavorite101)
 	EXPECT_THAT(ExecMacroCommand(L"OptionFavorite()"), IsTrue());
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * ファイルツリーダイアログの表示テスト
  */
@@ -5075,8 +5055,6 @@ TEST_F(EditWndTest, ShowDlgFileUpdateQuery101)
 	const auto hWnd = pcEditWnd->GetHwnd();
 	cDlgFileUpdateQuery.DoModal(unusedArg1, hWnd, IDD_FILEUPDATEQUERY, 0 );
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * 検索ダイアログの表示テスト
@@ -5370,8 +5348,6 @@ TEST_F(EditWndTest, ShowDlgGrepReplace101)
 	ExecEditorCommand(F_GREP_REPLACE_DLG);
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * 1行入力ダイアログの表示テスト
  */
@@ -5443,8 +5419,6 @@ TEST_F(EditWndTest, ShowDlgInputBox002)
 
 	EXPECT_THAT(buffer, StrEq(L"tes"));
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * 1行入力ダイアログの表示テスト
@@ -5540,8 +5514,6 @@ TEST_F(EditWndTest, ShowDlgJump101)
 	ExecEditorCommand(F_JUMP_DIALOG);
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * 強調キーワード選択ダイアログの表示テスト
  */
@@ -5595,8 +5567,6 @@ TEST_F(EditWndTest, ShowDlgKeywordSelect101)
 	ShowPropType(ID_PROPTYPE_PAGENUM_COLOR);
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * ファイルを開くダイアログの表示テスト
  */
@@ -5614,8 +5584,6 @@ TEST_F(EditWndTest, ShowDlgOpenFile101)
 
 	EXPECT_THAT(ExecMacroCommand(L"FileOpen('', 99, 0, '無題1')"), IsTrue());
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * プラグイン設定ダイアログの表示テスト
@@ -5807,8 +5775,6 @@ TEST_F(EditWndTest, ShowDlgPrintSetting101)
 	using target = CDlgPrintSetting;
 	ExecEditorCommand(F_PRINT_PAGESETUP);
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * プロファイルマネージャーダイアログの表示テスト
@@ -6031,8 +5997,6 @@ TEST_F(EditWndTest, ShowDlgReplace101)
 	RunMessageLoop();
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * 文字色／背景色統一ダイアログの表示テスト
  */
@@ -6089,8 +6053,6 @@ TEST_F(EditWndTest, ShowDlgSameColor101)
 	COLORREF cr = m_Types.m_ColorInfoArr[m_nCurrentColorType].m_sColorAttr.m_cTEXT;
 	cDlgSameColor.DoModal(unusedArg1, hWnd, wID, &m_Types, cr);
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * 文字コードセット設定ダイアログの表示テスト
@@ -6149,8 +6111,6 @@ TEST_F(EditWndTest, ShowDlgSetCharSet101)
 	EXPECT_THAT(ExecMacroCommand(L"ChgCharSet(99, 0)"), IsTrue());
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * タグジャンプダイアログの表示テスト
  */
@@ -6205,8 +6165,6 @@ TEST_F(EditWndTest, ShowDlgTagJumpList101)
 	const auto hWnd = pcEditWnd->GetHwnd();
 	cDlgTagJumpList.DoModal(unusedArg1, hWnd, 0L);
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * タグファイル作成ダイアログの表示テスト
@@ -6337,8 +6295,6 @@ TEST_F(EditWndTest, ShowDlgTypeAscertain001)
 	ExecEditorCommand(F_TYPE_LIST);
 }
 
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * ファイルタイプ一覧ダイアログの表示テスト
  */
@@ -6409,8 +6365,6 @@ TEST_F(EditWndTest, ShowDlgTypeList001)
 	ExecEditorCommand(F_TYPE_LIST);
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * ファイルタイプ一覧ダイアログの表示テスト
  */
@@ -6422,8 +6376,6 @@ TEST_F(EditWndTest, ShowDlgTypeList101)
 	using target = CDlgTypeList;
 	EXPECT_THAT(ExecMacroCommand(L"TypeList()"), IsTrue());
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * ウインドウサイズダイアログの表示テスト
@@ -6478,8 +6430,6 @@ TEST_F(EditWndTest, ShowDlgWinSize001)
 	RECT rc = {};
 	cDlgWinSize.DoModal(unusedArg1, hWnd, eSaveWinSize, eSaveWinPos, nWinSizeType, rc);
 }
-
-#if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * ウインドウサイズダイアログの表示テスト
@@ -6596,8 +6546,6 @@ TEST_F(EditWndTest, ShowPropCommon001)
 	// シート番号の指定がない場合
 	EXPECT_THAT(ExecMacroCommand(L"OptionCommon()"), IsTrue());
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * 共通設定プロパティーシートの表示テスト
@@ -7380,8 +7328,6 @@ TEST_F(EditWndTest, ShowPropCommon020)
 	cKeyWordSetMgr.m_nKeyWordSetNum = nKeyWordSetNumOrg;
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * タイプ別設定プロパティーシートの表示テスト
  */
@@ -7392,8 +7338,6 @@ TEST_F(EditWndTest, ShowPropType001)
 
 	EXPECT_THAT(ExecMacroCommand(L"OptionType()"), IsTrue());
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
  * タイプ別設定プロパティーシートの表示テスト

@@ -1036,8 +1036,6 @@ TEST(CCommandLine, ParseFileNameStartsWithFileProtocol)
 	EXPECT_THAT(cCommandLine.GetOpenFile(), StrEq(path));
 }
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 /*!
  * @brief 長過ぎるファイルパスに関する仕様
  * @remark _MAX_PATH - 1を超えるファイル名は利用できない
@@ -1092,5 +1090,3 @@ TEST(CCommandLine, ParseMaxFilePath)
 
 	User32::resetInstance();
 }
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
