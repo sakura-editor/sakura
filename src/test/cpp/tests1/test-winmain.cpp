@@ -1519,8 +1519,12 @@ TEST_F(WinMainFuncTest, DISABLED_CreateEditorProcess120)	// 安定しないの�
  * @brief WinMainを起動してみるテスト
  *  プログラムが起動する正常ルートに潜む障害を検出するためのもの。
  *  Grepを実行する。
+ *
+ * コマンドラインからGrepを実行するテストは別に存在している。
+ * このケースの確認事項が網羅されているか検証できてないので
+ * とりあえず削除せず残しておくが、おそらく既に不要なテストケース。
  */
-TEST_F(WinMainFuncTest, DoGrep001)
+TEST_F(WinMainFuncTest, DISABLED_DoGrep001)	//CIでの実行が安定しないため無効化する
 {
 	// コントロールプロセスに終了指示を出して終了を待つ
 	testing::TerminateControlProcess(L"");
