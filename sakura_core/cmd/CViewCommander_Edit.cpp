@@ -58,10 +58,8 @@ bool isMultiLineText(std::wstring_view text)
 /* wchar_t1個分の文字を入力 */
 void CViewCommander::Command_WCHAR( wchar_t wcChar, bool bConvertEOL )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	CLogicInt		nPos;
 	CLogicInt		nCharChars;
@@ -248,10 +246,8 @@ end_of_for:;
 */
 void CViewCommander::Command_IME_CHAR( WORD wChar )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	//	Oct. 6 ,2002 genta 上下逆転
 	if( 0 == (wChar & 0xff00) ){
@@ -301,10 +297,8 @@ void CViewCommander::Command_IME_CHAR( WORD wChar )
 /* Undo 元に戻す */
 void CViewCommander::Command_UNDO( void )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	{
 		COpeBlk* opeBlk = m_pCommanderView->m_cCommander.GetOpeBlk();
@@ -561,10 +555,8 @@ void CViewCommander::Command_UNDO( void )
 /* Redo やり直し */
 void CViewCommander::Command_REDO( void )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	{
 		COpeBlk* opeBlk = m_pCommanderView->m_cCommander.GetOpeBlk();
@@ -810,10 +802,8 @@ void CViewCommander::Command_REDO( void )
 //カーソル位置または選択エリアを削除
 void CViewCommander::Command_DELETE( void )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){		/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	if( !m_pCommanderView->GetSelectionInfo().IsTextSelected() ){	/* テキストが選択されているか */
 		// 2008.08.03 nasukoji	選択範囲なしでDELETEを実行した場合、カーソル位置まで半角スペースを挿入した後改行を削除して次行と連結する
@@ -858,10 +848,8 @@ void CViewCommander::Command_DELETE( void )
 //カーソル前を削除
 void CViewCommander::Command_DELETE_BACK( void )
 {
-	if( m_pCommanderView->GetSelectionInfo().IsMouseSelecting() ){	/* マウスによる範囲選択中 */
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (GetSelectionInfo().IsMouseSelecting()) throw std::system_error(std::make_error_code(std::errc::not_supported), "Mouse Selecting.");
 
 	//	May 29, 2004 genta 実際に削除された文字がないときはフラグをたてないように
 	//GetDocument()->m_cDocEditor.SetModified(true,true);	//	Jan. 22, 2002 genta
