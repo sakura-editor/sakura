@@ -144,10 +144,10 @@ TEST(CFuncInfoArr, test001)
 	EXPECT_THAT(arr.AppendTextLenMax(), Eq(0));
 }
 
+TEST(CFuncInfoArr, MsvcOnlyTestCase(AppendData1_101))
+{
 #if defined(_MSC_VER) && defined(_DEBUG)
 
-TEST(CFuncInfoArr, AppendData1_101)
-{
 	// テスト対象
 	CFuncInfoArr arr;
 
@@ -165,12 +165,16 @@ TEST(CFuncInfoArr, AppendData1_101)
 
 	// 実行するとクラッシュします。
 	EXPECT_THROW({ arr.AppendData(pFunc1); }, std::bad_alloc);
+
+#endif // defined(_MSC_VER) && defined(_DEBUG)
 }
 
 #ifdef _M_X64
 
-TEST(CFuncInfoArr, AppendData1_102)
+TEST(CFuncInfoArr, MsvcOnlyTestCase(AppendData1_102))
 {
+#if defined(_MSC_VER) && defined(_DEBUG)
+
 	// テスト対象
 	CFuncInfoArr arr;
 
@@ -212,10 +216,10 @@ TEST(CFuncInfoArr, AppendData1_102)
 
 	// 実行するとクラッシュします。
 	EXPECT_THROW({ arr.AppendData(pFunc2); }, std::bad_alloc);
+
+#endif // defined(_MSC_VER) && defined(_DEBUG)
 }
 
 #endif // ifdef _M_X64
-
-#endif // if defined(_MSC_VER) && defined(_DEBUG)
 
 } // namespace outline
