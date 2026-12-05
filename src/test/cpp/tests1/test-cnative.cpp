@@ -330,10 +330,10 @@ TEST(CNativeW, AppendString)
 	EXPECT_LE(cch, value.capacity());
 }
 
+TEST(CNativeW, MsvcOnlyTestCase(AppendStringF101))
+{
 #if defined(_MSC_VER) && defined(_DEBUG)
 
-TEST(CNativeW, AppendStringF101)
-{
 	MsvcInvalidParameterHandlerDisabler disabler{};	// 無効なパラメーターハンドラーを無効化
 
 	MsvcReportMode reportMode{}; // アサーションダイアログを抑制
@@ -352,9 +352,9 @@ TEST(CNativeW, AppendStringF101)
 
 	// メモリ確保前に落ちるので値はNULLのまま。
 	EXPECT_THAT(value.GetStringPtr(), IsNull());
-}
 
 #endif // defined(_MSC_VER) && defined(_DEBUG)
+}
 
 TEST(CNativeW, AppendStringF102)
 {
@@ -1074,10 +1074,10 @@ TEST(CNativeW, length101)
 	EXPECT_THAT(mem.length(), Eq(0));
 }
 
+TEST(CNativeA, MsvcOnlyTestCase(AppendStringF101))
+{
 #if defined(_MSC_VER) && defined(_DEBUG)
 
-TEST(CNativeA, AppendStringF101)
-{
 	MsvcInvalidParameterHandlerDisabler disabler{};	// 無効なパラメーターハンドラーを無効化
 
 	MsvcReportMode reportMode{}; // アサーションダイアログを抑制
@@ -1096,9 +1096,9 @@ TEST(CNativeA, AppendStringF101)
 
 	// メモリ確保前に落ちるので値はNULLのまま。
 	EXPECT_THAT(value.GetStringPtr(), IsNull());
-}
 
 #endif // defined(_MSC_VER) && defined(_DEBUG)
+}
 
 TEST(CNativeA, AppendStringF102)
 {

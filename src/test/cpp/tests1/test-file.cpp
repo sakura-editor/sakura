@@ -76,7 +76,7 @@ TEST(CopyDirDir, test002)
 	EXPECT_THAT(CopyDirDir(szTemp, LR"(C:\Windows)", LR"(A:)"), StrEq(LR"(C:\Windows\)"));
 }
 
-TEST(CopyDirDir, test101)
+TEST(CopyDirDir, MsvcOnlyTestCase(test101))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -90,7 +90,7 @@ TEST(CopyDirDir, test101)
 #endif // defined(_MSC_VER) && defined(_DEBUG)
 }
 
-TEST(CopyDirDir, test102)
+TEST(CopyDirDir, MsvcOnlyTestCase(test102))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -104,7 +104,7 @@ TEST(CopyDirDir, test102)
 #endif // defined(_MSC_VER) && defined(_DEBUG)
 }
 
-TEST(CopyDirDir, test103)
+TEST(CopyDirDir, MsvcOnlyTestCase(test103))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -242,7 +242,7 @@ TEST_F(CFileAttribute, test003)
 /*!
  * @brief resize_file() のテスト
  */
-TEST(resize_file, test101)
+TEST(resize_file, MsvcOnlyTestCase(test101))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -430,7 +430,7 @@ TEST(FilePointer, OpenFromHandle101)
  *
  * OSハンドルを指定してCストリームを開くメソッド。
  */
-TEST(FilePointer, OpenFromHandle102)
+TEST(FilePointer, MsvcOnlyTestCase(OpenFromHandle102))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -543,12 +543,13 @@ TEST(FilePointer, OpenFromHandleForWrite002)
 	std::filesystem::remove(path, ec);
 }
 
-TEST(FilePointer, check_write_permissionsRestoresTimestampsOnFailure)
+TEST(FilePointer, MsvcOnlyTestCase(check_write_permissionsRestoresTimestampsOnFailure))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
+
 	MsvcInvalidParameterHandlerDisabler disabler{};
+
 	MsvcReportMode reportMode{};
-#endif
 
 	auto tempFile = FilePointer::CreateTempFile();
 	ASSERT_TRUE(tempFile);
@@ -581,6 +582,8 @@ TEST(FilePointer, check_write_permissionsRestoresTimestampsOnFailure)
 	EXPECT_EQ(0, ::CompareFileTime(&creationTime, &actualCreationTime));
 	EXPECT_EQ(0, ::CompareFileTime(&lastAccessTime, &actualLastAccessTime));
 	EXPECT_EQ(0, ::CompareFileTime(&lastWriteTime, &actualLastWriteTime));
+
+#endif // defined(_MSC_VER) && defined(_DEBUG)
 }
 
 /*!
@@ -588,7 +591,7 @@ TEST(FilePointer, check_write_permissionsRestoresTimestampsOnFailure)
  *
  * check_write_permissions失敗時に例外が投げられることを確認する。
  */
-TEST(FilePointer, check_write_permissions101)
+TEST(FilePointer, MsvcOnlyTestCase(check_write_permissions10))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -636,7 +639,7 @@ TEST(FilePointer, check_write_permissions101)
  *
  * check_write_permissions失敗時に例外が投げられることを確認する。
  */
-TEST(FilePointer, check_write_permissions103)
+TEST(FilePointer, MsvcOnlyTestCase(check_write_permissions103))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -698,7 +701,7 @@ TEST(FilePointer, check_write_permissions103)
  *
  * read失敗時に例外が投げられることを確認する。
  */
-TEST(FilePointer, read101)
+TEST(FilePointer, MsvcOnlyTestCase(read101))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -723,7 +726,7 @@ TEST(FilePointer, read101)
  *
  * seek失敗時に例外が投げられることを確認する。
  */
-TEST(FilePointer, seek101)
+TEST(FilePointer, MsvcOnlyTestCase(seek101))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -746,7 +749,7 @@ TEST(FilePointer, seek101)
  *
  * write失敗時に例外が投げられることを確認する。
  */
-TEST(FilePointer, write101)
+TEST(FilePointer, MsvcOnlyTestCase(write101))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 
@@ -805,7 +808,7 @@ TEST(FdCloseFunc, operator001)
 /*!
  * @brief FdCloseFunc のテスト（異常系）
  */
-TEST(FdCloseFunc, operator101)
+TEST(FdCloseFunc, MsvcOnlyTestCase(operator101))
 {
 #if defined(_MSC_VER) && defined(_DEBUG)
 

@@ -27,8 +27,6 @@
 
 std::filesystem::path GetTempFilePathWithExt(std::wstring_view prefix, std::wstring_view extension);
 
-#if defined(_MSC_VER) &&  defined(_DEBUG)
-
 namespace macro {
 
 std::filesystem::path find_dll_in_the_path(const std::filesystem::path& dllname)
@@ -968,5 +966,3 @@ TEST_F(MacroMgrTest, RecordGrepExceptFileRegexp)
 }
 
 } // namespace macro
-
-#endif // if defined(_MSC_VER) &&  defined(_DEBUG)
