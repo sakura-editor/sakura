@@ -11,6 +11,7 @@
 #include "agent/CSearchAgent.h"
 #include "_main/CAppMode.h"
 #include "cmd/CViewCommander_inline.h"	// GetOpeBlk
+#include "func/Funccode.h"	// IsFuncEnable
 #include "types/CType.h"
 #include "charset/CCodeBase.h"
 #include "charset/CCodeFactory.h"
@@ -671,6 +672,42 @@ TEST_F(GrepCommandLineTest, OnAfterSaveLeavesGrepMode)
 	EXPECT_THAT(pGrepAgent->m_bGrepMode, IsTrue());
 	pGrepAgent->OnAfterSave(SSaveInfo());
 	EXPECT_THAT(pGrepAgent->m_bGrepMode, IsFalse());
+}
+
+//! Grep の実行中は、編集と保存の機能が使えない。選択はできる(#2884)
+TEST_F(GrepCommandLineTest, EditAndSaveDisabledWhileRunning)
+{
+	auto pGrepAgent = CEditApp::getInstance()->m_pcGrepAgent;
+	const auto isEnabled = [](EFunctionCode nId) { return IsFuncEnable(pcEditDoc.get(), &GetDllShareData(), nId); };
+	const std::vector<EFunctionCode> forbidden{
+		F_WCHAR, F_IME_CHAR, F_INSTEXT_W, F_UNDO, F_REDO, F_DELETE, F_REPLACE_ALL,
+		F_INSFILE, F_INSBOXTEXT, F_CTRL_CODE, F_RECONVERT,
+		F_FILESAVE, F_FILESAVEAS_DIALOG, F_FILESAVEAS, F_FILESAVE_QUIET, F_FILESAVECLOSE,
+	};
+
+	pGrepAgent->m_bGrepRunning = true;
+	for (const auto nId : forbidden) {
+		EXPECT_THAT(isEnabled(nId), IsFalse()) << int(nId);
+	}
+	EXPECT_THAT(isEnabled(F_SELECTALL), IsTrue());
+	pGrepAgent->m_bGrepRunning = false;
+
+	EXPECT_THAT(isEnabled(F_WCHAR), IsTrue());
+	EXPECT_THAT(isEnabled(F_INSFILE), IsTrue());
+	EXPECT_THAT(isEnabled(F_FILESAVEAS_DIALOG), IsTrue());
+}
+
+//! Grep の実行中は、保存の処理を中断する(#2884)
+TEST_F(GrepCommandLineTest, OnCheckSaveInterruptsWhileRunning)
+{
+	auto pGrepAgent = CEditApp::getInstance()->m_pcGrepAgent;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Return(IDOK));
+	SSaveInfo sSaveInfo;
+	pGrepAgent->m_bGrepRunning = true;
+	EXPECT_THAT(pGrepAgent->OnCheckSave(&sSaveInfo), Eq(CALLBACK_INTERRUPT));
+	pGrepAgent->m_bGrepRunning = false;
+	EXPECT_THAT(pGrepAgent->OnCheckSave(&sSaveInfo), Eq(CALLBACK_CONTINUE));
 }
 
 // ---------------------------------------------------------------------------
@@ -2720,6 +2757,23 @@ TEST_F(GrepOutputTargetTest, ExceptionFromTargetRestoresState)
 	EXPECT_THAT(view.m_bDoing_UndoRedo, IsFalse());
 	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
 	EXPECT_THAT(view.GetDrawSwitch(), Eq(bDrawSwitchBefore));
+}
+
+//! Grep の途中に打った文字は、結果の文書に入らない(#2884)
+TEST_F(GrepOutputTargetTest, TypingDuringGrepIsIgnored)
+{
+	AddBasicFiles();
+	auto& view = pcEditWnd->GetActiveView();
+	FakeGrepOutput output;
+	output.onAppend = [&view](size_t count) {
+		if (count == 0) {
+			view.GetCommander().HandleCommand(F_WCHAR, true, L'Z', 0, 0, 0);
+		}
+	};
+
+	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"X"))), Eq(3u));
+
+	EXPECT_THAT(GetDocumentText(), ::testing::IsEmpty());
 }
 
 /*!
