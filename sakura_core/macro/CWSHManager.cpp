@@ -52,7 +52,10 @@ bool CWSHMacroManager::ExecKeyMacro(CEditView *EditView, int flags) const
 	if(Engine->m_Valid)
 	{
 		//インターフェースオブジェクトの登録
-		CWSHIfObj* objEditor = new CEditorIfObj();
+		auto disp = CIfObj::make_instance<CEditorIfObj>();
+		using CWSHIfObjPtr = CWSHIfObj*;
+		auto objEditor = CWSHIfObjPtr(static_cast<LPDISPATCH>(disp));
+
 		objEditor->ReadyMethods( EditView, flags );
 		Engine->AddInterfaceObject( objEditor );
 		for( CWSHIfObj::ListIter it = m_Params.begin(); it != m_Params.end(); it++ ) {
