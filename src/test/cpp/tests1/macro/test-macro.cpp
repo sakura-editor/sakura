@@ -99,6 +99,23 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 
 		TearDownUiaTestSuite();
 	}
+
+	/*!
+	 * テストが実行される直前に毎回呼ばれる関数
+	 */
+	void SetUp() override
+	{
+		ResetText();
+	}
+
+	/*!
+	 * テストが実行された直後に毎回呼ばれる関数
+	 */
+	void TearDown() override
+	{
+		// 他のテストに影響しないよう、編集内容と選択範囲を初期化する
+		ResetText();
+	}
 };
 
 /*!
@@ -254,6 +271,137 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 
 	std::array<LPARAM, 4> lparams = {};
 	pcSMacroMgr->Append(STAND_KEYMACRO, F_CHGMOD_INS, std::data(lparams), &pcEditWnd->GetActiveView());
+}
+
+/*!
+ * マクロコマンド：カーソル位置にファイルを挿入
+ */
+TEST_F(MacroMgrTest, Command_INSFILE001)
+{
+	auto iniPath = GetIniFileName();
+	const auto path = iniPath.replace_filename(L"dummy.txt");
+
+	{
+		std::ofstream fos(path);
+		fos << "This is dummy file." << std::endl;
+	}
+
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	std::wstring script{ L"InsFile('" };
+	for (const auto& c : path.native()) {
+		if (L'\\' == c || L'\'' == c) script += L'\\';
+		script += c;
+	}
+	script += std::format(L"', {})", static_cast<int>(ECodeType::CODE_AUTODETECT));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, script.c_str()));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_THAT(GetAllText(), StrEq(L"This is dummy file.\r\n"));
+
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().y, Eq(CLogicInt(1)));	//最終行
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().x, Eq(CLogicInt(0)));	//最終桁
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+
+	std::error_code ec;
+	std::filesystem::remove(path, ec);
+}
+
+/*!
+ * マクロコマンド：編集中の内容を別名保存
+ *
+ * オプションを指定しない場合、ファイル全体を出力
+ */
+TEST_F(MacroMgrTest, Command_PUTFILE001)
+{
+	auto iniPath = GetIniFileName();
+	const auto path = iniPath.replace_filename(L"dummy.txt");
+
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy file.\r\n");
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	std::wstring script{ L"PutFile('" };
+	for (const auto& c : path.native()) {
+		if (L'\\' == c || L'\'' == c) script += L'\\';
+		script += c;
+	}
+	script += std::format(L"', {})", static_cast<int>(ECodeType::CODE_AUTODETECT));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, script.c_str()));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(fexist(path));
+
+	auto input = std::ifstream{ path, std::ios::binary };
+	const auto actual = std::string{
+		std::istreambuf_iterator<char>{ input },
+		std::istreambuf_iterator<char>{}
+	};
+	EXPECT_THAT(actual, StrEq("This is dummy file.\r\n"));
+}
+
+/*!
+ * マクロコマンド：編集中の内容を別名保存
+ *
+ * オプションを指定した場合、選択範囲のみ出力
+ */
+TEST_F(MacroMgrTest, Command_PUTFILE002)
+{
+	auto iniPath = GetIniFileName();
+	const auto path = iniPath.replace_filename(L"dummy.txt");
+
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy file.\r\n", CLogicPoint(4, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	std::wstring script{ L"PutFile('" };
+	for (const auto& c : path.native()) {
+		if (L'\\' == c || L'\'' == c) script += L'\\';
+		script += c;
+	}
+	script += std::format(L"', {}, 1)", static_cast<int>(ECodeType::CODE_UTF8));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, script.c_str()));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(fexist(path));
+
+	auto input = std::ifstream{ path, std::ios::binary };
+	const auto actual = std::string{
+		std::istreambuf_iterator<char>{ input },
+		std::istreambuf_iterator<char>{}
+	};
+	EXPECT_THAT(actual, StrEq("This"));
 }
 
 /*!
