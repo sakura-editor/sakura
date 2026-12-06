@@ -215,7 +215,7 @@ jobs:
         timeout-minutes: ${{ env.Configuration == 'Debug' && 90 || 60 }}  # 指定時間を越えたら打ち切る。値は暫定。
         run: |
           python src/main/py/run_ctest.py \
-            --test-dir build/${{ env.BUILD_DIR }} \
+            --test-dir ${{ env.BUILD_DIR }} \
             --config ${{ env.Configuration }}
 
       - name: Try gdb backtrace on test failure
