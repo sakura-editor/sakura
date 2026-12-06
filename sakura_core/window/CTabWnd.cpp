@@ -1000,6 +1000,12 @@ void CTabWnd::Close( void )
 {
 	if( GetHwnd() )
 	{
+		if( m_hwndTab )
+		{
+			// ウィンドウプロシージャを戻すと darkmodelib に WM_NCDESTROY が届かない。
+			DarkMode::removeTabCtrlSubclass( m_hwndTab );
+		}
+
 		if( gm_pOldWndProc )
 		{
 			// Modified by KEITA for WIN64 2003.9.6
