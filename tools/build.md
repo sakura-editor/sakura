@@ -206,6 +206,9 @@ build-all.bat Win32 Release
   Debugのカバレッジは`tests1-coverage.cov`（binary形式）を`--input_coverage`で合算し、`tests1-coverage.xml`に出力します。
   XMLがないクラッシュや失敗ケースを特定できない異常終了は、成功扱いにせずエラーにします。
 
+  本体とテスト実行ファイルのマニフェストは、MSVC・MinGWともにCMakeで生成したRCからリソースとして埋め込みます。
+  MSVCのリンカーによる自動生成は無効にし、テスト実行ファイルには本体用ではなくテスト専用のマニフェストを使用します。
+
 - Documents配下では、パスの簡易表示によって`CSakuraEnvironmentTest.ExpandParameter_mixed`が失敗する場合があります。
 期待値のフルパスに対し、実際の値が「マイドキュメント」で始まる場合は、Documents配下以外の作業フォルダーで確認してください。
 

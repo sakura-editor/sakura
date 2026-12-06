@@ -1334,6 +1334,12 @@ LRESULT CTabWnd::OnDrawItem( [[maybe_unused]] HWND hwnd, [[maybe_unused]] UINT u
 		RECT rcItem = lpdis->rcItem;
 		RECT rcFullItem(rcItem);
 
+		// darkmodelib は選択タブの矩形を描画範囲から除外したまま全タブの描画を依頼してくるので、
+		// そのままでは選択タブの名前も閉じるボタンも描けない。選択タブを描く間だけ描画範囲を差し替える。
+		if( bSelected ){
+			gr.PushClipping(rcItem);
+		}
+
 		// 状態に従ってテキストと背景色を決める
 
 		// 背景描画
@@ -1436,6 +1442,12 @@ LRESULT CTabWnd::OnDrawItem( [[maybe_unused]] HWND hwnd, [[maybe_unused]] UINT u
 		// タブを閉じるボタンを描画
 		if( bDrawTabCloseBtn ){
 			DrawTabCloseBtn( gr, &rcGetItemRect, bSelected, (nTabIndex == m_nTabHover) && m_bTabCloseHover );
+		}
+
+		// 選択タブが除外された状態へ戻す。戻さないと、後から描く隣のタブが選択タブの枠を上書きする。
+		// PopClipping() にしないのは、gr の破棄時に描画範囲が巻き戻り、下の ExcludeClipRect() が取り消されるため。
+		if( bSelected ){
+			gr.ClearClipping();
 		}
 
 		// Vista以降ではオーナードロータブに自動で3D枠が描画されてしまうため、

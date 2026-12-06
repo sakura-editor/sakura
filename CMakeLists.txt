@@ -23,12 +23,14 @@ add_dependencies(${PROJECT_NAME}
   generate_sakura_exe_manifest
 )
 
-if(MINGW)
-  target_sources(${PROJECT_NAME}
-    PRIVATE
-      "${SAKURA_MANIFEST_RC}"
-  )
-endif(MINGW)
+target_sources(${PROJECT_NAME}
+  PRIVATE
+    "${SAKURA_MANIFEST_RC}"
+)
+
+if(MSVC)
+  target_link_options(${PROJECT_NAME} PRIVATE /MANIFEST:NO)
+endif()
 
 # Create language DLL projects
 # en-US: 1033 (0x0409) - English (United States)

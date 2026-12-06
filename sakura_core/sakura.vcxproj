@@ -42,6 +42,7 @@
   <PropertyGroup Label="UserMacros">
     <IntDir>..\build\$(Platform)\$(Configuration)\sakura_core\</IntDir>
     <OutDir>..\$(Platform)\$(Configuration)\</OutDir>
+    <GenerateManifest>false</GenerateManifest>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
     <LinkIncremental>false</LinkIncremental>
@@ -74,7 +75,6 @@
       <SubSystem>Windows</SubSystem>
       <AdditionalDependencies>comctl32.lib;Imm32.lib;mpr.lib;Shlwapi.lib;Dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalOptions>/MANIFESTINPUT:..\build\$(Platform)\CMakeTools\sakura.exe.manifest</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
@@ -539,6 +539,7 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="sakura_rc.rc" />
+    <ResourceCompile Include="$(CMakeToolsBuildDir)sakura_manifest.rc" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\main\cpp\basis\initialization_error.cpp" />
