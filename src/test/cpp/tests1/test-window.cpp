@@ -1876,6 +1876,9 @@ struct EditWndTest : public ::testing::Test, public window::EditorTestSuite, pub
 		// ファイルを閉じたことにする
 		pcEditDoc->m_cDocFile.SetFilePath(L"");
 
+		// ファイルダイアログのモック値をクリアする
+		MockCDlgOpenFile::gm_Files.clear();
+
 		CDiffManager::resetInstance();
 
 		CDlgInput1::resetInstance();
@@ -2355,6 +2358,30 @@ TEST_F(EditWndTest, Command_BEGIN_SELECT001)
 	EXPECT_THAT(cSelectionInfo.IsTextSelected(), IsTrue());
 	ExecEditorCommand(F_BEGIN_SEL);
 	EXPECT_THAT(cSelectionInfo.m_bSelectingLock, IsFalse());
+}
+
+/*!
+ * コマンド：Base64デコードして保存
+ */
+TEST_F(EditWndTest, Command_BASE64DECODE001)
+{
+	const auto& path = dummyPath;
+	MockCDlgOpenFile::gm_Files.emplace_back(path.native());
+
+	ResetText(L"c2FrdXJh");
+
+	ExecEditorCommand(F_SELECTALL);
+
+	ExecEditorCommand(F_BASE64DECODE);
+
+	EXPECT_TRUE(fexist(dummyPath));
+
+	auto input = std::ifstream{ dummyPath, std::ios::binary };
+	const auto actual = std::string{
+		std::istreambuf_iterator<char>{ input },
+		std::istreambuf_iterator<char>{}
+	};
+	EXPECT_THAT(actual, StrEq("sakura"));
 }
 
 /*!
@@ -3171,12 +3198,38 @@ TEST_F(EditWndTest, Command_JUMPHIST_SET001)
 
 /*!
  * コマンド：カーソル左移動
+ *
+ * キャレット位置の左に通常文字
  */
 TEST_F(EditWndTest, Command_LEFT001)
 {
 	ResetText(L"abc def\n", CLogicPoint(2, 0));
 	ExecEditorCommand(F_LEFT);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：カーソル左移動
+ *
+ * キャレット位置の左に改行コード
+ */
+TEST_F(EditWndTest, Command_LEFT002)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(0, 1));
+	ExecEditorCommand(F_LEFT);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
+}
+
+/*!
+ * コマンド：カーソル左移動
+ *
+ * 左に移動できなければ、キャレット位置は変わらない
+ */
+TEST_F(EditWndTest, Command_LEFT101)
+{
+	ResetText(L"abc def\n", CLogicPoint(0, 0));
+	ExecEditorCommand(F_LEFT);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 0));
 }
 
 /*!
@@ -3753,12 +3806,38 @@ TEST_F(EditWndTest, DISABLED_Command_RECONVERT001)
 
 /*!
  * コマンド：カーソル右移動
+ *
+ * キャレット位置の右に通常文字
  */
 TEST_F(EditWndTest, Command_RIGHT001)
 {
 	ResetText(L"abc def\n", CLogicPoint(2, 0));
 	ExecEditorCommand(F_RIGHT);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(3, 0));
+}
+
+/*!
+ * コマンド：カーソル右移動
+ *
+ * キャレット位置の右に改行コード
+ */
+TEST_F(EditWndTest, Command_RIGHT002)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(3, 0));
+	ExecEditorCommand(F_RIGHT);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 1));
+}
+
+/*!
+ * コマンド：カーソル右移動
+ *
+ * 右に移動できなければ、キャレット移動しない
+ */
+TEST_F(EditWndTest, Command_RIGHT101)
+{
+	ResetText(L"abc def\n", CLogicPoint(0, 1));
+	ExecEditorCommand(F_RIGHT);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 1));
 }
 
 /*!
@@ -3937,6 +4016,30 @@ TEST_F(EditWndTest, Command_UP2001)
 	ResetText(L"abc def\nghi\njkl\n", CLogicPoint(1, 2));
 	ExecEditorCommand(F_UP2);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：uudecodeして保存
+ */
+TEST_F(EditWndTest, Command_UUDECODE001)
+{
+	const auto& path = dummyPath;
+	MockCDlgOpenFile::gm_Files.emplace_back(path.native());
+
+	ResetText(L"begin 666 test\r\n&<V%K=7)A\r\n \r\nend\r\n");
+
+	ExecEditorCommand(F_SELECTALL);
+
+	ExecEditorCommand(F_UUDECODE);
+
+	EXPECT_TRUE(fexist(dummyPath));
+
+	auto input = std::ifstream{ dummyPath, std::ios::binary };
+	const auto actual = std::string{
+		std::istreambuf_iterator<char>{ input },
+		std::istreambuf_iterator<char>{}
+	};
+	EXPECT_THAT(actual, StrEq("sakura"));
 }
 
 /*!
@@ -4443,6 +4546,26 @@ TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable002)
 }
 
 /*!
+ * 操作対象テキストを選択しないと無効とする機能
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable003)
+{
+	ResetText(L"test");
+
+	// 選択ありにする
+	ExecEditorCommand(F_SELECTALL);
+
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_BASE64DECODE));
+	EXPECT_FALSE(GetActiveView().GetCommander().IsCommandUnavailable(F_UUDECODE));
+
+	// 選択を解除する
+	GetSelectionInfo().DisableSelectArea(false);
+
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_BASE64DECODE));
+	EXPECT_TRUE(GetActiveView().GetCommander().IsCommandUnavailable(F_UUDECODE));
+}
+
+/*!
  * 対象外機能
  */
 TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable101)
@@ -4555,6 +4678,8 @@ TEST_F(EditWndTest, DragText101)
 
 /*!
  * IDropTarget実装のテスト。
+ *
+ * CEditViewのIDropTarget実装をチェックする。
  */
 TEST_F(EditWndTest, DropTarget001)
 {
@@ -4632,6 +4757,9 @@ TEST_F(EditWndTest, DropTarget001)
 
 /*!
  * IDropTarget実装のテスト。
+ *
+ * CEditWndのIDropTarget実装をチェックする。
+ * 編集ウィンドウへのドロップは、最終的にCEditViewへのファイルドロップとして処理される。
  */
 TEST_F(EditWndTest, DropTarget002)
 {
@@ -4693,6 +4821,9 @@ TEST_F(EditWndTest, DropTarget002)
 
 /*!
  * IDropTarget実装のテスト。
+ *
+ * CEditViewへのファイルドロップをチェックする。
+ * 「ファイルを開く」
  */
 TEST_F(EditWndTest, DropTarget003)
 {
@@ -4723,6 +4854,9 @@ TEST_F(EditWndTest, DropTarget003)
 
 /*!
  * IDropTarget実装のテスト。
+ *
+ * CEditViewへのファイルドロップをチェックする。
+ * 「パス名を貼り付ける」
  */
 TEST_F(EditWndTest, DropTarget004)
 {
@@ -4759,6 +4893,9 @@ TEST_F(EditWndTest, DropTarget004)
 
 /*!
  * IDropTarget実装のテスト。
+ *
+ * CEditViewへのファイルドロップをチェックする。
+ * 「ファイル名を貼り付ける」
  */
 TEST_F(EditWndTest, DropTarget005)
 {
@@ -4789,6 +4926,180 @@ TEST_F(EditWndTest, DropTarget005)
 	EXPECT_HRESULT_EQ(target->Drop(hDrop, dwKeyState, pt, &dwEffect), S_OK);
 
 	EXPECT_THAT(GetAllText(), StrEq(std::format(L"ファイルドロップのテスト\n{:s}", targetPath.filename().c_str())));
+}
+
+/*!
+ * IDropTarget実装のテスト。
+ *
+ * CEditViewのテキストドロップをチェックする。
+ * 通常選択、後方へムーブ
+ */
+TEST_F(EditWndTest, DropTarget006)
+{
+	const auto target = CDropTarget::make_instance<CDropTarget>(&pcEditWnd->GetActiveView());
+
+	const auto data = CDataObject::make_instance(L"テスト\n", false);
+
+	ResetText(L"ドラッグ＆ドロップのテスト\n\r\n", CLogicPoint(0, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(10, 0),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	DWORD dwKeyState = 0;
+	POINTL pt{};
+	DWORD dwEffect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+
+	pcEditWnd->SetDragSourceView(&pcEditWnd->GetActiveView());
+
+	//DragEnter～DragOverを実行させる
+	EXPECT_HRESULT_EQ(target->DragEnter(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	GetCaret().SetCaretLayoutPos(CLayoutPoint(0, 0));
+
+	// ドロップする
+	EXPECT_HRESULT_EQ(target->Drop(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	pcEditWnd->SetDragSourceView(nullptr);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"テスト\nドラッグ＆ドロップの\r\n"));
+
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().y, Eq(CLogicInt(1)));	//最終行
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().x, Eq(CLogicInt(0)));	//最終桁
+}
+
+/*!
+ * IDropTarget実装のテスト。
+ *
+ * CEditViewのテキストドロップをチェックする。
+ * 通常選択、前方へムーブ
+ */
+TEST_F(EditWndTest, DropTarget007)
+{
+	const auto target = CDropTarget::make_instance<CDropTarget>(&pcEditWnd->GetActiveView());
+
+	const auto data = CDataObject::make_instance(L"テスト\n", false);
+
+	ResetText(L"ドラッグ＆ドロップのテスト\n\r\n", CLogicPoint(0, 1));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(10, 0),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	DWORD dwKeyState = 0;
+	POINTL pt{};
+	DWORD dwEffect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+
+	pcEditWnd->SetDragSourceView(&pcEditWnd->GetActiveView());
+
+	//DragEnter～DragOverを実行させる
+	EXPECT_HRESULT_EQ(target->DragEnter(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	GetCaret().SetCaretLayoutPos(CLayoutPoint(0, 2));
+
+	// ドロップする
+	EXPECT_HRESULT_EQ(target->Drop(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	pcEditWnd->SetDragSourceView(nullptr);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ドラッグ＆ドロップの\r\nテスト\n"));
+
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().y, Eq(CLogicInt(2)));	//最終行
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().x, Eq(CLogicInt(0)));	//最終桁
+}
+
+/*!
+ * IDropTarget実装のテスト。
+ *
+ * CEditViewのテキストドロップをチェックする。
+ * 矩形選択、後方へムーブ
+ */
+TEST_F(EditWndTest, DropTarget008)
+{
+	const auto target = CDropTarget::make_instance<CDropTarget>(&pcEditWnd->GetActiveView());
+
+	const auto data = CDataObject::make_instance(L"ッグ＆\r\nップの\r\nト", true);
+
+	ResetText(L"ドラッグ＆\rドロップの\nテスト\r\n", CLogicPoint(2, 0));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+
+	DWORD dwKeyState = 0;
+	POINTL pt{};
+	DWORD dwEffect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+
+	pcEditWnd->SetDragSourceView(&pcEditWnd->GetActiveView());
+
+	//DragEnter～DragOverを実行させる
+	EXPECT_HRESULT_EQ(target->DragEnter(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	GetCaret().SetCaretLayoutPos(CLayoutPoint(0, 0));
+
+	// ドロップする
+	dwEffect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+	EXPECT_HRESULT_EQ(target->Drop(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	pcEditWnd->SetDragSourceView(nullptr);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ッグ＆ドラ\rップのドロ\nトテス\r\n"));
+
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().y, Eq(CLogicInt(0)));	//最終行
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().x, Eq(CLogicInt(0)));	//最終桁
+}
+
+/*!
+ * IDropTarget実装のテスト。
+ *
+ * CEditViewのテキストドロップをチェックする。
+ * 矩形選択、前方へムーブ
+ */
+TEST_F(EditWndTest, DropTarget009)
+{
+	const auto target = CDropTarget::make_instance<CDropTarget>(&pcEditWnd->GetActiveView());
+
+	const auto data = CDataObject::make_instance(L"ッグ＆\r\nップの\r\nト", true);
+
+	ResetText(L"ドラッグ＆\rドロップの\nテスト\r\n", CLogicPoint(2, 0));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+
+	DWORD dwKeyState = 0;
+	POINTL pt{};
+	DWORD dwEffect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+
+	pcEditWnd->SetDragSourceView(&pcEditWnd->GetActiveView());
+
+	//DragEnter～DragOverを実行させる
+	EXPECT_HRESULT_EQ(target->DragEnter(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	GetCaret().SetCaretLayoutPos(CLayoutPoint(0, 3));
+
+	// ドロップする
+	dwEffect = DROPEFFECT_COPY | DROPEFFECT_MOVE;
+	EXPECT_HRESULT_EQ(target->Drop(data, dwKeyState, pt, &dwEffect), S_OK);
+
+	pcEditWnd->SetDragSourceView(nullptr);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ドラ\rドロ\nテス\r\nッグ＆\r\nップの\r\nト\r\n"));
+
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().y, Eq(CLogicInt(3)));	//最終行
+	EXPECT_THAT(GetCaret().GetCaretLogicPos().x, Eq(CLogicInt(0)));	//最終桁
 }
 
 /*!

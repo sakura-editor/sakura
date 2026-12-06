@@ -210,11 +210,6 @@ void CViewCommander::Command_CODECNV_SJIS2UTF7( void )
 /* Base64デコードして保存 */
 void CViewCommander::Command_BASE64DECODE( void )
 {
-	/* テキストが選択されているか */
-	if( !m_pCommanderView->GetSelectionInfo().IsTextSelected() ){
-		ErrorBeep();
-		return;
-	}
 	/* 選択範囲のデータを取得 */
 	/* 正常時はTRUE,範囲未選択の場合はFALSEを返す */
 	CNativeW	ctextBuf;
@@ -256,12 +251,6 @@ err:
 /* uudecodeして保存 */
 void CViewCommander::Command_UUDECODE( void )
 {
-	/* テキストが選択されているか */
-	if( !m_pCommanderView->GetSelectionInfo().IsTextSelected() ){
-		ErrorBeep();
-		return;
-	}
-
 	// 選択範囲のデータを取得 -> cmemBuf
 	// 正常時はTRUE,範囲未選択の場合はFALSEを返す
 	CNativeW	ctextBuf;

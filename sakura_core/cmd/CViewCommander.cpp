@@ -126,6 +126,12 @@ bool CViewCommander::IsCommandUnavailable(
 		return
 			GetSelectionInfo().IsMouseSelecting();
 
+	// 操作対象テキストを選択しないと利用できない
+	case F_BASE64DECODE:
+	case F_UUDECODE:
+		return
+			!GetSelectionInfo().IsTextSelected();
+
 	default:
 		return false;
 	}
