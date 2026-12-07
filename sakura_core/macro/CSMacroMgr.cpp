@@ -94,6 +94,8 @@ MacroFuncInfo CSMacroMgr::m_MacroFuncInfoCommandArr[] =
 	{F_CUT_LINE,			L"CutLine",				{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //行切り取り(折り返し単位)
 	{F_DELETE_LINE,			L"DeleteLine",			{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //行削除(折り返し単位)
 	{F_DUPLICATELINE,		L"DuplicateLine",			{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //行の二重化(折り返し単位)
+	{F_MOVELINE_UP,			L"MoveLineUp",			{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //行を上へ移動(改行単位)
+	{F_MOVELINE_DOWN,		L"MoveLineDown",			{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //行を下へ移動(改行単位)
 	{F_INDENT_TAB,			L"IndentTab",				{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //TABインデント
 	{F_UNINDENT_TAB,		L"UnindentTab",			{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //逆TABインデント
 	{F_INDENT_SPACE,		L"IndentSpace",			{VT_EMPTY, VT_EMPTY, VT_EMPTY, VT_EMPTY},	VT_EMPTY,	nullptr}, //SPACEインデント
@@ -960,6 +962,8 @@ BOOL CSMacroMgr::CanFuncIsKeyMacro( int nFuncID )
 	case F_CUT_LINE					://行切り取り(折り返し単位)
 	case F_DELETE_LINE				://行削除(折り返し単位)
 	case F_DUPLICATELINE			://行の二重化(折り返し単位)
+	case F_MOVELINE_UP				://行を上へ移動(改行単位)
+	case F_MOVELINE_DOWN			://行を下へ移動(改行単位)
 	case F_INDENT_TAB				://TABインデント
 	case F_UNINDENT_TAB				://逆TABインデント
 	case F_INDENT_SPACE				://SPACEインデント

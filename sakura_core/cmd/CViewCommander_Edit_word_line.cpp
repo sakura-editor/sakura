@@ -454,3 +454,123 @@ void CViewCommander::Command_DUPLICATELINE( void )
 	}
 	return;
 }
+
+/*!
+	行を上下に移動(改行単位)
+
+	カーソル行(選択中は選択範囲の行)を、隣の1行と入れ替えて1行上または下へ移動する。
+	移動後も同じ文字を選択・カーソル位置にする。
+
+	@param[in] bUp	true:上へ移動 false:下へ移動
+*/
+void CViewCommander::Command_MOVELINE( bool bUp )
+{
+	CLayoutMgr& cLayoutMgr = GetDocument()->m_cLayoutMgr;
+	CDocLineMgr& cDocLineMgr = GetDocument()->m_cDocLineMgr;
+	CViewSelect& cSelect = m_pCommanderView->GetSelectionInfo();
+	const bool bSelected = cSelect.IsTextSelected();
+	const bool bBox = bSelected && cSelect.IsBoxSelecting();
+
+	// 移動前の位置を覚えておく(置換すると選択は解除される)
+	const CLogicPoint ptCaret = GetCaret().GetCaretLogicPos();
+	const CLayoutPoint ptCaretLayout = GetCaret().GetCaretLayoutPos();
+	const CLayoutRange sSelectLayout = cSelect.m_sSelect;
+	const CLayoutRange sSelectBgnLayout = cSelect.m_sSelectBgn;
+	const bool bSelectingLock = cSelect.m_bSelectingLock;
+	CLogicRange sSelect( ptCaret, ptCaret );
+	CLogicRange sSelectBgn( ptCaret, ptCaret );
+	if( bSelected ){
+		cLayoutMgr.LayoutToLogic( cSelect.m_sSelect, &sSelect );
+		cLayoutMgr.LayoutToLogic( cSelect.m_sSelectBgn, &sSelectBgn );
+	}
+
+	// 移動する行
+	const CLogicInt nFirst = sSelect.GetFrom().GetY2();
+	CLogicInt nLast = sSelect.GetTo().GetY2();
+	if( !bBox && 0 == sSelect.GetTo().x && nFirst < nLast ){
+		nLast--;	// 選択範囲の終端が行頭なら、その行は含めない
+	}
+
+	// 隣の1行を含めた入れ替え範囲 [nBegin, nEnd)
+	const CLogicInt nBegin = bUp ? nFirst - 1 : nFirst;
+	const CLogicInt nEnd   = bUp ? nLast + 1  : nLast + 2;
+	if( nBegin < 0 || cDocLineMgr.GetLineCount() < nEnd ){
+		return;
+	}
+
+	// 入れ替え後の行の並び
+	std::vector<const CDocLine*> lines;
+	for( CLogicInt i = nBegin; i < nEnd; i++ ){
+		lines.push_back( cDocLineMgr.GetLine( i ) );
+	}
+	const CDocLine* pcNoEolLine = lines.back()->GetEol().IsNone() ? lines.back() : nullptr;
+	if( bUp ){
+		std::rotate( lines.begin(), lines.begin() + 1, lines.end() );
+	}else{
+		std::rotate( lines.rbegin(), lines.rbegin() + 1, lines.rend() );
+	}
+
+	// 改行のない最終行が途中に来る場合は、新しい最終行の改行を移す
+	const int nSeq = GetDocument()->m_cDocEditor.m_cOpeBuf.GetNextSeq();
+	COpeLineData repData( lines.size() );
+	for( size_t i = 0; i < lines.size(); i++ ){
+		const CNativeW& cmemLine = lines[i]->_GetDocLineDataWithEOL();
+		repData[i].nSeq = nSeq;
+		repData[i].cmemLine.SetString( cmemLine.GetStringPtr(), cmemLine.GetStringLength() );
+		if( lines[i] == pcNoEolLine ){
+			const CEol& cEol = lines.back()->GetEol();
+			repData[i].cmemLine.AppendString( cEol.GetValue2(), cEol.GetLen() );
+		}
+	}
+	if( pcNoEolLine ){
+		repData.back().cmemLine._SetStringLength( lines.back()->GetLengthWithoutEOL() );
+	}
+
+	if( !m_pCommanderView->m_bDoing_UndoRedo ){	/* アンドゥ・リドゥの実行中か */
+		GetOpeBlk()->AppendOpe( new CMoveCaretOpe( ptCaret ) );
+	}
+
+	CLayoutRange sRange;
+	cLayoutMgr.LogicToLayout( CLogicPoint( 0, nBegin ), sRange.GetFromPointer() );
+	if( nEnd < cDocLineMgr.GetLineCount() ){
+		cLayoutMgr.LogicToLayout( CLogicPoint( 0, nEnd ), sRange.GetToPointer() );
+	}else{
+		cLayoutMgr.GetEndLayoutPos( sRange.GetToPointer() );
+	}
+	m_pCommanderView->ReplaceData_CEditView3(
+		sRange,
+		nullptr,
+		&repData,
+		false,
+		m_pCommanderView->m_bDoing_UndoRedo ? nullptr : GetOpeBlk(),
+		nSeq,
+		nullptr
+	);
+
+	// 選択範囲とカーソルを、移動した行に合わせてずらす
+	const CLogicInt nShift = bUp ? CLogicInt(-1) : CLogicInt(1);
+	auto ToLayout = [&]( CLogicPoint pt, const CLayoutPoint& ptOld ){
+		pt.y += nShift;
+		CLayoutPoint ptNew;
+		cLayoutMgr.LogicToLayout( pt, &ptNew );
+		if( bBox ){
+			ptNew.x = ptOld.x;	// 矩形選択は桁位置を保つ
+		}
+		return ptNew;
+	};
+	if( bSelected ){
+		cSelect.m_sSelect.Set( ToLayout( sSelect.GetFrom(), sSelectLayout.GetFrom() ) );
+		cSelect.m_sSelect.SetTo( ToLayout( sSelect.GetTo(), sSelectLayout.GetTo() ) );
+		cSelect.m_sSelectBgn.Set( ToLayout( sSelectBgn.GetFrom(), sSelectBgnLayout.GetFrom() ) );
+		cSelect.m_sSelectBgn.SetTo( ToLayout( sSelectBgn.GetTo(), sSelectBgnLayout.GetTo() ) );
+		cSelect.SetBoxSelect( bBox );
+	}
+	cSelect.m_bSelectingLock = bSelectingLock;
+	GetCaret().MoveCursor( ToLayout( ptCaret, ptCaretLayout ), true );
+	GetCaret().m_nCaretPosX_Prev = GetCaret().GetCaretLayoutPos().GetX2();
+
+	if( !m_pCommanderView->m_bDoing_UndoRedo ){	/* アンドゥ・リドゥの実行中か */
+		GetOpeBlk()->AppendOpe( new CMoveCaretOpe( GetCaret().GetCaretLogicPos() ) );
+	}
+	m_pCommanderView->RedrawAll();
+}

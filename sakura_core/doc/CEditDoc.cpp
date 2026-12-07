@@ -83,6 +83,8 @@ static const EFunctionCode EIsModificationForbidden[] = {
 	F_CUT_LINE,
 	F_DELETE_LINE,
 	F_DUPLICATELINE,
+	F_MOVELINE_UP,
+	F_MOVELINE_DOWN,
 	F_INDENT_TAB,
 	F_UNINDENT_TAB,
 	F_INDENT_SPACE,

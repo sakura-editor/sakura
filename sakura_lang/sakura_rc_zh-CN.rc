@@ -2307,6 +2307,8 @@ BEGIN
     F_CUT_LINE              "剪切整行"
     F_DELETE_LINE           "删除整行"
     F_DUPLICATELINE         "复制行"
+    F_MOVELINE_UP           "上移行"
+    F_MOVELINE_DOWN         "下移行"
 END
 
 STRINGTABLE

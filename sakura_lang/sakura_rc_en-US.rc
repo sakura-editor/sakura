@@ -2390,6 +2390,8 @@ BEGIN
     F_CUT_LINE              "Cut entire line"
     F_DELETE_LINE           "Delete entire line"
     F_DUPLICATELINE         "Duplicate line"
+    F_MOVELINE_UP           "Move line up"
+    F_MOVELINE_DOWN         "Move line down"
 END
 
 STRINGTABLE

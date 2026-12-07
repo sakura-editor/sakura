@@ -93,6 +93,8 @@ void PrintTo(EFunctionCode eFuncCode, std::ostream* os)
 	case F_CUT_LINE: *os << "F_CUT_LINE"; break;
 	case F_DELETE_LINE: *os << "F_DELETE_LINE"; break;
 	case F_DUPLICATELINE: *os << "F_DUPLICATELINE"; break;
+	case F_MOVELINE_UP: *os << "F_MOVELINE_UP"; break;
+	case F_MOVELINE_DOWN: *os << "F_MOVELINE_DOWN"; break;
 	case F_INDENT_TAB: *os << "F_INDENT_TAB"; break;
 	case F_UNINDENT_TAB: *os << "F_UNINDENT_TAB"; break;
 	case F_INDENT_SPACE: *os << "F_INDENT_SPACE"; break;
