@@ -6,6 +6,7 @@
 */
 #include "pch.h"
 #include "env/CDataProfile.h"
+#include "config/system_constants.h"
 
 #include "env/CShareData_IO.h"
 #include "env/DLLSHAREDATA.h"
@@ -489,6 +490,168 @@ TEST(CDataProfile, IOProfileData_KeyBind)
 	cProfile.SetProfileData(L"KeyBind", L"KeyBind[002]", L"0043,1,2,3,4,5,6,7,8,C");
 
 	ShareData_IO_KeyBind(cProfile, sKeyBind, false);
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト用に、↑、↓、A の割り当て表を作る
+ */
+static CommonSetting_KeyBind MakeKeyBindVerTestData()
+{
+	CommonSetting_KeyBind sKeyBind{};
+
+	const auto MAX_ENTRY = std::size(sKeyBind.m_pKeyNameArr) - 1;
+	for (auto& vkeyToKeyName : sKeyBind.m_VKeyToKeyNameArr) {
+		vkeyToKeyName = BYTE(MAX_ENTRY);
+	}
+
+	const short keyCodes[] = { VK_UP, VK_DOWN, L'A' };
+	sKeyBind.m_nKeyNameArrNum = int(std::size(keyCodes));
+	for (int i = 0; i < sKeyBind.m_nKeyNameArrNum; ++i) {
+		sKeyBind.m_pKeyNameArr[i].m_nKeyCode = keyCodes[i];
+		sKeyBind.m_VKeyToKeyNameArr[keyCodes[i]] = BYTE(i);
+	}
+
+	return sKeyBind;
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * バージョンのない設定ファイルなら、未割り当てのキーに初期値を反映する。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_AddToOldProfile)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_UP));
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[1].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_DOWN));
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * 利用者がそのキーに割り当てた機能は変更しない。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_KeepAssignedKey)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+	sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT] = F_UNDO;
+
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_UNDO));
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[1].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_DOWN));
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * 利用者がすでに別のキーに割り当てた機能は追加しない。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_SkipAssignedFunc)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+	sKeyBind.m_pKeyNameArr[2].m_nFuncCodeArr[_CTRL] = F_MOVELINE_UP;
+
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_0));
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[1].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_DOWN));
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * 反映済みのバージョンなら、利用者が割り当てを解除していても再び追加しない。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_SkipCurrentVersion)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+	cProfile.SetProfileData(L"KeyBind", L"nKeyBindVer", L"1");
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_0));
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[1].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_0));
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * 割り当て表にないキーは追加しない。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_SkipMissingKey)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+	sKeyBind.m_VKeyToKeyNameArr[VK_UP] = BYTE(std::size(sKeyBind.m_pKeyNameArr) - 1);
+
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_0));
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[1].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_DOWN));
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * v2.4.3 の設定ファイルと同じ書式のキー割り当てを読み込んだあと、初期値を反映する。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_ReadOldProfile)
+{
+	CDataProfile cProfile;
+	cProfile.SetReadingMode();
+	cProfile.SetProfileData(L"KeyBind", L"KeyBind[000]", L"0026,30311,30411,30380,30415,30511,0,30515,31350,Up");
+	cProfile.SetProfileData(L"KeyBind", L"KeyBind[001]", L"0028,30312,30412,30381,30416,30512,0,30516,31351,Down");
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+
+	ShareData_IO_KeyBind(cProfile, sKeyBind, false);
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	const auto& up = sKeyBind.m_pKeyNameArr[sKeyBind.m_VKeyToKeyNameArr[VK_UP]];
+	const auto& down = sKeyBind.m_pKeyNameArr[sKeyBind.m_VKeyToKeyNameArr[VK_DOWN]];
+	EXPECT_THAT(up.m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_UP));
+	EXPECT_THAT(down.m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_MOVELINE_DOWN));
+	// 利用者の他の割り当てはそのまま
+	EXPECT_THAT(up.m_nFuncCodeArr[_ALT], Eq(EFunctionCode(30511)));
+	EXPECT_THAT(up.m_nFuncCodeArr[_SHIFT | _CTRL | _ALT], Eq(EFunctionCode(31350)));
+}
+
+/*!
+ * @brief キー割り当ての自動更新のテスト
+ *
+ * 書き込みでは現在のバージョンを書き、割り当ては変更しない。
+ */
+TEST(CDataProfile, IOProfileData_KeyBindVer_Write)
+{
+	CDataProfile cProfile;
+	cProfile.SetWritingMode();
+
+	auto sKeyBind = MakeKeyBindVerTestData();
+
+	ShareData_IO_KeyBindVer(cProfile, sKeyBind);
+
+	std::wstring value;
+	ASSERT_TRUE(cProfile.GetProfileData(L"KeyBind", L"nKeyBindVer", value));
+	EXPECT_THAT(value, StrEq(L"1"));
+	EXPECT_THAT(sKeyBind.m_pKeyNameArr[0].m_nFuncCodeArr[_SHIFT | _ALT], Eq(F_0));
 }
 
 /*!

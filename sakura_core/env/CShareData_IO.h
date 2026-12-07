@@ -98,6 +98,11 @@ void ShareData_IO_KeyBind(
 	bool					bOutCmdName
 );
 
+void ShareData_IO_KeyBindVer(
+	CDataProfile&			cProfile,
+	CommonSetting_KeyBind&	sKeyBind
+);
+
 bool ShareData_IO_KeyData(
 	CDataProfile& cProfile,
 	std::wstring_view szSecName,
