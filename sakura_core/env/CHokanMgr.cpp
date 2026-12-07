@@ -206,15 +206,15 @@ size_t CHokanMgr::Search(
 
 		for( auto it = plugs.begin(); it != plugs.end(); ++it ){
 			//インターフェースオブジェクト準備
+			auto disp = CIfObj::make_instance<CComplementIfObj>(pszCurWord, this, nOption);
+			using CComplementIfObjPtr = CComplementIfObj*;
+			auto objComp = CComplementIfObjPtr(static_cast<LPDISPATCH>(disp));
+
 			CWSHIfObj::List params;
-			std::wstring curWord = pszCurWord;
-			CComplementIfObj* objComp = new CComplementIfObj( curWord , this, nOption );
-			objComp->AddRef();
 			params.push_back( objComp );
+
 			//プラグイン呼び出し
 			(*it)->Invoke( pcEditView, params );
-
-			objComp->Release();
 		}
 	}
 

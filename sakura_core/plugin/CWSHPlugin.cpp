@@ -74,8 +74,8 @@ bool CWSHPlugin::InvokePlug( CEditView* view, CPlug& plug, CWSHIfObj::List& para
 		pWsh = wshPlug.m_Wsh;
 	}
 
-	CPluginIfObj cPluginIfo(*this);		//Pluginオブジェクトを追加
-	cPluginIfo.AddRef();
+	auto disp = CIfObj::make_instance<CPluginIfObj>(*this);
+	auto& cPluginIfo = (CPluginIfObj&)*disp;
 	cPluginIfo.SetPlugIndex( plug.m_id );	//実行中プラグ番号を提供
 	pWsh->AddParam( &cPluginIfo );
 

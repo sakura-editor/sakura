@@ -7371,6 +7371,46 @@ TEST_F(EditWndTest, ShowHokanMgr001)
 	auto& cHokanMgr = pcEditWnd->m_cHokanMgr;
 	const auto hWnd = pcEditWnd->GetHwnd();
 
+	std::error_code ec;
+
+	// プラグイン設定フォルダー
+	const auto pluginPath = GetIniFileName().remove_filename().append(L"plugins");
+
+	// プラグイン名
+	std::wstring_view pluginName = L"test-plugin";
+
+	std::filesystem::create_directories(pluginPath / pluginName, ec);
+
+	{
+		std::ofstream fos(pluginPath / pluginName / L"plugin.def");
+		fos << "[Plugin]" << std::endl;
+		fos << "Id=TestWshPlugin" << std::endl;
+		fos << "Name=Test WSH Plugin" << std::endl;
+		fos << "Type=wsh" << std::endl;
+		fos << "[Plug]" << std::endl;
+		fos << "ComplementGlobal=noop.js" << std::endl;
+		fos << "ComplementGlobal.Label=No-op global complement" << std::endl;
+	}
+
+	{
+		std::ofstream fos(pluginPath / pluginName / L"noop.js");
+		fos << std::endl;
+	}
+
+	auto& sPlugin = GetDllShareData().m_Common.m_sPlugin;
+	sPlugin.m_bEnablePlugin = true;
+
+	auto& pluginRec = sPlugin.m_PluginTable[0];
+	pluginRec.m_nCmdNum = 1;
+	pluginRec.m_szId = L"TestWshPlugin";
+	pluginRec.m_szName = L"test-plugin";
+
+	// ジャック初期化
+	CJackManager::getInstance();
+
+	// プラグイン読み込み
+	CPluginManager::getInstance()->LoadAllPlugin();
+
 	// 表示されたモーダルダイアログを閉じる
 	dialog::ModalDialogCloser closer(std::nullopt /* タイトルなし */, [&cHokanMgr] (HWND hWndDlg) {
 		// 処理対象でないメッセージを送信して空振りさせる
@@ -7446,6 +7486,8 @@ TEST_F(EditWndTest, ShowHokanMgr001)
 
 	// キューに溜まるメッセージを処理する
 	RunMessageLoop();
+
+	std::filesystem::remove_all(pluginPath, ec);
 }
 
 /*!
