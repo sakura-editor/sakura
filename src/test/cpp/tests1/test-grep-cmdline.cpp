@@ -690,6 +690,8 @@ TEST_F(GrepCommandLineTest, EditAndSaveDisabledWhileRunning)
 		EXPECT_THAT(isEnabled(nId), IsFalse()) << int(nId);
 	}
 	EXPECT_THAT(isEnabled(F_SELECTALL), IsTrue());
+	// Grep の実行中かどうかは文書の特性ではないので、文書の書き換え禁止の判定には入れない
+	EXPECT_THAT(pcEditDoc->IsModificationForbidden(F_WCHAR), IsFalse());
 	pGrepAgent->m_bGrepRunning = false;
 
 	EXPECT_THAT(isEnabled(F_WCHAR), IsTrue());
