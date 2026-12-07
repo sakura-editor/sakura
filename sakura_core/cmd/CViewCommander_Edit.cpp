@@ -201,9 +201,11 @@ end_of_for:;
 			if( plugs.size() > 0 ){
 				assert_warning( 1 == plugs.size() );
 				//インターフェースオブジェクト準備
+				auto disp = CIfObj::make_instance<CSmartIndentIfObj>(wcChar);
+				using CSmartIndentIfObjPtr = CSmartIndentIfObj*;
+				auto objIndent = CSmartIndentIfObjPtr(static_cast<LPDISPATCH>(disp));
+
 				CWSHIfObj::List params;
-				CSmartIndentIfObj* objIndent = new CSmartIndentIfObj( wcChar );	//スマートインデントオブジェクト
-				objIndent->AddRef();
 				params.push_back( objIndent );
 
 				//キー入力をアンドゥバッファに反映
@@ -217,7 +219,6 @@ end_of_for:;
 
 				//プラグイン呼び出し
 				( *plugs.begin() )->Invoke( m_pCommanderView, params );
-				objIndent->Release();
 			}
 		}
 		break;
