@@ -354,6 +354,7 @@ EConvertResult CFileLoad::ReadLine( CNativeW* pUnicodeBuffer, CEol* pcEol )
 	GetNextLineのような動作をする
 	@return	NULL以外	1行を保持しているデータの先頭アドレスを返す。永続的ではない一時的な領域。
 			NULL		データがなかった
+	@throw	CError_FileRead	空でない行を文字コード変換できなかった(ファイルの終わりと区別する)
 */
 EConvertResult CFileLoad::ReadLine_core(
 	CNativeW*	pUnicodeBuffer,	//!< [out] UNICODEデータ受け取りバッファ。改行も含めて読み取る。
@@ -391,6 +392,9 @@ EConvertResult CFileLoad::ReadLine_core(
 	EConvertResult eConvertResult = CIoBridge::FileToImpl(m_cLineBuffer, pUnicodeBuffer, m_pCodeBase,m_nFlag);
 	if(eConvertResult==RESULT_LOSESOME){
 		eRet = RESULT_LOSESOME;
+	}else if( eConvertResult == RESULT_FAILURE && 0 < m_cLineBuffer.GetRawLength() ){
+		// 変換できなかった行を、ファイルの終わり(空の行)と区別する。呼び出し元は読み込みを止めてエラーにする
+		throw CError_FileRead();
 	}
 
 	m_nLineIndex++;

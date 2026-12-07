@@ -870,6 +870,44 @@ TEST_F(GrepCommandLineTest, ReplacePreservesEncoding)
 	EXPECT_THAT(folder.ReadFile(L"utf16be.txt"), Eq(EncodeUtf16(replaced, true, true)));
 }
 
+/*!
+	UTF-32LE で HIT・変換できない行・HIT の 3 行のバイト列
+
+	2 行目の U+110000 は UTF-16 にできない値で、UTF-32LE(12000)の変換に失敗する。
+*/
+static std::string Utf32LeWithUnconvertibleLine()
+{
+	std::u32string text = U"HIT\r\n";
+	text += char32_t{ 0x110000 };
+	text += U"\r\nHIT\r\n";
+	std::string bytes;
+	for (const char32_t ch : text) {
+		for (int shift = 0; shift < 32; shift += 8) {
+			bytes += char((ch >> shift) & 0xFF);
+		}
+	}
+	return bytes;
+}
+
+//! 文字コードを変換できない行があると、そこで読むのを止めて、読み込みのエラーを結果に出す(ファイルの終わりとして黙って止めない)
+TEST_F(GrepCommandLineTest, UnconvertibleLineIsReadError)
+{
+	folder.AddFile(L"u32.txt", Utf32LeWithUnconvertibleLine());
+	EXPECT_THAT(Grep(L"HIT", L"u32.txt", L"X", std::format(L"-GCODE={}", int(CODE_UTF32LE))), Eq(1u));
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEREAD)), IsTrue());
+}
+
+//! 置換: 文字コードを変換できない行があると、元のファイルを書き換えない(途中までの内容で置き換えない)
+TEST_F(GrepCommandLineTest, ReplaceUnconvertibleLineKeepsFile)
+{
+	const auto bytes = Utf32LeWithUnconvertibleLine();
+	folder.AddFile(L"u32.txt", bytes);
+	Grep(L"HIT", L"u32.txt", L"X", std::format(LR"(-GCODE={} -GREPR="REP")", int(CODE_UTF32LE)));
+	EXPECT_THAT(folder.ReadFile(L"u32.txt"), Eq(bytes));
+	EXPECT_THAT(folder.Exists(L"u32.txt.skrnew"), IsFalse());
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEREAD)), IsTrue());
+}
+
 // ---------------------------------------------------------------------------
 // そのほかのイレギュラーケース
 // ---------------------------------------------------------------------------
