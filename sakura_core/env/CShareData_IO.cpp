@@ -26,6 +26,7 @@
 #include "config/system_constants.h"
 
 #include <algorithm>
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -1140,17 +1141,18 @@ void ShareData_IO_KeyBindVer(
 		int				m_nState;		//!< シフト状態(_SHIFT, _CTRL, _ALT の組み合わせ)
 		EFunctionCode	m_nFuncCode;	//!< 割り当てる機能
 	};
-	static constexpr SKeyBindAddInfo addInfos[] = {
-		{ 1, VK_UP,		_SHIFT | _ALT,	F_MOVELINE_UP },	// 行を上へ移動
-		{ 1, VK_DOWN,	_SHIFT | _ALT,	F_MOVELINE_DOWN },	// 行を下へ移動
+	constexpr std::array addInfos = {
+		SKeyBindAddInfo{ 1, VK_UP,		_SHIFT | _ALT,	F_MOVELINE_UP },	// 行を上へ移動
+		SKeyBindAddInfo{ 1, VK_DOWN,	_SHIFT | _ALT,	F_MOVELINE_DOWN },	// 行を下へ移動
 	};
-	constexpr int nCurrentVer = std::ranges::max( addInfos, {}, &SKeyBindAddInfo::m_nVer ).m_nVer;
+	constexpr auto nCurrentVer = std::ranges::max( addInfos, {}, &SKeyBindAddInfo::m_nVer ).m_nVer;
 
 	int nVersion = nCurrentVer;
 	if( !cProfile.IOProfileData( L"KeyBind", L"nKeyBindVer", nVersion ) ){
 		nVersion = 0;	// バージョンのない設定ファイルは Ver0
 	}
-	if( cProfile.IsWritingMode() ){
+	// 読み込みモードでない場合、反映処理は不要
+	if( !cProfile.IsReadingMode() ){
 		return;
 	}
 
