@@ -4256,9 +4256,9 @@ TEST_F(EditWndTest, Command_WCHAR004)
 TEST_F(EditWndTest, Command_WCHAR005)
 {
 	auto& view = pcEditWnd->GetActiveView();
-	auto* pTypeData = const_cast<STypeConfig*>(view.m_pTypeData);
-	const auto bOld = pTypeData->m_bRTrimPrevLine;
-	pTypeData->m_bRTrimPrevLine = true;
+	auto& typeData = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	const auto bOld = typeData.m_bRTrimPrevLine;
+	typeData.m_bRTrimPrevLine = true;
 
 	ResetText(L"abc  ", CLogicPoint(5, 0));
 	const auto hWndView = view.GetHwnd();
@@ -4268,7 +4268,7 @@ TEST_F(EditWndTest, Command_WCHAR005)
 	EXPECT_THAT(text.starts_with(L"abc"), IsTrue());
 	EXPECT_THAT(text.find(L' '), Eq(std::wstring::npos));
 
-	pTypeData->m_bRTrimPrevLine = bOld;
+	typeData.m_bRTrimPrevLine = bOld;
 }
 
 /*!
@@ -4311,6 +4311,26 @@ TEST_F(EditWndTest, Command_WCHAR007)
 
 	EXPECT_THAT(GetAllText(), StrEq(L"aあbc\r\n あ\r\ndあef"));
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 0));
+}
+
+/*!
+ * コマンド：文字入力（C/C++スマートインデント処理）
+ */
+TEST_F(EditWndTest, Command_WCHAR008)
+{
+	auto& view = pcEditWnd->GetActiveView();
+	auto& typeData = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	const auto eSmartIndent_Old = typeData.m_eSmartIndent;
+	typeData.m_eSmartIndent = SMARTINDENT_CPP;
+
+	ResetText(L"if (false) return 0;", CLogicPoint(10, 0));
+	const auto hWndView = view.GetHwnd();
+	FORWARD_WM_CHAR(hWndView, L'\r', 0, view.DispatchEvent);
+
+	const auto text = GetAllText();
+	EXPECT_THAT(GetAllText(), StrEq(L"if (false)\r\n return 0;"));	//TODO: 確認内容が妥当か検証する
+
+	typeData.m_eSmartIndent = eSmartIndent_Old;
 }
 
 /*!
