@@ -2334,6 +2334,8 @@ BEGIN
     F_CUT_LINE              "行切り取り(折り返し単位)"
     F_DELETE_LINE           "行削除(折り返し単位)"
     F_DUPLICATELINE         "行の二重化(折り返し単位)"
+    F_MOVELINE_UP           "行を上へ移動"
+    F_MOVELINE_DOWN         "行を下へ移動"
 END
 
 STRINGTABLE

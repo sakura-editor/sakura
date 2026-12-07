@@ -3059,6 +3059,180 @@ TEST_F(EditWndTest, Command_DUPLICATELINE001)
 	EXPECT_THAT(GetAllText(), StrEq(L"a\na\nb\n"));
 }
 
+//! ロジック座標をレイアウト座標に変換する(行移動のテスト用)
+static CLayoutPoint MoveLineTestToLayout(CLayoutMgr& cLayoutMgr, CLogicPoint ptLogic)
+{
+	CLayoutPoint ptLayout;
+	cLayoutMgr.LogicToLayout(ptLogic, &ptLayout);
+	return ptLayout;
+}
+
+/*!
+ * コマンド：行を上へ移動
+ *
+ * 選択なし、カーソル行を1行上へ移動する
+ */
+TEST_F(EditWndTest, Command_MOVELINE_UP001)
+{
+	ResetText(L"aa\nbb\ncc\n", CLogicPoint(1, 1));
+	ExecEditorCommand(F_MOVELINE_UP);
+	EXPECT_THAT(GetAllText(), StrEq(L"bb\naa\ncc\n"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：行を上へ移動
+ *
+ * 先頭行では何もしない
+ */
+TEST_F(EditWndTest, Command_MOVELINE_UP002)
+{
+	ResetText(L"aa\nbb\n", CLogicPoint(1, 0));
+	ExecEditorCommand(F_MOVELINE_UP);
+	EXPECT_THAT(GetAllText(), StrEq(L"aa\nbb\n"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 0));
+}
+
+/*!
+ * コマンド：行を上へ移動
+ *
+ * 改行のない最終行を移動すると、改行が入れ替わる
+ */
+TEST_F(EditWndTest, Command_MOVELINE_UP003)
+{
+	ResetText(L"aa\r\nbb", CLogicPoint(2, 1));
+	ExecEditorCommand(F_MOVELINE_UP);
+	EXPECT_THAT(GetAllText(), StrEq(L"bb\r\naa"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 0));
+}
+
+/*!
+ * コマンド：行を上へ移動
+ *
+ * 最終行の後ろ(行のない位置)では何もしない
+ */
+TEST_F(EditWndTest, Command_MOVELINE_UP004)
+{
+	ResetText(L"aa\nbb\n", CLogicPoint(0, 2));
+	ExecEditorCommand(F_MOVELINE_UP);
+	EXPECT_THAT(GetAllText(), StrEq(L"aa\nbb\n"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 2));
+}
+
+/*!
+ * コマンド：行を上へ移動
+ *
+ * 複数行を選択中、選択した行をまとめて移動し、選択範囲も移動する
+ * 選択範囲の終端が行頭の場合、その行は含めない
+ */
+TEST_F(EditWndTest, Command_MOVELINE_UP005)
+{
+	ResetText(L"11\n22\n33\n44\n", CLogicPoint(0, 1));
+	GetActiveView().MoveCursorSelecting(MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(0, 3)), true);
+
+	ExecEditorCommand(F_MOVELINE_UP);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"22\n33\n11\n44\n"));
+	EXPECT_TRUE(GetSelectionInfo().IsTextSelected());
+	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetFrom(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(0, 0)));
+	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetTo(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(0, 2)));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 2));
+}
+
+/*!
+ * コマンド：行を上へ移動
+ *
+ * 移動は1回の「元に戻す」で元に戻る
+ */
+TEST_F(EditWndTest, Command_MOVELINE_UP006)
+{
+	ResetText(L"aa\nbb\ncc", CLogicPoint(1, 2));
+	ExecEditorCommand(F_MOVELINE_UP);
+	EXPECT_THAT(GetAllText(), StrEq(L"aa\ncc\nbb"));
+
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"aa\nbb\ncc"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 2));
+}
+
+/*!
+ * コマンド：行を下へ移動
+ *
+ * 選択なし、カーソル行を1行下へ移動する
+ */
+TEST_F(EditWndTest, Command_MOVELINE_DOWN001)
+{
+	ResetText(L"aa\nbb\ncc\n", CLogicPoint(1, 1));
+	ExecEditorCommand(F_MOVELINE_DOWN);
+	EXPECT_THAT(GetAllText(), StrEq(L"aa\ncc\nbb\n"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 2));
+}
+
+/*!
+ * コマンド：行を下へ移動
+ *
+ * 最終行では何もしない
+ */
+TEST_F(EditWndTest, Command_MOVELINE_DOWN002)
+{
+	ResetText(L"aa\nbb\n", CLogicPoint(1, 1));
+	ExecEditorCommand(F_MOVELINE_DOWN);
+	EXPECT_THAT(GetAllText(), StrEq(L"aa\nbb\n"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 1));
+}
+
+/*!
+ * コマンド：行を下へ移動
+ *
+ * 改行のない最終行と入れ替えると、改行が入れ替わる
+ */
+TEST_F(EditWndTest, Command_MOVELINE_DOWN003)
+{
+	ResetText(L"aa\r\nbb", CLogicPoint(2, 0));
+	ExecEditorCommand(F_MOVELINE_DOWN);
+	EXPECT_THAT(GetAllText(), StrEq(L"bb\r\naa"));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(2, 1));
+}
+
+/*!
+ * コマンド：行を下へ移動
+ *
+ * 行の途中から複数行を選択中、選択した行をまとめて移動し、選択範囲も移動する
+ */
+TEST_F(EditWndTest, Command_MOVELINE_DOWN004)
+{
+	ResetText(L"11\n22\n33\n44\n", CLogicPoint(1, 1));
+	GetActiveView().MoveCursorSelecting(MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(1, 2)), true);
+
+	ExecEditorCommand(F_MOVELINE_DOWN);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"11\n44\n22\n33\n"));
+	EXPECT_TRUE(GetSelectionInfo().IsTextSelected());
+	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetFrom(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(1, 2)));
+	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetTo(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(1, 3)));
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(1, 3));
+}
+
+/*!
+ * コマンド：行を下へ移動
+ *
+ * 矩形選択中、選択した行をまとめて移動し、矩形選択の桁位置を保つ
+ */
+TEST_F(EditWndTest, Command_MOVELINE_DOWN005)
+{
+	ResetText(L"abc\ndef\nghi\n", CLogicPoint(1, 0));
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+
+	ExecEditorCommand(F_MOVELINE_DOWN);
+
+	EXPECT_THAT(GetAllText(), StrEq(L"ghi\nabc\ndef\n"));
+	EXPECT_TRUE(GetSelectionInfo().IsBoxSelecting());
+	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetFrom(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(1, 1)));
+	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetTo(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(2, 2)));
+}
+
 /*!
  * コマンド：ファイルの最後に移動
  */

@@ -130,6 +130,8 @@ const EFunctionCode pnFuncList_Edit[] = {	//Oct. 16, 2000 JEPRO 変数名変更(
 	F_CUT_LINE			,	//行切り取り(折り返し単位)
 	F_DELETE_LINE		,	//行削除(折り返し単位)
 	F_DUPLICATELINE		,	//行の二重化(折り返し単位)
+	F_MOVELINE_UP		,	//行を上へ移動(改行単位)
+	F_MOVELINE_DOWN		,	//行を下へ移動(改行単位)
 	F_INDENT_TAB		,	//TABインデント
 	F_UNINDENT_TAB		,	//逆TABインデント
 	F_INDENT_SPACE		,	//SPACEインデント
