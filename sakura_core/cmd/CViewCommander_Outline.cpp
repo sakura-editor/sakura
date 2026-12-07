@@ -142,17 +142,19 @@ BOOL CViewCommander::Command_FUNCLIST(
 			if( plugs.size() > 0 ){
 				assert_warning( 1 == plugs.size() );
 				//インターフェースオブジェクト準備
+				auto disp = CIfObj::make_instance<COutlineIfObj>(cFuncInfoArr);
+				using COutlineIfObjPtr = COutlineIfObj*;
+				auto objOutline = COutlineIfObjPtr(static_cast<LPDISPATCH>(disp));
+
 				CWSHIfObj::List params;
-				COutlineIfObj* objOutline = new COutlineIfObj( cFuncInfoArr );
-				objOutline->AddRef();
 				params.push_back( objOutline );
+
 				//プラグイン呼び出し
 				( *plugs.begin() )->Invoke( m_pCommanderView, params );
 
 				nListType = objOutline->m_nListType;			//ダイアログの表示方法をを上書き
 				sTitleOverride = objOutline->m_sOutlineTitle;	//ダイアログタイトルを上書き
 
-				objOutline->Release();
 				break;
 			}
 		}
