@@ -190,7 +190,11 @@ public:
 
 	// イベント
 	ECallbackResult OnBeforeClose() override;
+	ECallbackResult OnCheckSave(SSaveInfo* pSaveInfo) override;
 	void OnAfterSave(const SSaveInfo& sSaveInfo) override;
+
+	//! Grep の実行中か(結果の文書の編集・保存を止めるときに見る)
+	static bool IsRunning();
 
 	static void CreateFolders( const WCHAR* pszPath, std::vector<std::wstring>& vPaths );
 	static std::wstring ChopYen( const std::wstring& str );

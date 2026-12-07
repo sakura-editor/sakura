@@ -1693,8 +1693,8 @@ IFACEMETHODIMP CEditView::DragEnter(
 	//「OLEによるドラッグ & ドロップを使う」オプションが無効の場合にはドロップを受け付けない
 	if(!GetDllShareData().m_Common.m_sEdit.m_bUseOLE_DragDrop)return E_UNEXPECTED;
 
-	//編集禁止の場合はドロップを受け付けない
-	if (!GetDocument()->IsEditable()) return E_UNEXPECTED;
+	//編集禁止の場合と Grep の実行中は、ドロップを受け付けない
+	if (!GetDocument()->IsEditable() || CGrepAgent::IsRunning()) return E_UNEXPECTED;
 
 	if (!pDataObject)
 		return E_UNEXPECTED;
@@ -2313,7 +2313,7 @@ void CEditView::DragSelection()
 
 	// ドロップ効果を定義する
 	DWORD desiredEffects = DROPEFFECT_COPY;	//コピー可能
-	if (GetDocument()->IsEditable()) {
+	if (GetDocument()->IsEditable() && !CGrepAgent::IsRunning()) {
 		desiredEffects |= DROPEFFECT_MOVE;	//ムーブ可能
 	}
 

@@ -554,8 +554,8 @@ void CEditDoc::GetEditInfo(
 */
 bool CEditDoc::IsModificationForbidden( EFunctionCode nCommand ) const
 {
-	//	編集可能の場合
-	if( IsEditable() )
+	//	編集可能の場合(Grep の実行中は、編集できる文書でも禁止する)
+	if( IsEditable() && !CGrepAgent::IsRunning() )
 		return false; // 常に書き換え許可
 
 	//	編集禁止の場合(バイナリサーチ)

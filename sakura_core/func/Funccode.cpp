@@ -962,11 +962,34 @@ int FuncID_To_HelpContextID( EFunctionCode nFuncID )
 	}
 }
 
+/*!
+	@brief Grep の実行中に使えない機能か
+
+	保存と、編集禁止コマンドの一覧(CEditDoc::IsModificationForbidden())に無い書き換えの機能。
+*/
+static bool IsForbiddenWhileGrep( EFunctionCode nId )
+{
+	switch( nId ){
+	case F_FILESAVE:
+	case F_FILESAVEAS_DIALOG:
+	case F_FILESAVEAS:
+	case F_FILESAVE_QUIET:
+	case F_FILESAVECLOSE:
+	case F_INSFILE:
+	case F_INSBOXTEXT:
+	case F_CTRL_CODE:
+	case F_RECONVERT:
+		return CGrepAgent::IsRunning();
+	default:
+		return false;
+	}
+}
+
 /* 機能が利用可能か調べる */
 bool IsFuncEnable( const CEditDoc* pcEditDoc, const DLLSHAREDATA* pShareData, EFunctionCode nId )
 {
 	/* 書き換え禁止のときを一括チェック */
-	if( pcEditDoc->IsModificationForbidden( nId ) )
+	if( pcEditDoc->IsModificationForbidden( nId ) || IsForbiddenWhileGrep( nId ) )
 		return false;
 
 	switch( nId ){

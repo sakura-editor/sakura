@@ -6,6 +6,7 @@
 */
 #include "StdAfx.h"
 #include "agent/CGrepAgent.h"
+#include "CEditApp.h"
 #include "basis/GrepInfo.h"
 #include "grep/CGrepEnumKeys.h"
 #include "grep/CGrepEnumFilterFiles.h"
@@ -535,6 +536,22 @@ ECallbackResult CGrepAgent::OnBeforeClose()
 			CEditWnd::getInstance()->GetHwnd(),
 			LS(STR_GREP_RUNNINNG)
 		);
+		return CALLBACK_INTERRUPT;
+	}
+	return CALLBACK_CONTINUE;
+}
+
+bool CGrepAgent::IsRunning()
+{
+	const auto pcGrepAgent = CEditApp::getInstance()->m_pcGrepAgent;
+	return pcGrepAgent && pcGrepAgent->m_bGrepRunning;
+}
+
+//! Grep の実行中は保存しない(途中までの結果がファイルになり、Grep モードも外れるため)
+ECallbackResult CGrepAgent::OnCheckSave([[maybe_unused]] SSaveInfo* pSaveInfo)
+{
+	if( m_bGrepRunning ){
+		TopInfoMessage( CEditWnd::getInstance()->GetHwnd(), LS(STR_GREP_RUNNINNG) );
 		return CALLBACK_INTERRUPT;
 	}
 	return CALLBACK_CONTINUE;
