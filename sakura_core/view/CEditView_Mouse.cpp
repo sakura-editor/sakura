@@ -1693,8 +1693,8 @@ IFACEMETHODIMP CEditView::DragEnter(
 	//「OLEによるドラッグ & ドロップを使う」オプションが無効の場合にはドロップを受け付けない
 	if(!GetDllShareData().m_Common.m_sEdit.m_bUseOLE_DragDrop)return E_UNEXPECTED;
 
-	//編集禁止の場合と Grep の実行中は、ドロップを受け付けない
-	if (!GetDocument()->IsEditable() || CGrepAgent::IsRunning()) return E_UNEXPECTED;
+	//編集禁止の場合はドロップを受け付けない
+	if (!GetDocument()->IsEditable()) return E_UNEXPECTED;
 
 	if (!pDataObject)
 		return E_UNEXPECTED;
@@ -1750,6 +1750,12 @@ IFACEMETHODIMP CEditView::DragOver(
 		return E_INVALIDARG;
 
 	*pdwEffect = TranslateDropEffect(dwKeyState, *pdwEffect);
+
+	// Grep の実行中は、結果の文書を書き換えさせないため禁止マークにする
+	if (CGrepAgent::IsRunning()) {
+		*pdwEffect = DROPEFFECT_NONE;
+		return S_OK;
+	}
 
 	// ドラッグ元が他ビューで、このビューのカーソルがドラッグ元の選択範囲内の場合は禁止マークにする
 	// ※自ビューのときは禁止マークにしない（他アプリでも多くはそうなっている模様）	// 2009.06.09 ryoji
