@@ -276,9 +276,149 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 }
 
 /*!
- * マクロコマンド：アウトライン解析
+ * マクロコマンド：アウトライン解析(OUTLINE_WZTXT)
  */
 TEST_F(MacroMgrTest, Command_FUNCLIST001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
+
+	typeConfig.m_eDefaultOutline = OUTLINE_WZTXT;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eDefaultOutline = eDefaultOutline_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：アウトライン解析(OUTLINE_BOOKMARK)
+ */
+TEST_F(MacroMgrTest, Command_FUNCLIST002)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
+
+	typeConfig.m_eDefaultOutline = OUTLINE_BOOKMARK;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eDefaultOutline = eDefaultOutline_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：アウトライン解析(OUTLINE_ERLANG)
+ */
+TEST_F(MacroMgrTest, Command_FUNCLIST003)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
+
+	typeConfig.m_eDefaultOutline = OUTLINE_ERLANG;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eDefaultOutline = eDefaultOutline_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：アウトライン解析(OUTLINE_XML)
+ */
+TEST_F(MacroMgrTest, Command_FUNCLIST004)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
+
+	typeConfig.m_eDefaultOutline = OUTLINE_XML;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eDefaultOutline = eDefaultOutline_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：アウトライン解析(OUTLINE_FILETREE)
+ */
+TEST_F(MacroMgrTest, Command_FUNCLIST005)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
+
+	typeConfig.m_eDefaultOutline = OUTLINE_FILETREE;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eDefaultOutline = eDefaultOutline_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：アウトライン解析(プラグイン)
+ */
+TEST_F(MacroMgrTest, Command_FUNCLIST006)
 {
 	std::error_code ec;
 
@@ -326,10 +466,17 @@ TEST_F(MacroMgrTest, Command_FUNCLIST001)
 
 	const HINSTANCE unusedArg1 = nullptr;
 
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
 	auto& view = pcEditWnd->GetActiveView();
+
+	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
+
+	typeConfig.m_eDefaultOutline = CPlug::GetOutlineType(CPlug::GetPluginFunctionCode(0, 0));
 
 	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
 	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eDefaultOutline = eDefaultOutline_Old;
 
 	mgr = nullptr;
 
@@ -525,10 +672,14 @@ TEST_F(MacroMgrTest, Command_WCHAR009)
 	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
 	auto& view = pcEditWnd->GetActiveView();
 
-	typeConfig.m_eSmartIndent = static_cast<ESmartIndentType>(int(SMARTINDENT_CPP) + 1);
+	const auto eSmartIndent_Old = typeConfig.m_eSmartIndent;
+
+	typeConfig.m_eSmartIndent = CPlug::GetSmartIndentType(CPlug::GetPluginFunctionCode(0, 0));
 
 	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Char(75)"));
 	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	typeConfig.m_eSmartIndent = eSmartIndent_Old;
 
 	mgr = nullptr;
 

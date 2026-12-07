@@ -2042,4 +2042,14 @@ TEST_F(CShareDataTest, CShareDataLockCounter001)
 	delete pLock;	// ここの設計は見直すべき。
 }
 
+TEST(CType_Other, test001)
+{
+	CType_Other other;
+	STypeConfig type{};
+	other.InitTypeConfig(1, type);
+
+	EXPECT_THAT(type.m_szTypeName.str(), StrEq(L"設定2"));
+	EXPECT_THAT(type.m_szTypeExts.str(), StrEq(L""));
+}
+
 } // namespace env
