@@ -17,6 +17,8 @@
 
 #include "window/EditorTestSuite.hpp"
 
+#include "plugin/CJackManager.h"
+#include "plugin/CPluginManager.h"
 #include "util/module.h"
 #include "util/os/MockUser32.hpp"
 #include "sakura_rc.h"
@@ -274,6 +276,69 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 }
 
 /*!
+ * マクロコマンド：アウトライン解析
+ */
+TEST_F(MacroMgrTest, Command_FUNCLIST001)
+{
+	std::error_code ec;
+
+	// プラグイン設定フォルダー
+	const auto pluginPath = GetIniFileName().remove_filename().append(L"plugins");
+
+	// プラグイン名
+	std::wstring_view pluginName = L"test-plugin";
+
+	std::filesystem::create_directories(pluginPath / pluginName, ec);
+
+	{
+		std::ofstream fos(pluginPath / pluginName / L"plugin.def");
+		fos << "[Plugin]" << std::endl;
+		fos << "Id=TestWshPlugin" << std::endl;
+		fos << "Name=Test WSH Plugin" << std::endl;
+		fos << "Type=wsh" << std::endl;
+		fos << "[Plug]" << std::endl;
+		fos << "Outline=noop.js" << std::endl;
+		fos << "Outline.Label=No-op outline" << std::endl;
+	}
+
+	{
+		std::ofstream fos(pluginPath / pluginName / L"noop.js");
+		fos << std::endl;
+	}
+
+	auto& sPlugin = GetDllShareData().m_Common.m_sPlugin;
+	sPlugin.m_bEnablePlugin = true;
+
+	auto& pluginRec = sPlugin.m_PluginTable[0];
+	pluginRec.m_nCmdNum = 1;
+	pluginRec.m_szId = L"TestWshPlugin";
+	pluginRec.m_szName = L"test-plugin";
+
+	// ジャック初期化
+	CJackManager::getInstance();
+
+	// プラグイン読み込み
+	CPluginManager::getInstance()->LoadAllPlugin();
+
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+
+	std::filesystem::remove_all(pluginPath, ec);
+}
+
+/*!
  * マクロコマンド：カーソル位置にファイルを挿入
  */
 TEST_F(MacroMgrTest, Command_INSFILE001)
@@ -402,6 +467,74 @@ TEST_F(MacroMgrTest, Command_PUTFILE002)
 		std::istreambuf_iterator<char>{}
 	};
 	EXPECT_THAT(actual, StrEq("This"));
+}
+
+/*!
+ * マクロコマンド：文字入力
+ *
+ * スマートインデント(プラグイン)を発動する
+ */
+TEST_F(MacroMgrTest, Command_WCHAR009)
+{
+	std::error_code ec;
+
+	// プラグイン設定フォルダー
+	const auto pluginPath = GetIniFileName().remove_filename().append(L"plugins");
+
+	// プラグイン名
+	std::wstring_view pluginName = L"test-plugin";
+
+	std::filesystem::create_directories(pluginPath / pluginName, ec);
+
+	{
+		std::ofstream fos(pluginPath / pluginName / L"plugin.def");
+		fos << "[Plugin]" << std::endl;
+		fos << "Id=TestWshPlugin" << std::endl;
+		fos << "Name=Test WSH Plugin" << std::endl;
+		fos << "Type=wsh" << std::endl;
+		fos << "[Plug]" << std::endl;
+		fos << "SmartIndent=noop.js" << std::endl;
+		fos << "SmartIndent.Label=No-op smart indent" << std::endl;
+	}
+
+	{
+		std::ofstream fos(pluginPath / pluginName / L"noop.js");
+		fos << std::endl;
+	}
+
+	auto& sPlugin = GetDllShareData().m_Common.m_sPlugin;
+	sPlugin.m_bEnablePlugin = true;
+
+	auto& pluginRec = sPlugin.m_PluginTable[0];
+	pluginRec.m_nCmdNum = 1;
+	pluginRec.m_szId = L"TestWshPlugin";
+	pluginRec.m_szName = L"test-plugin";
+
+	// ジャック初期化
+	CJackManager::getInstance();
+
+	// プラグイン読み込み
+	CPluginManager::getInstance()->LoadAllPlugin();
+
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& typeConfig = GetDocument()->m_cDocType.GetDocumentAttributeWrite();
+	auto& view = pcEditWnd->GetActiveView();
+
+	typeConfig.m_eSmartIndent = static_cast<ESmartIndentType>(int(SMARTINDENT_CPP) + 1);
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Char(75)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+
+	std::filesystem::remove_all(pluginPath, ec);
 }
 
 /*!
