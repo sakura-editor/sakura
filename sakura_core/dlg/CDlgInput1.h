@@ -50,15 +50,16 @@ public:
 
 	static int NoValidation(HWND hWndDlg, std::wstring_view text, size_t cchBuffer);
 
-	BOOL DoModal(
-		_Reserved_ HINSTANCE unusedArg1 [[maybe_unused]],
-		_In_opt_ HWND hWndOwner,
-		_In_z_ const WCHAR* pszTitle,
-		_In_z_ const WCHAR* pszMessage,
-		size_t cchMaxTextLength,
-		_Inout_updates_z_(cchMaxTextLength + 1) WCHAR* pszText
-	);
-
+	/*!
+	 * @brief モーダルダイアログの表示
+	 *
+	 * @note 移行先実装。
+	 *
+	 * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
+	 * @param title [in] タイトル文字列
+	 * @param message [in] メッセージ文字列
+	 * @param buffer [out] 入力値を受け取るバッファ
+	 */
 	BOOL DoModal(
 		_In_opt_ HWND hWndOwner,
 		std::wstring_view title,
@@ -70,37 +71,111 @@ public:
 	/*!
 	 * @brief モーダルダイアログの表示
 	 *
+	 * @note 移行元実装。
+	 *
+	 * @param [in, opt] モジュールハンドル。
 	 * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
-	 * @param title [in] タイトル文字列
-	 * @param message [in] メッセージ文字列
-	 * @param buffer [out] 入力値を受け取るバッファ
+	 * @param pszTitle [in] タイトル文字列
+	 * @param pszMessage [in] メッセージ文字列
+	 * @param cchMaxTextLength [in] 入力可能文字数
+	 * @param pszText [in, out] 入力値を受け取るバッファ
+	 *
+	 * @note 既存コード互換用に残しておく
 	 */
-	template <basis::NullTerminatedStringConstructible<WCHAR> A1, basis::NullTerminatedStringConstructible<WCHAR> A2, basis::WritableBuffer<WCHAR> A3>
 	BOOL DoModal(
+		_Reserved_ HINSTANCE unusedArg1 [[maybe_unused]],
 		_In_opt_ HWND hWndOwner,
-		const A1& title,
-		const A2& message,
-		A3& buffer,
-		const std::optional<SFuncType>& optFunc = std::nullopt
+		_In_z_ const WCHAR* pszTitle,
+		_In_z_ const WCHAR* pszMessage,
+		size_t cchMaxTextLength,
+		_Inout_updates_z_(cchMaxTextLength + 1) WCHAR* pszText
 	)
 	{
+		assert(pszTitle);
+		assert(pszMessage);
+		assert(0 < cchMaxTextLength);
+
+		// 移行先実装を呼び出す
 		return DoModal(
 			hWndOwner,
-			static_cast<std::wstring_view>(cxx::NullTerminatedString(title)),
-			static_cast<std::wstring_view>(cxx::NullTerminatedString(message)),
-			static_cast<std::span<WCHAR>>(buffer),
-			optFunc
+			pszTitle,
+			pszMessage,
+			std::span{ pszText, cchMaxTextLength + 1 }
 		);
 	}
 
+	/*!
+	 * @brief モーダルダイアログの表示
+	 *
+	 * @note std::wstringをバッファにする版。
+	 *
+	 * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
+	 * @param title [in] タイトル文字列
+	 * @param message [in] メッセージ文字列
+	 * @param buffer [out] 入力値を受け取るバッファ。呼び出し側で適切なサイズにresizeすること。
+	 */
 	BOOL DoModal(
 		_In_opt_ HWND hWndOwner,
 		std::wstring_view title,
 		std::wstring_view message,
 		std::wstring& buffer,
 		const std::optional<SFuncType>& optFunc = std::nullopt
-	);
+	)
+	{
+		// 移行先実装を呼び出す
+		return DoModal(
+			hWndOwner,
+			title,
+			message,
+			std::span{ buffer.data(), buffer.length() + 1 },
+			optFunc
+		);
+	}
 
+	/*!
+	 * @brief モーダルダイアログの表示
+	 *
+	 * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
+	 * @param title [in] タイトル文字列
+	 * @param message [in] メッセージ文字列
+	 * @param buffer [out] 入力値を受け取るバッファ
+	 */
+	template <basis::NullTerminatedStringConstructible<WCHAR> A1, basis::NullTerminatedStringConstructible<WCHAR> A2, typename A3>
+		requires (!std::is_same_v<A1, std::wstring_view> && !std::is_same_v<A2, std::wstring_view>)
+	BOOL DoModal(
+		_In_opt_ HWND hWndOwner,
+		const A1& title,
+		const A2& message,
+		A3&& buffer,
+		const std::optional<SFuncType>& optFunc = std::nullopt
+	)
+	{
+		// 引数はNULL終端文字列として扱う。
+		const auto _Title = cxx::NullTerminatedString{ title };
+		const auto _Message = cxx::NullTerminatedString{ message };
+
+		// 文字列を受け取る版を呼び出す
+		return DoModal(
+			hWndOwner,
+			_Title.str(),
+			_Message.str(),
+			std::forward<A3>(buffer),
+			optFunc
+		);
+	}
+
+	/*!
+	 * @brief モーダルダイアログの表示
+	 *
+	 * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
+	 * @param pszTitle [in] タイトル文字列
+	 * @param pszMessage [in] メッセージ文字列
+	 * @param pBuffer [in, out] 入力値を受け取るバッファ
+	 * @param cchBuffer [in] 入力値を受け取るバッファのサイズ。NUL終端を含むサイズを指定する。
+	 *
+	 * @note 直接呼ばないでください。
+	 * @note この関数の動作はモックで上書き可能。
+	 */
 	virtual BOOL DoModal(
 		_In_opt_ HWND hWndOwner,
 		_In_z_ LPCWSTR pszTitle,
