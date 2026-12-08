@@ -17,6 +17,10 @@ struct User32 : public TSakuraSingleton<User32>
 
 	~User32() override = default;
 
+	virtual BOOL MessageBeep(
+		_In_ UINT uType
+	) const;
+
 	virtual int	MessageBoxExW(
 		_In_opt_ HWND hWnd,
 		_In_opt_ LPCWSTR lpText,

@@ -540,6 +540,49 @@ TEST_F(MacroMgrTest, Command_INSFILE001)
 }
 
 /*!
+ * マクロコマンド：ビープを鳴らす
+ */
+TEST_F(MacroMgrTest, Command_MSGBEEP001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	struct SParam {
+		int nArg;
+		UINT uType;
+	};
+
+	constexpr std::array params = {
+		SParam{ 0, MB_OK },
+		SParam{ 1, MB_ICONERROR },
+		SParam{ 2, MB_ICONQUESTION },
+		SParam{ 3, MB_ICONWARNING },
+		SParam{ 4, MB_ICONINFORMATION },
+		SParam{ 5, MB_OK },
+		SParam{ -1, static_cast<UINT>(-1) },	// 謎仕様
+	};
+
+	for (const auto& param : params) {
+		User32::setInstance<MockUser32>();
+
+		auto pUser32 = (MockUser32*)User32::getInstance();
+		EXPECT_CALL(*pUser32, MessageBeep(param.uType))
+			.WillOnce(Return(MB_OK));
+
+		auto script = std::format(L"MsgBeep({})", param.nArg);
+		EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, script.c_str()));
+		EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+		User32::resetInstance();
+	}
+}
+
+/*!
  * マクロコマンド：編集中の内容を別名保存
  *
  * オプションを指定しない場合、ファイル全体を出力

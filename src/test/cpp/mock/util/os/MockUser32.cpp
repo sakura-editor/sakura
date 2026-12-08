@@ -9,6 +9,15 @@
 
 #include "util/tchar_convert.h"
 
+/* static */ BOOL MockUser32::_MessageBeep(
+	_In_ UINT uType
+)
+{
+	return ::MessageBeep(
+		uType
+	);
+}
+
 /* static */ int MockUser32::_MessageBoxExW(
 	_In_opt_ HWND hWnd,
 	_In_opt_ LPCWSTR lpText,
@@ -54,6 +63,7 @@
 MockUser32::MockUser32()
 {
 	// デフォルトの動作を設定する
+	ON_CALL(*this, MessageBeep(_)).WillByDefault(&_MessageBeep);
 	ON_CALL(*this, MessageBoxExW(_, _, _, _, _)).WillByDefault(&_MessageBoxExW);
 	ON_CALL(*this, MsgWaitForMultipleObjects(_, _, _, _, _)).WillByDefault(&_MsgWaitForMultipleObjects);
 	ON_CALL(*this, WinHelpW(_, _, _, _)).WillByDefault(&_WinHelpW);

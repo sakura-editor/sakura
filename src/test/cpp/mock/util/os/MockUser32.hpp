@@ -12,6 +12,10 @@
 
 struct MockUser32 final : public User32
 {
+	MOCK_CONST_METHOD1(MessageBeep, BOOL(
+		_In_ UINT uType
+	));
+
 	MOCK_CONST_METHOD5(MessageBoxExW, int(
 		_In_opt_ HWND hWnd,
 		_In_opt_ LPCWSTR lpText,
@@ -44,6 +48,10 @@ struct MockUser32 final : public User32
 		_In_ UINT uCommand,
 		_In_ ULONG_PTR dwData
 	));
+
+	static BOOL _MessageBeep(
+		_In_ UINT uType
+	);
 
 	static int _MessageBoxExW(
 		_In_opt_ HWND hWnd,

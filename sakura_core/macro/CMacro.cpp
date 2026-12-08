@@ -39,6 +39,7 @@
 #include "util/shell.h"
 #include "util/ole_convert.h"
 #include "util/os.h"
+#include "util/os/User32.hpp"
 #include "uiparts/CWaitCursor.h"
 #include "CSelectLang.h"
 #include "config/app_constants.h"
@@ -1330,7 +1331,7 @@ bool CMacro::HandleCommand(
 			case 4: val0 = MB_ICONINFORMATION; break;
 			default: val0 = MB_OK; break;
 			}
-			::MessageBeep( val0 );
+			User32::getInstance()->MessageBeep(val0);
 		}
 		break;
 	case F_COMMITUNDOBUFFER:

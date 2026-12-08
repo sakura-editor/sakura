@@ -7,6 +7,15 @@
 #include "StdAfx.h"
 #include "util/os/User32.hpp"
 
+BOOL User32::MessageBeep(
+	_In_ UINT uType
+) const
+{
+	return ::MessageBeep(
+		uType
+	);
+}
+
 DWORD User32::MsgWaitForMultipleObjects(
 	_In_ DWORD nCount,
 	_In_reads_opt_(nCount) CONST HANDLE* pHandles,
