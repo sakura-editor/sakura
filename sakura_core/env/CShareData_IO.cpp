@@ -23,8 +23,11 @@
 #include "_main/CCommandLine.h"
 #include "_main/CControlProcess.h"
 #include "config/app_constants.h"
+#include "config/system_constants.h"
 
 #include <algorithm>
+#include <array>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -189,6 +192,7 @@ bool CShareData_IO::ShareData_IO_2( bool bRead )
 	ShareData_IO_CustMenu( cProfile );
 	ShareData_IO_Font( cProfile, pShareData->m_Common.m_sView );
 	ShareData_IO_KeyBind( cProfile, pShareData->m_Common.m_sKeyBind, false );
+	ShareData_IO_KeyBindVer( cProfile, pShareData->m_Common.m_sKeyBind );
 	ShareData_IO_Print(cProfile, pShareData->m_PrintSettingArr);
 	ShareData_IO_Types( cProfile );
 	ShareData_IO_KeyWords( cProfile );
@@ -1110,6 +1114,64 @@ void ShareData_IO_KeyBind(
 
 	if( cProfile.IsReadingMode() ){
 		sKeyBind.m_nKeyNameArrNum = nKeyNameArrUsed;
+	}
+}
+
+/*!
+ * @brief キー割り当ての自動更新
+ *
+ * 後から追加したキー割り当ての初期値を、既存の設定ファイルにも反映する。
+ * 設定ファイルの nKeyBindVer より新しい項目だけを反映するので、反映は1回だけ。
+ * そのキーに機能が割り当て済みのときと、その機能がすでにいずれかのキーに割り当てられているときは、
+ * 利用者の設定を優先して反映しない。
+ *
+ * ※キー割り当ての初期値を追加したら、追加表に新しいバージョンで登録する
+ *
+ * @param[in,out]	cProfile	INIファイル入出力クラス
+ * @param[in,out]	sKeyBind	キー割り当て設定
+ */
+void ShareData_IO_KeyBindVer(
+	CDataProfile&			cProfile,
+	CommonSetting_KeyBind&	sKeyBind
+)
+{
+	struct SNewBind {
+		EFunctionCode	m_nFuncCode;	//!< 割り当てる機能
+		int				m_nState;		//!< シフト状態(_SHIFT, _CTRL, _ALT の組み合わせ)
+		short			m_nKeyCode;		//!< キーコード
+		int				m_nVer;			//!< 追加したバージョン
+	};
+	constexpr std::array addInfos = {
+		SNewBind{ F_MOVELINE_UP,	_SHIFT | _ALT,		VK_UP,		1	},	// 行を上へ移動
+		SNewBind{ F_MOVELINE_DOWN,	_SHIFT | _ALT,		VK_DOWN,	1	},	// 行を下へ移動
+	};
+	constexpr auto nCurrentVer = std::ranges::max( addInfos, {}, &SNewBind::m_nVer ).m_nVer;
+
+	int nVersion = nCurrentVer;
+	if( !cProfile.IOProfileData( L"KeyBind", L"nKeyBindVer", nVersion ) ){
+		nVersion = 0;	// バージョンのない設定ファイルは Ver0
+	}
+	// 読み込みモードでない場合、反映処理は不要
+	if( !cProfile.IsReadingMode() ){
+		return;
+	}
+
+	const auto keys = std::span( sKeyBind.m_pKeyNameArr, sKeyBind.m_nKeyNameArrNum );
+	for( const auto& item : addInfos ){
+		if( item.m_nVer <= nVersion ){
+			continue;
+		}
+		const int idx = sKeyBind.m_VKeyToKeyNameArr[item.m_nKeyCode];
+		if( std::ssize( keys ) <= idx ){
+			continue;	// キーが割り当て表にない
+		}
+		const bool bAssigned = std::ranges::any_of( keys, [&item]( const KEYDATA& key ){
+			return std::ranges::find( key.m_nFuncCodeArr, item.m_nFuncCode ) != std::end( key.m_nFuncCodeArr );
+		} );
+		auto& nFuncCode = keys[idx].m_nFuncCodeArr[item.m_nState];
+		if( nFuncCode == F_0 && !bAssigned ){
+			nFuncCode = item.m_nFuncCode;
+		}
 	}
 }
 
