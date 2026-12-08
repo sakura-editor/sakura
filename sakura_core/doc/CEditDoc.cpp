@@ -552,29 +552,35 @@ void CEditDoc::GetEditInfo(
 	@retval false 許可
 
 	@date 2000.08.14 genta 新規作成
-	@date 2014.07.27 novice 編集禁止の場合の検索方法変更
 */
 bool CEditDoc::IsModificationForbidden( EFunctionCode nCommand ) const
 {
-	//	編集可能の場合(Grep の実行中は、編集できる文書でも禁止する)
-	if( IsEditable() && !CGrepAgent::IsRunning() )
-		return false; // 常に書き換え許可
+	//	編集可能の場合は常に書き換え許可。編集禁止の場合は、文書を書き換えるコマンドを禁止する
+	return !IsEditable() && IsModificationCommand( nCommand );
+}
 
-	//	編集禁止の場合(バイナリサーチ)
-	{
-		int lbound = 0;
-		auto ubound = int(std::size(EIsModificationForbidden)) - 1;
+/*! @brief 文書を書き換えるコマンド(編集禁止のときに禁止するコマンド)かどうか
 
-		while( lbound <= ubound ){
-			int mid = ( lbound + ubound ) / 2;
+	@retval true  文書を書き換えるコマンド
+	@retval false それ以外
 
-			if( nCommand < EIsModificationForbidden[mid] ){
-				ubound = mid - 1;
-			} else if( nCommand > EIsModificationForbidden[mid] ){
-				lbound = mid + 1;
-			}else{
-				return true;
-			}
+	@date 2014.07.27 novice 編集禁止の場合の検索方法変更
+*/
+bool CEditDoc::IsModificationCommand( EFunctionCode nCommand )
+{
+	//	バイナリサーチ
+	int lbound = 0;
+	auto ubound = int(std::size(EIsModificationForbidden)) - 1;
+
+	while( lbound <= ubound ){
+		int mid = ( lbound + ubound ) / 2;
+
+		if( nCommand < EIsModificationForbidden[mid] ){
+			ubound = mid - 1;
+		} else if( nCommand > EIsModificationForbidden[mid] ){
+			lbound = mid + 1;
+		}else{
+			return true;
 		}
 	}
 
