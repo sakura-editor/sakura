@@ -2720,6 +2720,20 @@ TEST_F(EditWndTest, Command_CURLINETOP001)
 }
 
 /*!
+ * コマンド：カスタムメニュー表示
+ */
+TEST_F(EditWndTest, Command_CUSTOMMENU001)
+{
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	for (int i = F_CUSTMENU_1; i <= F_CUSTMENU_24; ++i) {
+		ExecEditorCommand(i);
+	}
+}
+
+/*!
  * コマンド：切り取り(選択範囲をクリップボードにコピーして削除)
  *
  * 「選択なし」でコピー発動、キャレットのある行をカットする。
@@ -3565,6 +3579,32 @@ TEST_F(EditWndTest, Command_LineDeleteToStart001)
 	ResetText(L"abc def\n", CLogicPoint(3, 0));
 	ExecEditorCommand(F_LineDeleteToStart);
 	EXPECT_THAT(GetAllText(), StrEq(L" def\n"));
+}
+
+/*!
+ * コマンド：右クリックメニュー
+ */
+TEST_F(EditWndTest, Command_MENU_RBUTTON001)
+{
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return(F_GOFILEEND));
+
+	ExecEditorCommand(F_MENU_RBUTTON);
+}
+
+/*!
+ * コマンド：右クリックメニュー
+ */
+TEST_F(EditWndTest, Command_MENU_RBUTTON101)
+{
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return(F_0));
+
+	ExecEditorCommand(F_MENU_RBUTTON);
 }
 
 /*!

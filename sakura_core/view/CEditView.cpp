@@ -1516,7 +1516,6 @@ void CEditView::AddKeyHelpMenu(HMENU hMenu, EKeyHelpRMenuType eRmenuType)
 */
 int	CEditView::CreatePopUpMenuSub( HMENU hMenu, int nMenuIdx, int* pParentMenus, EKeyHelpRMenuType eRmenuType )
 {
-	int			nId;
 	int			i;
 	WCHAR		szLabel[300];
 	int			nParentMenu[MAX_CUSTOM_MENU + 1];
@@ -1629,26 +1628,31 @@ int	CEditView::CreatePopUpMenuSub( HMENU hMenu, int nMenuIdx, int* pParentMenus,
 		}
 	}
 
-	POINT		po;
-	po.x = 0;
-	po.y = 0;
-	::GetCursorPos( &po );
-	po.y -= 4;
-	nId = ::TrackPopupMenu(
+	using MenuHolder = cxx::ResourceHolder<&::DestroyMenu>;
+
+	// メニューハンドルをスマートポインターに入れる
+	MenuHolder menuHolder{ hMenu };
+
+	POINT pt{};
+	::GetCursorPos(&pt);
+
+	const auto cyDrag = GetSystemMetrics(SM_CYDRAG);
+	pt.y -= cyDrag;
+
+	const auto hWnd = GetHwnd();
+
+	// ポップアップメニューを表示する
+	const auto nId = GetEditWnd().TrackPopupMenu(
 		hMenu,
-		TPM_TOPALIGN
-		| TPM_LEFTALIGN
-		| TPM_RETURNCMD
-		| TPM_LEFTBUTTON
-		/*| TPM_RIGHTBUTTON*/
+		TPM_LEFTALIGN
+		| TPM_TOPALIGN
+		| TPM_RETURNCMD		//選択されたメニューIDを戻り値で返す
 		,
-		po.x,
-		po.y,
-		0,
-		::GetParent( m_hwndParent )/*GetHwnd()*/,
-		nullptr
+		pt.x,
+		pt.y,
+		::GetParent(hWnd)
 	);
-	::DestroyMenu( hMenu );
+
 	return nId;
 }
 
