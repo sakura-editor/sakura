@@ -5073,6 +5073,31 @@ TEST_F(EditWndTest, DropTarget001)
 /*!
  * IDropTarget実装のテスト。
  *
+ * Grep の実行中は、テキストのドロップを禁止マークにする(#2884)
+ */
+TEST_F(EditWndTest, DropTargetRejectsTextWhileGrepRunning)
+{
+	const auto target = CDropTarget::make_instance<CDropTarget>(&pcEditWnd->GetActiveView());
+	const auto data = CDataObject::make_instance(L"data", false);
+	const auto pcGrepAgent = CEditApp::getInstance()->m_pcGrepAgent;
+	POINTL pt{};
+
+	pcGrepAgent->m_bGrepRunning = true;
+	DWORD dwEffect = DROPEFFECT_COPY;
+	EXPECT_HRESULT_EQ(target->DragEnter(data, 0, pt, &dwEffect), S_OK);
+	EXPECT_THAT(dwEffect, Eq(DROPEFFECT_NONE));
+	EXPECT_HRESULT_EQ(target->DragLeave(), S_OK);
+	pcGrepAgent->m_bGrepRunning = false;
+
+	dwEffect = DROPEFFECT_COPY;
+	EXPECT_HRESULT_EQ(target->DragEnter(data, 0, pt, &dwEffect), S_OK);
+	EXPECT_THAT(dwEffect, Eq(DROPEFFECT_COPY));
+	EXPECT_HRESULT_EQ(target->DragLeave(), S_OK);
+}
+
+/*!
+ * IDropTarget実装のテスト。
+ *
  * CEditWndのIDropTarget実装をチェックする。
  * 編集ウィンドウへのドロップは、最終的にCEditViewへのファイルドロップとして処理される。
  */
