@@ -50,6 +50,8 @@ TEST_F(CMenuDrawerTest, ToolbarButtonStateComesFromItsOwnFuncCode)
 		{  51, F_UNINDENT_SPACE,	true  },	//!< 修正前は無効になっていた
 		{  52, F_DISABLE,			false },	//!< 修正前は有効になっていた
 		{  53, F_LTRIM,				true  },
+		{  59, F_MOVELINE_UP,		true  },	//!< 行を上へ移動
+		{  60, F_MOVELINE_DOWN,		true  },	//!< 行を下へ移動
 		{ 403, EFunctionCode(F_USERMACRO_0 + 49),
 									true  },	//!< 実コマンドの最後(外部マクロ50)。修正前は無効になっていた
 		{ 481, F_DISABLE,			false },	//!< tbd[]の最終要素。修正前はtbd[481]という範囲外を読んでいた
