@@ -33,6 +33,14 @@ std::filesystem::path GetTempFilePathWithExt(std::wstring_view prefix, std::wstr
 
 namespace macro {
 
+constexpr auto& erLangScript = LR"ERLANG(
+% コメント
+Parent = self().
+	spawn( fun()->Parent !{ok, 42} end ).
+	receive
+	{ ok, Value } -> Value
+end.)ERLANG";
+
 std::filesystem::path find_dll_in_the_path(const std::filesystem::path& dllname)
 {
 	std::wstring envPath(std::numeric_limits<short>::max() + 1, L'\0');
@@ -348,6 +356,8 @@ TEST_F(MacroMgrTest, Command_FUNCLIST003)
 	const auto eDefaultOutline_Old = typeConfig.m_eDefaultOutline;
 
 	typeConfig.m_eDefaultOutline = OUTLINE_ERLANG;
+
+	ResetText(erLangScript, CLogicPoint( 1, 1 ) );
 
 	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Outline(0)"));
 	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
