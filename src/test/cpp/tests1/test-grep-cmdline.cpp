@@ -252,6 +252,34 @@ TEST_F(GrepCommandLineTest, Stdout)
 	EXPECT_THAT(Contains(GetDocumentText(), L"a.txt"), IsFalse());
 }
 
+/*!
+	U: 標準出力を、検索するフォルダーの中の *.txt に一致するファイルに受けても、そのファイルは検索しない
+
+	受けたファイルを検索すると、それまでに書いた見出し・結果の行(検索キーを含む)を見つけてしまう。
+*/
+TEST_F(GrepCommandLineTest, StdoutFileIsNotSearched)
+{
+	AddBasicFiles();
+	StdoutCapture capture(folder.Path() / L"result.txt");
+	ASSERT_THAT(capture.IsOpen(), IsTrue());
+	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"XU"), Eq(3u));
+	const auto output = capture.Read();
+	EXPECT_THAT(output.find("a.txt"), Ne(std::string::npos));
+	EXPECT_THAT(output.find("result.txt"), Eq(std::string::npos));
+}
+
+//! U: Grep 置換でも、標準出力を受けるファイルは置換しない
+TEST_F(GrepCommandLineTest, StdoutFileIsNotReplaced)
+{
+	AddBasicFiles();
+	StdoutCapture capture(folder.Path() / L"result.txt");
+	ASSERT_THAT(capture.IsOpen(), IsTrue());
+	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"XU", LR"(-GREPR="REP")"), Eq(3u));
+	const auto output = capture.Read();
+	EXPECT_THAT(output.find("result.txt"), Eq(std::string::npos));
+	EXPECT_THAT(folder.Exists(L"result.txt.skrnew"), IsFalse());
+}
+
 //! 10 件ごとにまとめて出力する経路(同じファイルで 12 件)
 TEST_F(GrepCommandLineTest, ManyHits)
 {

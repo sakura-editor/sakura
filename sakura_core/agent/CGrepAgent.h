@@ -180,6 +180,19 @@ std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError );
 // Grep の文字コードセットの指定が使える値か(自動判別・文字コードセット・使えるコードページ)
 bool IsValidGrepCharSet( ECodeType nCharSet );
 
+//! 標準出力を受けるディスクのファイル(-GOPT=U の結果を受けるファイルを、検索・置換の対象から外すのに使う)
+struct SGrepStdoutFile {
+	std::wstring	strName;					//!< ファイル名(フォルダーを含まない)
+	DWORD			dwVolumeSerialNumber = 0;	//!< ボリュームのシリアル番号
+	ULONGLONG		nFileIndex = 0;				//!< ボリュームの中のファイルの番号
+};
+
+// 標準出力がディスクのファイルなら、そのファイルを返す(-GOPT=U でないとき・ファイルでないときは空)
+std::optional<SGrepStdoutFile> GetStdoutFile( bool bStdout );
+
+// フォルダーの中のファイルが、標準出力を受けるファイルか
+bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrepStdoutFile& stdoutFile );
+
 } // namespace grep
 
 //	Jun. 26, 2001 genta	正規表現ライブラリの差し替え
@@ -218,7 +231,8 @@ private:
 	static std::vector<SGrepTargetFile> EnumerateGrepTargetFiles(
 		const WCHAR*			pszPath,
 		CGrepEnumKeys&			cGrepEnumKeys,
-		CGrepEnumFiles&			cGrepExceptAbsFiles
+		CGrepEnumFiles&			cGrepExceptAbsFiles,
+		const std::optional<grep::SGrepStdoutFile>&	optStdoutFile
 	);
 
 	//! Grep 1 回ぶんの検索の条件(全ファイルで共通。読み取り専用)
@@ -236,6 +250,7 @@ private:
 		CGrepEnumKeys&		cGrepEnumKeys;			//!< 検索対象ファイルパターン
 		CGrepEnumFiles&		cGrepExceptAbsFiles;	//!< 除外ファイル絶対パス
 		CGrepEnumFolders&	cGrepExceptAbsFolders;	//!< 除外フォルダー絶対パス
+		const std::optional<grep::SGrepStdoutFile>&	optStdoutFile;	//!< 標準出力を受けるファイル(-GOPT=U。検索・置換しない)
 	};
 
 	//! 見出し(ベースフォルダー名・フォルダー名)を出したか
