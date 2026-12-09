@@ -3233,6 +3233,34 @@ TEST_F(EditWndTest, Command_MOVELINE_DOWN005)
 	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetTo(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(2, 2)));
 }
 
+static CLayoutPoint TsvWrapTestToLayout(CLogicPoint ptLogic)
+{
+	auto& cLayoutMgr = GetLayoutMgr();
+	const auto nTabSpace = cLayoutMgr.GetTabSpaceKetas();
+	const auto nTsvMode = cLayoutMgr.m_tsvInfo.m_nTsvMode;
+	const auto nMaxLineKetas = cLayoutMgr.GetMaxLineKetas();
+
+	GetEditWnd().ChangeLayoutParam(false, nTabSpace, TSV_MODE_TSV, CKetaXInt(20));
+	CLayoutPoint ptLayout;
+	cLayoutMgr.LogicToLayout(ptLogic, &ptLayout);
+	GetEditWnd().ChangeLayoutParam(false, nTabSpace, nTsvMode, nMaxLineKetas);
+	return ptLayout;
+}
+
+TEST_F(EditWndTest, TsvWrap_TabStopBeyondWrapAtLineHead)
+{
+	ResetText(L"aaaaaaaaaaaaaaaaaaa\tb\r\n", CLogicPoint(0, 0));
+	const auto px = GetLayoutMgr().m_tsvInfo.m_nMaxCharLayoutX;
+	EXPECT_THAT(TsvWrapTestToLayout(CLogicPoint(20, 0)), CLayoutPoint(px * 2, CLayoutInt(1)));
+}
+
+TEST_F(EditWndTest, TsvWrap_TabMovedToNextLineIsAligned)
+{
+	ResetText(L"a\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tc\r\n", CLogicPoint(0, 0));
+	const auto px = GetLayoutMgr().m_tsvInfo.m_nMaxCharLayoutX;
+	EXPECT_THAT(TsvWrapTestToLayout(CLogicPoint(33, 0)), CLayoutPoint(px * 3, CLayoutInt(2)));
+}
+
 /*!
  * コマンド：ファイルの最後に移動
  */
