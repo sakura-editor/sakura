@@ -116,42 +116,6 @@ static const DWORD p_helpids[] = {	//13000
 /*!
  * @brief モーダルダイアログの表示
  *
- * @note 移行元実装。
- *
- * @param [in, opt] モジュールハンドル。
- * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
- * @param pszTitle [in] タイトル文字列
- * @param pszMessage [in] メッセージ文字列
- * @param cchMaxTextLength [in] 入力可能文字数
- * @param pszText [in, out] 入力値を受け取るバッファ
- *
- * @note 既存コード互換用に残しておく
- */
-BOOL CDlgInput1::DoModal(
-	_Reserved_ HINSTANCE,
-	_In_opt_ HWND hWndOwner,
-	_In_z_ const WCHAR*	pszTitle,
-	_In_z_ const WCHAR*	pszMessage,
-	size_t cchMaxTextLength,
-	_Inout_updates_z_(cchMaxTextLength + 1) WCHAR* pszText
-)
-{
-	assert(pszTitle);
-	assert(pszMessage);
-	assert(0 < cchMaxTextLength);
-
-	// 移行先実装を呼び出す
-	return DoModal(
-		hWndOwner,
-		pszTitle,
-		pszMessage,
-		std::span(pszText, cchMaxTextLength + 1)
-	);
-}
-
-/*!
- * @brief モーダルダイアログの表示
- *
  * @note 移行先実装。
  *
  * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
@@ -177,34 +141,6 @@ BOOL CDlgInput1::DoModal(
 		std::data(message),
 		std::data(buffer),
 		std::size(buffer)
-	);
-}
-
-/*!
- * @brief モーダルダイアログの表示
- *
- * @note std::wstringをバッファにする版。
- *
- * @param hWndOwner [in, opt] オーナーウィンドウのハンドル
- * @param title [in] タイトル文字列
- * @param message [in] メッセージ文字列
- * @param buffer [out] 入力値を受け取るバッファ。呼び出し側で適切なサイズにresizeすること。
- */
-BOOL CDlgInput1::DoModal(
-	_In_opt_ HWND hWndOwner,
-	std::wstring_view title,
-	std::wstring_view message,
-	std::wstring& buffer,
-	const std::optional<SFuncType>& optFunc
-)
-{
-	// 移行先実装を呼び出す
-	return DoModal(
-		hWndOwner,
-		title,
-		message,
-		std::span(std::data(buffer), std::size(buffer) + 1),
-		optFunc
 	);
 }
 

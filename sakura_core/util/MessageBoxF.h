@@ -107,27 +107,27 @@ int MessageBoxF(
 #define MYMESSAGEBOX MessageBoxF
 
 //一般の警告音
-#define DefaultBeep()   ::MessageBeep(MB_OK)
+void DefaultBeep();
 
 //エラー：赤丸に「×」[OK]
 template <typename... Args> int ErrorMessage   (HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)		{ return MessageBoxS( strprintf(format, args...), MB_OK | MB_ICONSTOP,				hWndOwner); }
 template <typename... Args> int TopErrorMessage(HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)		{ return MessageBoxS( strprintf(format, args...), MB_OK | MB_ICONSTOP | MB_TOPMOST, hWndOwner); }
-#define ErrorBeep()     ::MessageBeep(MB_ICONSTOP)
+void ErrorBeep();
 
 //警告：三角に「！」[OK]
 template <typename... Args> int WarningMessage   (HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)	{ return MessageBoxS( strprintf(format, args...), MB_OK | MB_ICONEXCLAMATION,			   hWndOwner); }
 template <typename... Args> int TopWarningMessage(HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)	{ return MessageBoxS( strprintf(format, args...), MB_OK | MB_ICONEXCLAMATION | MB_TOPMOST, hWndOwner); }
-#define WarningBeep()   ::MessageBeep(MB_ICONEXCLAMATION)
+void WarningBeep();
 
 //情報：青丸に「i」[OK]
 template <typename... Args> int InfoMessage   (HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)		{ return MessageBoxS( strprintf(format, args...), MB_OK | MB_ICONINFORMATION,			   hWndOwner); }
 template <typename... Args> int TopInfoMessage(HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)		{ return MessageBoxS( strprintf(format, args...), MB_OK | MB_ICONINFORMATION | MB_TOPMOST, hWndOwner); }
-#define InfoBeep()      ::MessageBeep(MB_ICONINFORMATION)
+void InfoBeep();
 
 //確認：吹き出しの「？」 [はい][いいえ] 戻り値:IDYES,IDNO
 template <typename... Args> int ConfirmMessage   (HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)	{ return MessageBoxS( strprintf(format, args...), MB_YESNO | MB_ICONQUESTION,			   hWndOwner); }
 template <typename... Args> int TopConfirmMessage(HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)	{ return MessageBoxS( strprintf(format, args...), MB_YESNO | MB_ICONQUESTION | MB_TOPMOST, hWndOwner); }
-#define ConfirmBeep()   ::MessageBeep(MB_ICONQUESTION)
+void ConfirmBeep();
 
 //三択：吹き出しの「？」 [はい][いいえ][キャンセル]  戻り値:ID_YES,ID_NO,ID_CANCEL
 template <typename... Args> int Select3Message   (HWND hWndOwner, _In_z_ _Printf_format_string_ LPCWSTR format, const Args& ...args)	{ return MessageBoxS( strprintf(format, args...), MB_YESNOCANCEL | MB_ICONQUESTION,				 hWndOwner); }

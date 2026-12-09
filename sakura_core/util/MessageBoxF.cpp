@@ -162,3 +162,30 @@ HWND GetMessageBoxOwner(HWND hWndOwner)
 	}
 	return hWndOwner;
 }
+
+//一般の警告音
+void DefaultBeep()
+{
+	User32::getInstance()->MessageBeep(MB_OK);
+}
+
+void ErrorBeep()
+{
+	User32::getInstance()->MessageBeep(MB_ICONSTOP);
+}
+
+void WarningBeep()
+{
+	User32::getInstance()->MessageBeep(MB_ICONEXCLAMATION);
+}
+
+void InfoBeep()
+{
+	User32::getInstance()->MessageBeep(MB_ICONINFORMATION);
+}
+
+void ConfirmBeep()
+{
+	User32::getInstance()->MessageBeep(MB_ICONQUESTION);
+}
+

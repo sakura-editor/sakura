@@ -41,6 +41,7 @@
 
 #include "dlg/MockCDlgInput1.hpp"
 #include "dlg/MockCDlgOpenFile.hpp"
+#include "env/CHelpManager.h"
 #include "plugin/CJackManager.h"
 #include "plugin/CPluginManager.h"
 #include "prop/CPropCommon.h"
@@ -2482,6 +2483,39 @@ TEST_F(EditWndTest, Command_BEGIN_SELECT001)
 }
 
 /*!
+ * コマンド：入力する改行コードを設定
+ */
+TEST_F(EditWndTest, Command_CHGMOD_EOL001)
+{
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::cr_and_lf));
+
+	ExecEditorCommand(F_CHGMOD_EOL_CR);
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::carriage_return));
+
+	ExecEditorCommand(F_CHGMOD_EOL_LF);
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::line_feed));
+
+	ExecEditorCommand(F_CHGMOD_EOL_CRLF);
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::cr_and_lf));
+}
+
+/*!
+ * コマンド：挿入／上書きモード切り替え
+ */
+TEST_F(EditWndTest, Command_CHGMOD_INS001)
+{
+	auto& view = pcEditWnd->GetActiveView();
+
+	ASSERT_THAT(view.IsInsMode(), IsTrue());
+
+	ExecEditorCommand(F_CHGMOD_INS);
+	ASSERT_THAT(view.IsInsMode(), IsFalse());
+
+	ExecEditorCommand(F_CHGMOD_INS);
+	ASSERT_THAT(view.IsInsMode(), IsTrue());
+}
+
+/*!
  * コマンド：Base64デコードして保存
  */
 TEST_F(EditWndTest, Command_BASE64DECODE001)
@@ -2717,6 +2751,20 @@ TEST_F(EditWndTest, Command_CURLINETOP001)
 	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
 	ExecEditorCommand(F_CURLINETOP);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
+}
+
+/*!
+ * コマンド：カスタムメニュー表示
+ */
+TEST_F(EditWndTest, Command_CUSTOMMENU001)
+{
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	for (int i = F_CUSTMENU_1; i <= F_CUSTMENU_24; ++i) {
+		ExecEditorCommand(i);
+	}
 }
 
 /*!
@@ -3234,6 +3282,35 @@ TEST_F(EditWndTest, Command_MOVELINE_DOWN005)
 }
 
 /*!
+ * コマンド：上書き保存
+ */
+TEST_F(EditWndTest, Command_FILESAVE001)
+{
+	GetDocument()->m_cDocFile.SetFilePath(dummyPath.c_str());
+
+	ResetText(L"dummy text\r\n", CLogicPoint(0, 1));
+
+	ExecEditorCommand(F_FILESAVE);
+}
+
+/*!
+ * コマンド：フォント設定
+ */
+TEST_F(EditWndTest, Command_FONT001)
+{
+	Comdlg32::setInstance<MockComdlg32>();
+
+	auto pComdlg32 = static_cast<MockComdlg32*>(Comdlg32::getInstance());
+	EXPECT_CALL(*pComdlg32, ChooseFontW(_))
+		.WillOnce(Invoke([] (LPCHOOSEFONTW pCf) -> BOOL {
+			pCf->iPointSize = 9;
+			return TRUE;
+		}));
+
+	ExecEditorCommand(F_FONT);
+}
+
+/*!
  * コマンド：ファイルの最後に移動
  */
 TEST_F(EditWndTest, Command_GOFILEEND001)
@@ -3382,6 +3459,26 @@ TEST_F(EditWndTest, Command_INDENT_TAB001)
 	ExecEditorCommand(F_SELECTALL);
 	ExecEditorCommand(F_INDENT_TAB);
 	EXPECT_THAT(GetAllText(), StrEq(L"\ta\n\tb\n"));
+}
+
+/*!
+ * コマンド：TABインデント
+ *
+ * 矩形選択で幅ゼロの場合、再描画するだけ。
+ *
+ * この仕様に意味があるか検証要。
+ */
+TEST_F(EditWndTest, Command_INDENT_TAB101)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(0, 0));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_LEFT_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+	ExecEditorCommand(F_LEFT_BOX);
+
+	ExecEditorCommand(F_INDENT_TAB);
+	EXPECT_THAT(GetAllText(), StrEq(L"abc\r\ndef"));
 }
 
 /*!
@@ -3565,6 +3662,32 @@ TEST_F(EditWndTest, Command_LineDeleteToStart001)
 	ResetText(L"abc def\n", CLogicPoint(3, 0));
 	ExecEditorCommand(F_LineDeleteToStart);
 	EXPECT_THAT(GetAllText(), StrEq(L" def\n"));
+}
+
+/*!
+ * コマンド：右クリックメニュー
+ */
+TEST_F(EditWndTest, Command_MENU_RBUTTON001)
+{
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return(F_GOFILEEND));
+
+	ExecEditorCommand(F_MENU_RBUTTON);
+}
+
+/*!
+ * コマンド：右クリックメニュー
+ */
+TEST_F(EditWndTest, Command_MENU_RBUTTON101)
+{
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return(F_0));
+
+	ExecEditorCommand(F_MENU_RBUTTON);
 }
 
 /*!
@@ -3986,7 +4109,12 @@ TEST_F(EditWndTest, Command_PASTE101)
 
 	auto pOle32 = (MockOle32*)Ole32::getInstance();
 	EXPECT_CALL(*pOle32, OleGetClipboard(_))
-		.WillOnce(Return(CLIPBRD_E_CANT_OPEN));
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(MB_OK));
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
@@ -4787,6 +4915,53 @@ TEST_F(EditWndTest, CSmartIndentIfObj001)
 	EXPECT_HRESULT_EQ(disp->Invoke(1, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), E_UNEXPECTED);	// 範囲外
 
 	EXPECT_HRESULT_EQ(disp->Invoke(0, IID_NULL, LOCALE_USER_DEFAULT, DISPATCH_METHOD, &params, &result, nullptr, nullptr), S_OK);
+}
+
+/*!
+ * ヘルプマネージャのテスト
+ */
+TEST_F(EditWndTest, CHelpManager001)
+{
+	CHelpManager target;
+
+	const auto& szExtHelp_Old = GetDllShareData().m_Common.m_sHelper.m_szExtHelp;
+	const auto& szExtHtmlHelp_Old = GetDllShareData().m_Common.m_sHelper.m_szExtHtmlHelp;
+	const auto bHtmlHelpIsSingle_Old = GetDllShareData().m_Common.m_sHelper.m_bHtmlHelpIsSingle;
+
+	GetDllShareData().m_Common.m_sHelper.m_szExtHelp = L"Common1";
+	GetDllShareData().m_Common.m_sHelper.m_szExtHtmlHelp = L"Common2";
+	GetDllShareData().m_Common.m_sHelper.m_bHtmlHelpIsSingle = true;
+
+	EXPECT_TRUE(target.ExtWinHelpIsSet(nullptr));
+	EXPECT_THAT(target.GetExtWinHelp(nullptr), StrEq(L"Common1"));
+	EXPECT_TRUE(target.ExtHTMLHelpIsSet(nullptr));
+	EXPECT_THAT(target.GetExtHTMLHelp(nullptr), StrEq(L"Common2"));
+	EXPECT_TRUE(target.HTMLHelpIsSingle(nullptr));
+
+	GetDllShareData().m_Common.m_sHelper.m_szExtHelp = L"";
+	GetDllShareData().m_Common.m_sHelper.m_szExtHtmlHelp = L"";
+	GetDllShareData().m_Common.m_sHelper.m_bHtmlHelpIsSingle = false;
+
+	EXPECT_FALSE(target.ExtWinHelpIsSet(nullptr));
+	EXPECT_THAT(target.GetExtWinHelp(nullptr), StrEq(L""));
+	EXPECT_FALSE(target.ExtHTMLHelpIsSet(nullptr));
+	EXPECT_THAT(target.GetExtHTMLHelp(nullptr), StrEq(L""));
+	EXPECT_FALSE(target.HTMLHelpIsSingle(nullptr));
+
+	const auto type = std::make_unique<STypeConfig>();
+
+	type->m_szExtHelp = L"Type1";
+	type->m_szExtHtmlHelp = L"Type2";
+
+	EXPECT_TRUE(target.ExtWinHelpIsSet(type.get()));
+	EXPECT_THAT(target.GetExtWinHelp(type.get()), StrEq(L"Type1"));
+	EXPECT_TRUE(target.ExtHTMLHelpIsSet(type.get()));
+	EXPECT_THAT(target.GetExtHTMLHelp(type.get()), StrEq(L"Type2"));
+	EXPECT_TRUE(target.HTMLHelpIsSingle(type.get()));
+
+	GetDllShareData().m_Common.m_sHelper.m_szExtHelp = szExtHelp_Old;
+	GetDllShareData().m_Common.m_sHelper.m_szExtHtmlHelp = szExtHtmlHelp_Old;
+	GetDllShareData().m_Common.m_sHelper.m_bHtmlHelpIsSingle = bHtmlHelpIsSingle_Old;
 }
 
 /*!

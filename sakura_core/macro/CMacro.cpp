@@ -39,6 +39,7 @@
 #include "util/shell.h"
 #include "util/ole_convert.h"
 #include "util/os.h"
+#include "util/os/User32.hpp"
 #include "uiparts/CWaitCursor.h"
 #include "CSelectLang.h"
 #include "config/app_constants.h"
@@ -1322,15 +1323,22 @@ bool CMacro::HandleCommand(
 		{
 			int val0 = Argument[0] != nullptr ? _wtoi(Argument[0]) : 0;
 			switch( val0 ){
-			case -1: break;
-			case 0: val0 = MB_OK; break;
-			case 1: val0 = MB_ICONERROR; break;
-			case 2: val0 = MB_ICONQUESTION; break;
-			case 3: val0 = MB_ICONWARNING; break;
-			case 4: val0 = MB_ICONINFORMATION; break;
-			default: val0 = MB_OK; break;
+			case 1: ErrorBeep(); break;
+			case 2: ConfirmBeep(); break;
+			case 3: WarningBeep(); break;
+			case 4: InfoBeep(); break;
+
+			case -1:	//謎仕様
+				User32::getInstance()->MessageBeep(val0);
+				break;
+
+			case 0:
+				[[fallthrough]];
+
+			default:
+				DefaultBeep();
+				break;
 			}
-			::MessageBeep( val0 );
 		}
 		break;
 	case F_COMMITUNDOBUFFER:

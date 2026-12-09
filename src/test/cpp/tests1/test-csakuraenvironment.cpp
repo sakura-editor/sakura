@@ -1556,10 +1556,38 @@ struct Ole32 : public ::testing::Test {
 	MockOle32* pOle32 = nullptr;
 };
 
+/*!
+ * クリップボード取得
+ */
+TEST_F(Ole32, OleGetClipboard001)
+{
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
+
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Return(CLIPBRD_E_CANT_OPEN))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
+
+	const auto copiedText = CClipboard::GetOleDataObject();
+	EXPECT_THAT(copiedText, NotNull());
+}
+
+/*!
+ * クリップボード取得(リトライオーバー)
+ */
 TEST_F(Ole32, OleGetClipboard101)
 {
 	EXPECT_CALL(*pOle32, OleGetClipboard(_))
-		.WillOnce(Return(CLIPBRD_E_CANT_OPEN));
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
 
 	EXPECT_THAT(([] {
 			CClipboard::GetOleDataObject();

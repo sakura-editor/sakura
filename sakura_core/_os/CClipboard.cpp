@@ -24,12 +24,27 @@
 
 /* static */ cxx::com_pointer<IDataObject> CClipboard::GetOleDataObject()
 {
+	auto hr = E_FAIL;
+
 	cxx::com_pointer<IDataObject> pDataObject;
-	if (const auto hr = Ole32::getInstance()->OleGetClipboard(&pDataObject);
-		FAILED(hr))
+	for (int attempt = 0; attempt < CLIPBOARD_RETRY_COUNT; ++attempt) {
+		hr = Ole32::getInstance()->OleGetClipboard(&pDataObject);
+		if (SUCCEEDED(hr))
+		{
+			break;
+		}
+		
+		// If this is not the last attempt, sleep briefly before retrying
+		if (attempt < CLIPBOARD_RETRY_COUNT - 1) {
+			::Sleep(CLIPBOARD_RETRY_DELAY_MS);
+		}
+	}
+	
+	if (FAILED(hr))
 	{
 		throw cxx::make_system_error("OleGetClipboard() failed");
 	}
+
 	return pDataObject;
 }
 
