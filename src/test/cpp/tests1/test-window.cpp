@@ -4026,7 +4026,12 @@ TEST_F(EditWndTest, Command_PASTE101)
 
 	auto pOle32 = (MockOle32*)Ole32::getInstance();
 	EXPECT_CALL(*pOle32, OleGetClipboard(_))
-		.WillOnce(Return(CLIPBRD_E_CANT_OPEN));
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(MB_OK));
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
