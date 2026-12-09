@@ -385,6 +385,77 @@ bool IsValidGrepCharSet( ECodeType nCharSet )
 		|| IsValidCodeOrCPType( nCharSet );
 }
 
+/*!
+	@brief 標準出力がディスクのファイルなら、そのファイルの名前とボリューム・ファイルの番号を返す
+
+	-GOPT=U の結果を、検索するフォルダーの中のファイルに受けると、書いている結果をそのファイルから読んで検索する。
+	そのファイルを検索・置換の対象から外すのに使う。
+
+	@param[in]	bStdout	標準出力に書くか(-GOPT=U)
+	@return	標準出力を受けるファイル。bStdout が false のとき・標準出力がディスクのファイルでない(コンソール・パイプ)とき・情報を取れないときは空
+*/
+std::optional<SGrepStdoutFile> GetStdoutFile( bool bStdout )
+{
+	if( !bStdout ){
+		return std::nullopt;
+	}
+	HANDLE hOut = ::GetStdHandle( STD_OUTPUT_HANDLE );
+	if( !hOut || INVALID_HANDLE_VALUE == hOut || FILE_TYPE_DISK != ::GetFileType( hOut ) ){
+		return std::nullopt;
+	}
+	BY_HANDLE_FILE_INFORMATION info{};
+	if( !::GetFileInformationByHandle( hOut, &info ) ){
+		return std::nullopt;
+	}
+	// ファイル名は、対象のファイルを開いて比べる前の絞り込みに使う
+	const DWORD cchPath = ::GetFinalPathNameByHandleW( hOut, nullptr, 0, FILE_NAME_NORMALIZED );
+	if( 0 == cchPath ){
+		return std::nullopt;
+	}
+	std::wstring strPath( cchPath, L'\0' );
+	const DWORD cchCopied = ::GetFinalPathNameByHandleW( hOut, strPath.data(), cchPath, FILE_NAME_NORMALIZED );
+	if( 0 == cchCopied || cchPath <= cchCopied ){
+		return std::nullopt;
+	}
+	strPath.resize( cchCopied );
+	return SGrepStdoutFile{
+		strPath.substr( strPath.find_last_of( L'\\' ) + 1 ),
+		info.dwVolumeSerialNumber,
+		( static_cast<ULONGLONG>( info.nFileIndexHigh ) << 32 ) | info.nFileIndexLow
+	};
+}
+
+/*!
+	@brief フォルダーの中のファイルが、標準出力を受けるファイルかを返す
+
+	名前が同じときだけファイルを開き、ボリュームとファイルの番号で比べる。
+	パスの書き方(大文字・小文字、短い名前など)が違っても、同じファイルなら同じとする。
+
+	@param[in]	folder		検索するフォルダー(末尾の \ は無い)
+	@param[in]	file		フォルダーからの相対のファイル名(検索キーにフォルダーを含むと sub\a.txt の形)
+	@param[in]	stdoutFile	標準出力を受けるファイル(GetStdoutFile() の結果)
+*/
+bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrepStdoutFile& stdoutFile )
+{
+	// 名前が違えば開かない(対象のファイルをすべて開き直すと遅くなるため)
+	if( const auto name = file.substr( file.find_last_of( L"\\/" ) + 1 );
+		CSTR_EQUAL != ::CompareStringOrdinal( name.data(), int( name.length() ), stdoutFile.strName.c_str(), int( stdoutFile.strName.length() ), TRUE ) ){
+		return false;
+	}
+	// 属性だけを読む(書き込み中のファイルでも、共有の指定によらず開ける)
+	const std::wstring strPath = std::format( L"{}\\{}", folder, file );
+	HANDLE hFile = ::CreateFileW( strPath.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr );
+	if( INVALID_HANDLE_VALUE == hFile ){
+		return false;
+	}
+	BY_HANDLE_FILE_INFORMATION info{};
+	const bool bGotInfo = ::GetFileInformationByHandle( hFile, &info ) != FALSE;
+	::CloseHandle( hFile );
+	return bGotInfo
+		&& info.dwVolumeSerialNumber == stdoutFile.dwVolumeSerialNumber
+		&& ( ( static_cast<ULONGLONG>( info.nFileIndexHigh ) << 32 ) | info.nFileIndexLow ) == stdoutFile.nFileIndex;
+}
+
 } // namespace grep
 
 /*!
@@ -1120,7 +1191,9 @@ DWORD CGrepAgent::DoGrep(
 
 	// 検索の条件と列挙の条件(全ファイル・全フォルダーで共通)
 	const SGrepSearchCond cond{ gi.cmGrepKey.GetStringPtr(), cmemReplace, gi.sGrepSearchOption, sGrepOption, pattern, vWorkerRegexps };
-	const SGrepEnumCond enumCond{ cGrepEnumKeys, cGrepExceptAbsFiles, cGrepExceptAbsFolders };
+	// -GOPT=U で標準出力をファイルに受けるときは、そのファイルを検索・置換しない(書いている結果を検索するため)
+	const auto optStdoutFile = grep::GetStdoutFile( sGrepOption.bGrepStdout );
+	const SGrepEnumCond enumCond{ cGrepEnumKeys, cGrepExceptAbsFiles, cGrepExceptAbsFolders, optStdoutFile };
 
 	int nGrepTreeResult = 0;
 
@@ -1236,12 +1309,14 @@ DWORD CGrepAgent::DoGrep(
 	@param[in]	pszPath				検索するフォルダー
 	@param[in]	cGrepEnumKeys		検索対象ファイル・除外のパターン
 	@param[in]	cGrepExceptAbsFiles	除外ファイル(絶対パス)
+	@param[in]	optStdoutFile		標準出力を受けるファイル(-GOPT=U。対象にしない)
 	@return 対象ファイル(列挙した順)
 */
 std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 	const WCHAR*		pszPath,
 	CGrepEnumKeys&		cGrepEnumKeys,
-	CGrepEnumFiles&		cGrepExceptAbsFiles
+	CGrepEnumFiles&		cGrepExceptAbsFiles,
+	const std::optional<grep::SGrepStdoutFile>&	optStdoutFile
 )
 {
 	CGrepEnumOptions cGrepEnumOptions;
@@ -1252,7 +1327,12 @@ std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 	const int count = cGrepEnumFilterFiles.GetCount();
 	vFiles.reserve( count );
 	for( int i = 0; i < count; i++ ){
-		vFiles.emplace_back( cGrepEnumFilterFiles.GetFileName( i ), cGrepEnumFilterFiles.GetFileSize( i ) );
+		const WCHAR* pszFileName = cGrepEnumFilterFiles.GetFileName( i );
+		// 標準出力を受けるファイル(-GOPT=U)は、書いている結果を読むことになるので対象にしない
+		if( optStdoutFile && grep::IsStdoutFile( pszPath, pszFileName, *optStdoutFile ) ){
+			continue;
+		}
+		vFiles.emplace_back( pszFileName, cGrepEnumFilterFiles.GetFileSize( i ) );
 	}
 	return vFiles;
 }
@@ -1645,7 +1725,7 @@ int CGrepAgent::DoGrepTree(
 	/*
 	 * カレントフォルダーのファイルを探索する。
 	 */
-	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles );
+	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile );
 		-1 == DoGrepFiles( cond, pRegexp, out, vFiles, pszPath, pszBasePath ) ){
 		goto cancel_return;
 	}
