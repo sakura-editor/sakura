@@ -36,11 +36,12 @@ class CMemoryIterator
 {
 public:
 	//CDocLine用コンストラクタ
-	CMemoryIterator( const CDocLine* pcT, CLayoutInt nTabSpace, const CTsvModeInfo& tsvInfo, CPixelXInt nCharDx, CPixelXInt nSpacing )
+	CMemoryIterator( const CDocLine* pcT, CLayoutInt nTabSpace, const CTsvModeInfo& tsvInfo, CLayoutXInt nMaxLineLayout, CPixelXInt nCharDx, CPixelXInt nSpacing )
 	: m_pLine( pcT ? pcT->GetPtr() : nullptr )
 	, m_nLineLen( pcT ? pcT->GetLengthWithEOL() : 0 )
 	, m_nTabSpace( nTabSpace )
 	, m_tsvInfo( tsvInfo )
+	, m_nMaxLineLayout( nMaxLineLayout )
 	, m_nIndent( CLayoutInt(0) )
 	, m_nSpacing(nSpacing)
 	, m_nTabPadding(nCharDx - 1)
@@ -50,11 +51,12 @@ public:
 	}
 
 	//CLayout用コンストラクタ
-	CMemoryIterator( const CLayout* pcT, CLayoutInt nTabSpace, const CTsvModeInfo& tsvInfo, CPixelXInt nCharDx, CPixelXInt nSpacing )
+	CMemoryIterator( const CLayout* pcT, CLayoutInt nTabSpace, const CTsvModeInfo& tsvInfo, CLayoutXInt nMaxLineLayout, CPixelXInt nCharDx, CPixelXInt nSpacing )
 	: m_pLine( pcT ? pcT->GetPtr() : nullptr )
 	, m_nLineLen( pcT ? pcT->GetLengthWithEOL() : 0 )
 	, m_nTabSpace( nTabSpace )
 	, m_tsvInfo( tsvInfo )
+	, m_nMaxLineLayout( nMaxLineLayout )
 	, m_nIndent( pcT ? pcT->GetIndent() : CLayoutInt(0) )
 	, m_nSpacing(nSpacing)
 	, m_nTabPadding(nCharDx - 1)
@@ -94,7 +96,7 @@ public:
 		//桁増分を計算
 		if (m_pLine[m_nIndex] == WCODE::TAB){
 			if (m_tsvInfo.m_nTsvMode == TSV_MODE_TSV) {
-				m_nColumn_Delta = m_tsvInfo.GetActualTabLength(m_nColumn, m_tsvInfo.m_nMaxCharLayoutX);
+				m_nColumn_Delta = m_tsvInfo.GetActualTabLength(m_nColumn, m_tsvInfo.m_nMaxCharLayoutX, m_nMaxLineLayout, m_nIndent);
 			}
 			else if (m_tsvInfo.m_nTsvMode == TSV_MODE_CSV) {
 				m_nColumn_Delta = m_nTabPadding;
@@ -103,7 +105,7 @@ public:
 				m_nColumn_Delta = m_nTabSpaceDx - (m_nColumn + m_nTabPadding) % m_nTabSpace;
 			}
 		} else if (m_pLine[m_nIndex] == L',' && m_tsvInfo.m_nTsvMode == TSV_MODE_CSV){
-			m_nColumn_Delta = m_tsvInfo.GetActualTabLength(m_nColumn, m_tsvInfo.m_nMaxCharLayoutX);
+			m_nColumn_Delta = m_tsvInfo.GetActualTabLength(m_nColumn, m_tsvInfo.m_nMaxCharLayoutX, m_nMaxLineLayout, m_nIndent);
 		}else{
 			m_nColumn_Delta = CNativeW::GetColmOfChar( m_pLine, m_nLineLen, m_nIndex,
 				GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol );
@@ -138,6 +140,7 @@ private:
 	const int			m_nLineLen;  //データ長。文字単位。
 	const CLayoutInt	m_nTabSpace;
 	const CTsvModeInfo&	m_tsvInfo;
+	const CLayoutXInt	m_nMaxLineLayout;
 	const CLayoutInt	m_nIndent;
 
 	const CPixelXInt	m_nSpacing;		//文字隙間(px)

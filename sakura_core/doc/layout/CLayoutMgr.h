@@ -174,7 +174,7 @@ public:
 	CKetaXInt  GetActualTabSpaceKetas(CKetaXInt pos) const { return GetTabSpaceKetas() - pos % GetTabSpaceKetas(); }
 
 	CMemoryIterator CreateCMemoryIterator(const CLayout* pcLayout) const {
-		return CMemoryIterator(pcLayout, this->GetTabSpace(), this->m_tsvInfo, this->GetWidthPerKeta(), this->GetCharSpacing());
+		return CMemoryIterator(pcLayout, this->GetTabSpace(), this->m_tsvInfo, this->GetMaxLineLayout(), this->GetWidthPerKeta(), this->GetCharSpacing());
 	}
 
 	/*! 次のTABまたはカンマ位置までの幅
@@ -182,7 +182,7 @@ public:
 		@param 
 		@return 次のTAB位置までの文字数．1～TAB幅
 	 */
-	CLayoutInt GetActualTsvSpace(CLayoutInt pos, wchar_t ch) const {
+	CLayoutInt GetActualTsvSpace(CLayoutInt pos, wchar_t ch, CLayoutInt nIndent) const {
 		CLayoutInt tabPadding = m_nCharLayoutXPerKeta - 1;
 		if (m_tsvInfo.m_nTsvMode == TSV_MODE_NONE && ch == WCODE::TAB) {
 			return GetTabSpace() + tabPadding - ((pos + tabPadding) % GetTabSpace());
@@ -192,7 +192,7 @@ public:
 		}
 		else if ((m_tsvInfo.m_nTsvMode == TSV_MODE_TSV && ch == WCODE::TAB)
 			|| (m_tsvInfo.m_nTsvMode == TSV_MODE_CSV && ch == L',')) {
-			return CLayoutInt(m_tsvInfo.GetActualTabLength(pos, m_tsvInfo.m_nMaxCharLayoutX));
+			return CLayoutInt(m_tsvInfo.GetActualTabLength(pos, m_tsvInfo.m_nMaxCharLayoutX, GetMaxLineLayout(), nIndent));
 		}
 		else {
 			return tabPadding;

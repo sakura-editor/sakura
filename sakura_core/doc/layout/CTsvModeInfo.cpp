@@ -70,13 +70,17 @@ void CTsvModeInfo::CalcTabLength(CDocLineMgr* cDocLineMgr)
 	}
 }
 
-// 指定したレイアウト位置のタブ幅を取得（折り返しは考慮しない）
-CLayoutInt CTsvModeInfo::GetActualTabLength(CLayoutInt pos, CLayoutInt px) const
+// 指定したレイアウト位置のタブ幅を取得
+CLayoutInt CTsvModeInfo::GetActualTabLength(CLayoutInt pos, CLayoutInt px, CLayoutXInt nMaxLineLayout, CLayoutXInt nIndent) const
 {
 	unsigned int i;
 	for (i = 0; i < m_tabLength.size(); i++) {
-		if (pos < m_tabLength[i] * px) {
-			return CLayoutInt(m_tabLength[i] * px) - pos;
+		const CLayoutInt nTabPos(m_tabLength[i] * px);
+		if (pos < nTabPos) {
+			if (pos == nIndent && nTabPos > nMaxLineLayout) {
+				break;
+			}
+			return nTabPos - pos;
 		}
 	}
 	return CLayoutInt(px*2);

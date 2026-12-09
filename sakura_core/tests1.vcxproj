@@ -169,6 +169,7 @@
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <ClCompile Include="..\src\test\cpp\tests1\test-ctextmetrics.cpp" />
+    <ClCompile Include="..\src\test\cpp\tests1\test-ctsvmodeinfo.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-cwordparse.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-design_template.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-detectindentationstyle.cpp" />

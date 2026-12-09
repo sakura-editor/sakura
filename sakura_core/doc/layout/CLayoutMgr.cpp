@@ -871,7 +871,7 @@ void CLayoutMgr::LogicToLayout(
 				//文字レイアウト幅 -> nCharKetas
 				CLayoutInt nCharKetas;
 				if( pData[i] ==	WCODE::TAB || ( pData[i] == L',' && m_tsvInfo.m_nTsvMode == TSV_MODE_CSV) ){
-					nCharKetas = GetActualTsvSpace( nCaretPosX, pData[i] );
+					nCharKetas = GetActualTsvSpace( nCaretPosX, pData[i], pLayout->GetIndent() );
 				}
 				else{
 					nCharKetas = GetLayoutXOfChar( pData, nDataLen, i );
@@ -1003,7 +1003,7 @@ checkloop:;
 		//文字レイアウト幅 -> nCharKetas
 		CLayoutInt	nCharKetas;
 		if( pData[i] == WCODE::TAB || (pData[i] == L',' && m_tsvInfo.m_nTsvMode == TSV_MODE_CSV ) ){
-			nCharKetas = GetActualTsvSpace( nX, pData[i] );
+			nCharKetas = GetActualTsvSpace( nX, pData[i], pcLayout->GetIndent() );
 		}
 		else{
 			nCharKetas = GetLayoutXOfChar( pData, nDataLen, i );

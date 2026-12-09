@@ -285,7 +285,7 @@ void CLayoutMgr::_MakeOneLine(SLayoutWork* pWork, PF_OnLine pfOnLine)
 		const auto& ch = pWork->cLineStr[pWork->nPos];
 		CLayoutInt nCharKetas {0};
 		if( ch == WCODE::TAB || (ch == L',' && m_tsvInfo.m_nTsvMode == TSV_MODE_CSV) ){
-			nCharKetas = GetActualTsvSpace( pWork->nPosX, ch );
+			nCharKetas = GetActualTsvSpace( pWork->nPosX, ch, pWork->nIndent );
 		}else{
 			nCharKetas = GetLayoutXOfChar( pWork->cLineStr, pWork->nPos );
 		}
