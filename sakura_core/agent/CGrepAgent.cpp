@@ -438,8 +438,8 @@ std::optional<SGrepStdoutFile> GetStdoutFile( bool bStdout )
 bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrepStdoutFile& stdoutFile )
 {
 	// 名前が違えば開かない(対象のファイルをすべて開き直すと遅くなるため)
-	const auto name = file.substr( file.find_last_of( L"\\/" ) + 1 );
-	if( CSTR_EQUAL != ::CompareStringOrdinal( name.data(), int( name.length() ), stdoutFile.strName.c_str(), int( stdoutFile.strName.length() ), TRUE ) ){
+	if( const auto name = file.substr( file.find_last_of( L"\\/" ) + 1 );
+		CSTR_EQUAL != ::CompareStringOrdinal( name.data(), int( name.length() ), stdoutFile.strName.c_str(), int( stdoutFile.strName.length() ), TRUE ) ){
 		return false;
 	}
 	// 属性だけを読む(書き込み中のファイルでも、共有の指定によらず開ける)
@@ -448,10 +448,10 @@ bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrep
 	if( INVALID_HANDLE_VALUE == hFile ){
 		return false;
 	}
-	using FileHolder = cxx::ResourceHolder<&::CloseHandle>;
-	FileHolder fileHolder{ hFile };
 	BY_HANDLE_FILE_INFORMATION info{};
-	return ::GetFileInformationByHandle( hFile, &info )
+	const bool bGotInfo = ::GetFileInformationByHandle( hFile, &info ) != FALSE;
+	::CloseHandle( hFile );
+	return bGotInfo
 		&& info.dwVolumeSerialNumber == stdoutFile.dwVolumeSerialNumber
 		&& ( ( static_cast<ULONGLONG>( info.nFileIndexHigh ) << 32 ) | info.nFileIndexLow ) == stdoutFile.nFileIndex;
 }

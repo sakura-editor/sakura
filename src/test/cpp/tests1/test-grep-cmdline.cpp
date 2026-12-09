@@ -280,6 +280,17 @@ TEST_F(GrepCommandLineTest, StdoutFileIsNotReplaced)
 	EXPECT_THAT(folder.Exists(L"result.txt.skrnew"), IsFalse());
 }
 
+/*!
+	標準出力を受けるファイルと名前が同じでも、開けないファイル(列挙の後で消えたなど)は、標準出力を受けるファイルとしない
+
+	名前は大文字・小文字を区別せずに比べるので、開いて確かめるところまで進む。
+*/
+TEST_F(GrepCommandLineTest, StdoutFileCheckSkipsUnopenableFile)
+{
+	const grep::SGrepStdoutFile stdoutFile{ L"result.txt", 0, 0 };
+	EXPECT_THAT(grep::IsStdoutFile(folder.Path().native(), L"RESULT.TXT", stdoutFile), IsFalse());
+}
+
 //! 10 件ごとにまとめて出力する経路(同じファイルで 12 件)
 TEST_F(GrepCommandLineTest, ManyHits)
 {
