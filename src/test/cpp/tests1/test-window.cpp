@@ -3233,18 +3233,35 @@ TEST_F(EditWndTest, Command_MOVELINE_DOWN005)
 	EXPECT_THAT(GetSelectionInfo().m_sSelect.GetTo(), MoveLineTestToLayout(GetLayoutMgr(), CLogicPoint(2, 2)));
 }
 
-static CLayoutPoint TsvWrapTestToLayout(CLogicPoint ptLogic)
+template<typename Func>
+static void WithTsvWrapLayout(int nTsvMode, Func func)
 {
 	auto& cLayoutMgr = GetLayoutMgr();
 	const auto nTabSpace = cLayoutMgr.GetTabSpaceKetas();
-	const auto nTsvMode = cLayoutMgr.m_tsvInfo.m_nTsvMode;
+	const auto nOrgTsvMode = cLayoutMgr.m_tsvInfo.m_nTsvMode;
 	const auto nMaxLineKetas = cLayoutMgr.GetMaxLineKetas();
 
-	GetEditWnd().ChangeLayoutParam(false, nTabSpace, TSV_MODE_TSV, CKetaXInt(20));
+	GetEditWnd().ChangeLayoutParam(false, nTabSpace, nTsvMode, CKetaXInt(20));
+	func();
+	GetEditWnd().ChangeLayoutParam(false, nTabSpace, nOrgTsvMode, nMaxLineKetas);
+}
+
+static CLayoutPoint TsvWrapTestToLayout(CLogicPoint ptLogic)
+{
 	CLayoutPoint ptLayout;
-	cLayoutMgr.LogicToLayout(ptLogic, &ptLayout);
-	GetEditWnd().ChangeLayoutParam(false, nTabSpace, nTsvMode, nMaxLineKetas);
+	WithTsvWrapLayout(TSV_MODE_TSV, [&] { GetLayoutMgr().LogicToLayout(ptLogic, &ptLayout); });
 	return ptLayout;
+}
+
+static void ExpectDocLineColumnOfSeparatorAtLineHead()
+{
+	const auto& view = GetEditWnd().GetActiveView();
+	const auto pcLine0 = GetDocument()->m_cDocLineMgr.GetLine(CLogicInt(0));
+	const auto pcLine1 = GetDocument()->m_cDocLineMgr.GetLine(CLogicInt(1));
+	const auto px = GetLayoutMgr().m_tsvInfo.m_nMaxCharLayoutX;
+	EXPECT_THAT(view.LineIndexToColumn(pcLine0, CLogicInt(1)), px * 2);
+	EXPECT_THAT(view.LineColumnToIndex(pcLine0, px * 2), CLogicInt(1));
+	EXPECT_THAT(view.LineIndexToColumn(pcLine1, CLogicInt(31)), px * 32);
 }
 
 TEST_F(EditWndTest, TsvWrap_TabStopBeyondWrapAtLineHead)
@@ -3259,6 +3276,18 @@ TEST_F(EditWndTest, TsvWrap_TabMovedToNextLineIsAligned)
 	ResetText(L"a\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tc\r\n", CLogicPoint(0, 0));
 	const auto px = GetLayoutMgr().m_tsvInfo.m_nMaxCharLayoutX;
 	EXPECT_THAT(TsvWrapTestToLayout(CLogicPoint(33, 0)), CLayoutPoint(px * 3, CLayoutInt(2)));
+}
+
+TEST_F(EditWndTest, TsvWrap_DocLineColumnOfTabAtLineHead)
+{
+	ResetText(L"\tb\r\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tc\r\n", CLogicPoint(0, 0));
+	WithTsvWrapLayout(TSV_MODE_TSV, ExpectDocLineColumnOfSeparatorAtLineHead);
+}
+
+TEST_F(EditWndTest, TsvWrap_DocLineColumnOfCommaAtLineHead)
+{
+	ResetText(L",b\r\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,c\r\n", CLogicPoint(0, 0));
+	WithTsvWrapLayout(TSV_MODE_CSV, ExpectDocLineColumnOfSeparatorAtLineHead);
 }
 
 /*!
