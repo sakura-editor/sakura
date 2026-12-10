@@ -4148,8 +4148,13 @@ TEST_F(EditWndTest, Command_PASTE006)
 			return S_OK;
 		}));
 
+	auto& view = GetActiveView();
+	view.GetCommander().HandleCommand(F_CHG_CHARSET, true, LPARAM(ECodeType::CODE_SJIS), LPARAM(false), 0L, 0L);
+
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n33\r\n"));
+
+	view.GetCommander().HandleCommand(F_CHG_CHARSET, true, LPARAM(ECodeType::CODE_UTF8), LPARAM(true), 0L, 0L);
 }
 
 /*!

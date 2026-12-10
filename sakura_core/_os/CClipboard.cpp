@@ -77,7 +77,10 @@
 	fe.lindex = -1;
 	fe.tymed = TYMED_HGLOBAL;
 
-	if (isDataAvailable(CF_TEXT))
+	// ドキュメントの文字コードが SJIS の場合、CF_TEXT 形式の取得を試みる。
+	// この取得条件は仮置き。あとで仕様を精査する。
+	if (ECodeType::CODE_SJIS == GetDocument()->GetDocumentEncoding() &&
+		isDataAvailable(CF_TEXT))
 	{
 		fe.cfFormat = CF_LOCALE;
 
