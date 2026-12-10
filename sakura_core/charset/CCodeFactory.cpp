@@ -15,6 +15,7 @@
 #include "CShiftJis.h"
 #include "CUnicode.h"
 #include "CUnicodeBe.h"
+#include "CUtf32.h"
 #include "CUtf7.h"
 #include "CUtf8.h"
 #include "CCesu8.h"
@@ -36,6 +37,8 @@ CCodeBase* CCodeFactory::CreateCodeBase(
 	case CODE_UTF7:			return new CUtf7();
 	case CODE_UNICODEBE:	return new CUnicodeBe();
 	case CODE_CESU8:		return new CCesu8();
+	case CODE_UTF32LE:		return new CUtf32Le();
+	case CODE_UTF32BE:		return new CUtf32Be();
 	case CODE_LATIN1:		return new CLatin1();	// 2010/3/20 Uchi
 	case CODE_CPACP:		return new CCodePage(eCodeType);
 	case CODE_CPOEM:		return new CCodePage(eCodeType);

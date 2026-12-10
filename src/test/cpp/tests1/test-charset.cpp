@@ -18,6 +18,7 @@
 #include "charset/CCesu8.h"
 #include "charset/CUnicode.h"
 #include "charset/CUnicodeBe.h"
+#include "charset/CUtf32.h"
 #include "charset/CUtf8.h"
 
 //! テストで使う文字コードの一覧。いずれも msCodeSet に登録されている
@@ -134,6 +135,8 @@ TEST(CCodeBase, UnicodeClassesDeriveFromCUnicode)
 	EXPECT_THAT((std::is_base_of_v<CUnicode, CUnicodeBe>), testing::IsTrue());
 	EXPECT_THAT((std::is_base_of_v<CUnicode, CUtf8>), testing::IsTrue());
 	EXPECT_THAT((std::is_base_of_v<CUtf8, CCesu8>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUnicode, CUtf32Le>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUnicode, CUtf32Be>), testing::IsTrue());
 }
 
 /*!
