@@ -295,27 +295,15 @@ bool CNormalProcess::InitializeProcess(
 			pEditWnd->UpdateCaption();
 			
 			//-GREPDLGでダイアログを出す。　引数も反映（2002/03/24 YAZAKI）
-			if( gi.cmGrepKey.GetStringLength() < _MAX_PATH ){
-				CSearchKeywordManager().AddToSearchKeyArr( gi.cmGrepKey.GetStringPtr() );
-			}
-			if( gi.cmGrepFile.GetStringLength() < MAX_GREP_PATH ){
-				CSearchKeywordManager().AddToGrepFileArr( gi.cmGrepFile.GetStringPtr() );
-			}
+			// 引数はダイアログの初期値にだけ使い、共有設定と履歴には書かない。書くのは、ダイアログを OK で閉じたとき
 			CNativeW cmemGrepFolder = gi.cmGrepFolder;
-			if( gi.cmGrepFolder.GetStringLength() < MAX_GREP_PATH ){
-				CSearchKeywordManager().AddToGrepFolderArr( gi.cmGrepFolder.GetStringPtr() );
-				// 2013.05.21 指定なしの場合はカレントフォルダーにする
-				if( cmemGrepFolder.GetStringLength() == 0 ){
-					WCHAR szCurDir[_MAX_PATH];
-					::GetCurrentDirectory( int(std::size(szCurDir)), szCurDir );
-					cmemGrepFolder.SetString( szCurDir );
-				}
+			// 2013.05.21 指定なしの場合はカレントフォルダーにする
+			if( cmemGrepFolder.GetStringLength() == 0 ){
+				WCHAR szCurDir[_MAX_PATH];
+				::GetCurrentDirectory( int(std::size(szCurDir)), szCurDir );
+				cmemGrepFolder.SetString( szCurDir );
 			}
-			GetDllShareData().m_Common.m_sSearch.m_bGrepSubFolder = gi.bGrepSubFolder;
-			GetDllShareData().m_Common.m_sSearch.m_sSearchOption = gi.sGrepSearchOption;
-			GetDllShareData().m_Common.m_sSearch.m_nGrepCharSet = gi.nGrepCharSet;
-			GetDllShareData().m_Common.m_sSearch.m_nGrepOutputLineType = gi.nGrepOutputLineType;
-			GetDllShareData().m_Common.m_sSearch.m_nGrepOutputStyle = gi.nGrepOutputStyle;
+			pEditWnd->m_cDlgGrep.SetInitialOptions( gi );
 			// 2003.06.23 Moca GREPダイアログ表示前にMutexを解放
 			//	こうしないとGrepが終わるまで新しいウィンドウを開けない
 			hMutex.unlock();

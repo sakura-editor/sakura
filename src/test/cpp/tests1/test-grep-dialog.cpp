@@ -1346,4 +1346,90 @@ TEST_F(GrepDialogTest, FromThisTextRestoresFieldsAfterRejectedOk)
 	EXPECT_THAT(excludeFolder, StrEq(L"tmp"));
 }
 
+//! Grep 置換で OK が入力の誤り(空の検索フォルダー)で拒否されたとき、「バックアップを作る」を共有設定に書かない
+TEST_F(GrepDialogTest, ReplaceRejectedOkKeepsBackupSetting)
+{
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	const bool saved = search.m_bGrepBackup;
+	search.m_bGrepBackup = true;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Return(IDOK));
+	{
+		dialog::ModalDialogCloser closer(L"Grep置換", [this](HWND hDlg) {
+			SetConditions(hDlg, L"HIT", L"*.txt");
+			SetText(hDlg, IDC_COMBO_FOLDER, L"");
+			SetText(hDlg, IDC_COMBO_TEXT2, L"REP");
+			Check(hDlg, IDC_CHK_PASTE, false);
+			Check(hDlg, IDC_CHK_BACKUP, false);
+			SendDlgCommand(hDlg, IDOK);
+			SendDlgCommand(hDlg, IDCANCEL);
+		});
+		FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+	}
+	const bool after = search.m_bGrepBackup;
+	search.m_bGrepBackup = saved;	// 後続のテストのために戻す
+
+	EXPECT_THAT(after, IsTrue());
+}
+
+/*!
+	SetInitialOptions() の検索の条件(コマンドラインの -GREPDLG)は、次に開くダイアログの初期値にだけ使う。
+	キャンセルしたときは共有設定に書かず、その次に開くダイアログは共有設定の値で始まる
+*/
+TEST_F(GrepDialogTest, InitialOptionsAreUsedOnceAndNotSaved)
+{
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	const auto savedSubFolder = search.m_bGrepSubFolder;
+	const auto savedOption = search.m_sSearchOption;
+	const auto savedCharSet = search.m_nGrepCharSet;
+	const auto savedLineType = search.m_nGrepOutputLineType;
+	const auto savedStyle = search.m_nGrepOutputStyle;
+	search.m_bGrepSubFolder = FALSE;
+	search.m_sSearchOption = SSearchOption(false, false, false);
+	search.m_nGrepCharSet = CODE_SJIS;
+	search.m_nGrepOutputLineType = 1;
+	search.m_nGrepOutputStyle = 1;
+
+	GrepInfo gi;
+	gi.bGrepSubFolder = true;
+	gi.sGrepSearchOption = SSearchOption(false, false, true);
+	gi.nGrepCharSet = CODE_UTF8;
+	gi.nGrepOutputLineType = 2;
+	gi.nGrepOutputStyle = 2;
+
+	//! ダイアログの表示: サブフォルダー・単語単位・文字コード・否ヒット行・出力形式 2
+	using Shown = std::tuple<bool, bool, ECodeType, bool, bool>;
+	const auto shownOf = [](HWND hDlg) {
+		const HWND hCombo = ::GetDlgItem(hDlg, IDC_COMBO_CHARSET);
+		const auto index = ::SendMessageW(hCombo, CB_GETCURSEL, 0, 0);
+		return Shown(IsItemChecked(hDlg, IDC_CHK_SUBFOLDER), IsItemChecked(hDlg, IDC_CHK_WORD),
+			ECodeType(::SendMessageW(hCombo, CB_GETITEMDATA, index, 0)),
+			IsItemChecked(hDlg, IDC_RADIO_NOHIT), IsItemChecked(hDlg, IDC_RADIO_OUTPUTSTYLE2));
+	};
+	//! 共有設定: サブフォルダー・単語単位・文字コード・結果の出力・出力形式
+	using Saved = std::tuple<bool, bool, ECodeType, int, int>;
+	const auto savedOf = [&search]() {
+		return Saved(search.m_bGrepSubFolder != FALSE, search.m_sSearchOption.bWordOnly, search.m_nGrepCharSet,
+			search.m_nGrepOutputLineType, search.m_nGrepOutputStyle);
+	};
+
+	pcEditWnd->m_cDlgGrep.SetInitialOptions(gi);
+	Shown first;
+	CancelGrepDialog([&](HWND hDlg) { first = shownOf(hDlg); });
+	const Saved afterCancel = savedOf();
+	Shown second;
+	CancelGrepDialog([&](HWND hDlg) { second = shownOf(hDlg); });
+
+	// 後続のテストのために戻す
+	search.m_bGrepSubFolder = savedSubFolder;
+	search.m_sSearchOption = savedOption;
+	search.m_nGrepCharSet = savedCharSet;
+	search.m_nGrepOutputLineType = savedLineType;
+	search.m_nGrepOutputStyle = savedStyle;
+
+	EXPECT_THAT(first, Eq(Shown(true, true, CODE_UTF8, true, true)));
+	EXPECT_THAT(afterCancel, Eq(Saved(false, false, CODE_SJIS, 1, 1)));
+	EXPECT_THAT(second, Eq(Shown(false, false, CODE_SJIS, false, false)));
+}
+
 } // namespace grep_test

@@ -46,6 +46,8 @@ public:
 	virtual GrepInfo MakeGrepInfo() const;
 	BOOL OnCbnDropDown( HWND hwndCtl, int wID ) override;
 	int DoModal( HINSTANCE, HWND, const WCHAR* );	/* モーダルダイアログの表示 */
+	//! 次の DoModal() だけ、検索の条件を共有設定ではなく gi の値で始める
+	void SetInitialOptions( const GrepInfo& gi );
 //	HWND DoModeless( HINSTANCE, HWND, const char* );	/* モードレスダイアログの表示 */
 
 	bool		m_bEnableThisText;
@@ -78,6 +80,8 @@ protected:
 	CRecentExcludeFolder	m_cRecentExcludeFolder;
 
 	std::vector<CFontAutoDeleter>	m_cFontDeleters;
+
+	bool	m_bSetOptions = false;	//!< SetInitialOptions() で検索の条件を設定したか(次の DoModal() で使い、戻す)
 
 	/*
 	||  実装ヘルパ関数

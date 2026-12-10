@@ -244,12 +244,13 @@ int CDlgGrepReplace::GetData( void )
 	}
 
 	m_bBackup = IsDlgButtonCheckedBool( GetHwnd(), IDC_CHK_BACKUP );
-	m_pShareData->m_Common.m_sSearch.m_bGrepBackup = m_bBackup;
 
+	// 共有設定と履歴に書くのは、入力の確認(CDlgGrep::GetData())がすべて通った後にする
 	if( !CDlgGrep::GetData() ){
 		return FALSE;
 	}
 
+	m_pShareData->m_Common.m_sSearch.m_bGrepBackup = m_bBackup;
 	if( m_strText2.size() < _MAX_PATH ){
 		CSearchKeywordManager().AddToReplaceKeyArr( m_strText2.c_str() );
 	}
