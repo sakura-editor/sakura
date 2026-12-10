@@ -96,6 +96,14 @@ public:
 		LPDATAOBJECT pDataObject
 	);
 
+	static bool SetHtmlText(
+		const CNativeW& cmemBUf
+	);
+
+	static void SetOleDataObject(
+		LPDATAOBJECT pDataObject
+	);
+
 	//コンストラクタ・デストラクタ
 	explicit CClipboard(HWND hwnd); //!< コンストラクタ内でクリップボードが開かれる
 	CClipboard(const Me&) = delete;
@@ -110,7 +118,6 @@ public:
 
 	void Empty() const; //!< クリップボードを空にする
 	bool SetText(const wchar_t* pData, size_t nDataLen, bool bColumnSelect, bool bLineSelect, UINT uFormat = CF_ANY);   //!< テキストを設定する
-	bool SetHtmlText(const CNativeW& cmemBUf);
 	bool GetText(IWBuffer* cmemBuf, bool* pbColumnSelect, bool* pbLineSelect, const CEol& cEol, UINT uGetFormat = CF_ANY); //!< テキストを取得する
 	bool GetText(CNativeW* cmemBuf, bool* pbColumnSelect, bool* pbLineSelect, const CEol& cEol, UINT uGetFormat = CF_ANY); //!< テキストを取得する
 	bool GetText(std::wstring* cmemBuf, bool* pbColumnSelect, bool* pbLineSelect, const CEol& cEol, UINT uGetFormat = CF_ANY); //!< テキストを取得する

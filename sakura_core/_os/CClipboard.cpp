@@ -77,7 +77,10 @@
 	fe.lindex = -1;
 	fe.tymed = TYMED_HGLOBAL;
 
-	if (isDataAvailable(CF_TEXT))
+	// ドキュメントの文字コードが SJIS の場合、CF_TEXT 形式の取得を試みる。
+	// この取得条件は仮置き。あとで仕様を精査する。
+	if (ECodeType::CODE_SJIS == GetDocument()->GetDocumentEncoding() &&
+		isDataAvailable(CF_TEXT))
 	{
 		fe.cfFormat = CF_LOCALE;
 
@@ -104,7 +107,7 @@
 		{
 			auto mem = cxx::GlobalString{ me.hGlobal };
 			if (auto convResult = CCodeFactory::LoadFromCode(ECodeType::CODE_SJIS, mem.string());
-				RESULT_FAILURE != convResult.result)
+				RESULT_COMPLETE == convResult.result)
 			{
 				buffer = std::move(convResult.destination);
 			}
@@ -139,7 +142,7 @@
 		auto mem = cxx::GlobalWString{ me.hGlobal };
 		auto wstr = mem.wstring();
 		if (auto convResult = CCodeFactory::LoadFromCode(ECodeType::CODE_UTF16LE, std::string_view{ LPCSTR(wstr.c_str()), wstr.length() * sizeof(WCHAR) });
-			RESULT_FAILURE != convResult.result)
+			RESULT_COMPLETE == convResult.result)
 		{
 			buffer = std::move(convResult.destination);
 		}
@@ -154,6 +157,37 @@
 		bColumnSelect,
 		bLineSelect
 	};
+}
+
+/* static */ void CClipboard::SetOleDataObject(
+	LPDATAOBJECT pDataObject
+)
+{
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!pDataObject) throw std::invalid_argument("pDataObject is required.");
+
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (const auto formats = GetAvailableClipFormats(pDataObject); formats.empty()) throw std::invalid_argument("pDataObject have no contents.");
+
+	auto hr = E_FAIL;
+
+	for (int attempt = 0; attempt < CLIPBOARD_RETRY_COUNT; ++attempt) {
+		hr = Ole32::getInstance()->OleSetClipboard(pDataObject);
+		if (SUCCEEDED(hr))
+		{
+			break;
+		}
+		
+		// If this is not the last attempt, sleep briefly before retrying
+		if (attempt < CLIPBOARD_RETRY_COUNT - 1) {
+			::Sleep(CLIPBOARD_RETRY_DELAY_MS);
+		}
+	}
+	
+	if (FAILED(hr))
+	{
+		throw cxx::make_system_error("OleSetClipboard() failed");
+	}
 }
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
@@ -369,12 +403,8 @@ bool CClipboard::SetText(
 	return true;
 }
 
-bool CClipboard::SetHtmlText(const CNativeW& cmemBUf)
+/* static */ bool CClipboard::SetHtmlText(const CNativeW& cmemBUf)
 {
-	if( !m_bOpenResult ){
-		return false;
-	}
-
 	CNativeA cmemUtf8;
 	CUtf8().UnicodeToCode(cmemBUf, cmemUtf8._GetMemory());
 
@@ -389,27 +419,53 @@ bool CClipboard::SetHtmlText(const CNativeW& cmemBUf)
 	CNativeA cmemFooter;
 	cmemFooter.AppendString("\r\n<!--EndFragment-->\r\n</body></html>\r\n");
 
-	HGLOBAL hgClipText = nullptr;
 	size_t nLen = cmemHeader.GetStringLength() + cmemUtf8.GetStringLength() + cmemFooter.GetStringLength();
 	//領域確保
-	hgClipText = ::GlobalAlloc(
-		GMEM_MOVEABLE | GMEM_DDESHARE,
-		nLen + 1
-	);
-	if( !hgClipText ) return false;
+	auto mem = cxx::GlobalString{ nLen + 1 };
 
 	//確保した領域にデータをコピー
-	char* pszClip = static_cast<char*>(::GlobalLock(hgClipText));
-	memcpy_raw( pszClip, cmemHeader.GetStringPtr(), cmemHeader.GetStringLength() );	//データ
-	memcpy_raw( pszClip + cmemHeader.GetStringLength(), cmemUtf8.GetStringPtr(), cmemUtf8.GetStringLength() );	//データ
-	memcpy_raw( pszClip + cmemHeader.GetStringLength() + cmemUtf8.GetStringLength(), cmemFooter.GetStringPtr(), cmemFooter.GetStringLength() );	//データ
-	pszClip[nLen] = '\0';				//終端ヌル
-	::GlobalUnlock( hgClipText );
+	mem.Lock([&](LPSTR pStr, size_t cbSize) {
+		strncpy_s(pStr, cbSize, cmemHeader.GetStringPtr(), cmemHeader.GetStringLength());
+		strncat_s(pStr, cbSize, cmemUtf8.GetStringPtr(), cmemUtf8.GetStringLength());
+		strncat_s(pStr, cbSize, cmemFooter.GetStringPtr(), cmemFooter.GetStringLength());
+		return true;
+	});
+
+	// データオブジェクトを作成する
+	cxx::com_pointer<IDataObject> data;
+
+	if (FAILED(::SHCreateDataObject(
+        nullptr, 0, nullptr, nullptr,
+        IID_PPV_ARGS(&data))))
+	{
+		return false;
+	}
+
+	// データオブジェクトにHTMLを設定する
+	const auto uFormat = static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(L"HTML Format"));
+
+	FORMATETC fe{ uFormat, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+
+	STGMEDIUM me{};
+	me.tymed = TYMED_HGLOBAL;
+	me.hGlobal = mem.release();
+
+	if (FAILED(data->SetData(&fe, &me, TRUE))) return false;
 
 	//クリップボードに設定
-	UINT uFormat = ::RegisterClipboardFormat( L"HTML Format" );
-	SetClipboardData( uFormat, hgClipText );
-	return true;
+	bool bRet = true;
+
+	try
+	{
+		// クリップボードに設定する
+		CClipboard::SetOleDataObject(data);
+	}
+	catch (const std::system_error&)
+	{
+		bRet = false;
+	}
+
+	return bRet;
 }
 
 /*! テキストを取得する

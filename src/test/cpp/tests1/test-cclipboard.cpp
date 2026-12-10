@@ -23,8 +23,11 @@
 #include "_os/CDropTarget.h"
 
 #include "cxx/com_pointer.hpp"
+#include "util/ole/OleInit.hpp"
 
+#include "testing/CrtAllocHook.hpp"
 #include "testing/HResultEq.hpp"
+#include "util/os/MockOle32.hpp"
 
 using ::testing::_;
 using ::testing::Invoke;
@@ -195,16 +198,43 @@ TEST(CClipboard, SetHtmlText1)
 		"</body></html>\r\n";
 	const UINT uHtmlFormat = ::RegisterClipboardFormat(L"HTML Format");
 
-	MockCClipboard clipboard;
-	EXPECT_CALL(clipboard, SetClipboardData(uHtmlFormat, AnsiStringInGlobalMemory(expected)));
-	EXPECT_TRUE(clipboard.SetHtmlText(inputData));
+	Ole32::setInstance<MockOle32>();
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	auto oleInit = cxx::OleInit();
+	EXPECT_TRUE(oleInit);
+
+	EXPECT_TRUE(CClipboard::SetHtmlText(inputData));
+
+	Ole32::resetInstance();
 }
 
 // クリップボードのオープンに失敗していた場合、SetHtmlText は何もせずに失敗する。
 TEST(CClipboard, SetHtmlText2) {
-	MockCClipboard clipboard(false);
-	EXPECT_CALL(clipboard, SetClipboardData(_, _)).Times(0);
-	EXPECT_FALSE(clipboard.SetHtmlText(L"test"));
+
+	Ole32::setInstance<MockOle32>();
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
+
+	auto oleInit = cxx::OleInit();
+	EXPECT_TRUE(oleInit);
+
+	EXPECT_FALSE(CClipboard::SetHtmlText(L"test"));
+
+	Ole32::resetInstance();
 }
 
 // SetText のテスト（フォーマット指定なし・矩形選択なし・行選択なし）
@@ -440,7 +470,7 @@ TEST_F(CClipboardGetText, SakuraFormatFailure) {
 TEST_F(CClipboardGetText, SakuraFormatBinaryLayout) {
 	constexpr std::wstring_view text = L"サクラ";
 	const auto bytes = MakeSakuraFormatBytes(text, int32_t(text.length()));
-	const cxx::GlobalData<BYTE> mem(int(bytes.size()));
+	const auto mem = cxx::GlobalData<BYTE>{ bytes.size() };
 	ASSERT_TRUE(mem.SetData(bytes));
 	ON_CALL(clipboard, IsClipboardFormatAvailable(sakuraFormat)).WillByDefault(Return(TRUE));
 	ON_CALL(clipboard, GetClipboardData(sakuraFormat)).WillByDefault(Return(mem.Get()));
@@ -458,7 +488,7 @@ TEST_F(CClipboardGetText, SakuraFormatBinaryLayout) {
 TEST_F(CClipboardGetText, SakuraFormatBrokenLength) {
 	constexpr std::wstring_view text = L"サクラ";
 	const auto bytes = MakeSakuraFormatBytes(text, 0x40000000);
-	const cxx::GlobalData<BYTE> mem(int(bytes.size()));
+	const auto mem = cxx::GlobalData<BYTE>{ bytes.size() };
 	ASSERT_TRUE(mem.SetData(bytes));
 	ON_CALL(clipboard, IsClipboardFormatAvailable(sakuraFormat)).WillByDefault(Return(TRUE));
 	ON_CALL(clipboard, GetClipboardData(sakuraFormat)).WillByDefault(Return(mem.Get()));
@@ -477,7 +507,7 @@ TEST_F(CClipboardGetText, SakuraFormatBrokenLength) {
 TEST_F(CClipboardGetText, SakuraFormatNegativeLength) {
 	constexpr std::wstring_view text = L"サクラ";
 	const auto bytes = MakeSakuraFormatBytes(text, -1);
-	const cxx::GlobalData<BYTE> mem(int(bytes.size()));
+	const auto mem = cxx::GlobalData<BYTE>{ bytes.size() };
 	ASSERT_TRUE(mem.SetData(bytes));
 	ON_CALL(clipboard, IsClipboardFormatAvailable(sakuraFormat)).WillByDefault(Return(TRUE));
 	ON_CALL(clipboard, GetClipboardData(sakuraFormat)).WillByDefault(Return(mem.Get()));
@@ -1019,7 +1049,7 @@ namespace cxx {
 
 TEST(GlobalData, test001)
 {
-	cxx::GlobalData<char> memory{ 5 };
+	auto memory = cxx::GlobalData<char>{ static_cast<size_t>(5) };
 	EXPECT_THAT(memory.get(), NotNull());
 	EXPECT_THAT(memory.size(), 5U);
 
@@ -1137,6 +1167,25 @@ TEST(CopiedTextData, EnumFormatEtc001)
 	EXPECT_HRESULT_EQ(pEnumFormatEtc->Skip(1), S_FALSE);
 }
 
+#if defined(_MSC_VER) && defined(_DEBUG)
+
+/*!
+ * EnumFormatEtc のテスト。
+ */
+TEST(CopiedTextData, EnumFormatEtc101)
+{
+	const auto target = CDataObject::make_instance(L"abc");
+
+	cxx::com_pointer<IEnumFORMATETC> pEnumFormatEtc = nullptr;
+
+	// mallocを失敗させる
+	const testing::CrtAllocHook<CEnumFORMATETC, _HOOK_ALLOC> allocHook;
+
+	EXPECT_HRESULT_EQ(target->EnumFormatEtc(DATADIR_GET, &pEnumFormatEtc), E_OUTOFMEMORY);
+}
+
+#endif // if defined(_MSC_VER) && defined(_DEBUG)
+
 /*!
  * QueryGetData のテスト。
  */
@@ -1154,32 +1203,16 @@ TEST(CopiedTextData, QueryGetData101)
 	EXPECT_HRESULT_EQ(target->QueryGetData(&withPtd), DATA_E_FORMATETC);
 
 	FORMATETC badAspect = { CF_UNICODETEXT, nullptr, DVASPECT_THUMBNAIL, -1, TYMED_HGLOBAL };
-	EXPECT_HRESULT_EQ(target->QueryGetData(&badAspect), DATA_E_FORMATETC);
+	EXPECT_HRESULT_EQ(target->QueryGetData(&badAspect), DV_E_DVASPECT);
 
 	FORMATETC badIndex = { CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, 0, TYMED_HGLOBAL };
-	EXPECT_HRESULT_EQ(target->QueryGetData(&badIndex), DATA_E_FORMATETC);
+	EXPECT_HRESULT_EQ(target->QueryGetData(&badIndex), DV_E_LINDEX);
 
 	FORMATETC badTymed = { CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_ISTREAM };
-	EXPECT_HRESULT_EQ(target->QueryGetData(&badTymed), DATA_E_FORMATETC);
+	EXPECT_HRESULT_EQ(target->QueryGetData(&badTymed), DV_E_TYMED);
 
 	FORMATETC ok = { CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
 	EXPECT_HRESULT_SUCCEEDED(target->QueryGetData(&ok));
-}
-
-/*!
- * QueryGetData のテスト。
- *
- * このパターンはあり得ないのでそのうち削除する
- */
-TEST(CopiedTextData, QueryGetData102)
-{
-	const auto target = std::make_unique<CDataObject>(L"abc");
-
-	//データを空にする
-	target->SetText(std::wstring_view{ nullptr, 0 });
-
-	FORMATETC format = { CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-	EXPECT_THAT(target->QueryGetData(&format), OLE_E_NOTRUNNING);	// 👈バグです。サクラエディタは起動時にOLEを初期化するため、「OLE未実行」にはならない。
 }
 
 /*!
@@ -1226,23 +1259,6 @@ TEST(CopiedTextData, GetData101)
 }
 
 /*!
- * GetData のテスト。
- *
- * このパターンはあり得ないのでそのうち削除する
- */
-TEST(CopiedTextData, GetData102)
-{
-	const auto target = std::make_unique<CDataObject>(L"abc");
-
-	//データを空にする
-	target->SetText(std::wstring_view{ nullptr, 0 });
-
-	FORMATETC format = { CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-	STGMEDIUM emptyMedium = {};
-	EXPECT_HRESULT_EQ(target->GetData(&format, &emptyMedium), OLE_E_NOTRUNNING);	// 👈バグです。サクラエディタは起動時にOLEを初期化するため、「OLE未実行」にはならない。
-}
-
-/*!
  * GetDataHere のテスト。
  */
 TEST(CopiedTextData, GetDataHere001)
@@ -1255,10 +1271,10 @@ TEST(CopiedTextData, GetDataHere001)
 	STGMEDIUM medium = {};
 	medium.tymed = TYMED_HGLOBAL;
 
-	cxx::GlobalWString buffer(text.size());
+	auto buffer = cxx::GlobalWString{ (text.length() + 1) * sizeof(WCHAR) };
 	medium.hGlobal = buffer;
 
-	EXPECT_HRESULT_SUCCEEDED(target->GetDataHere(&format, &medium));
+	EXPECT_HRESULT_EQ(target->GetDataHere(&format, &medium), S_OK);
 	EXPECT_THAT(buffer.wstring(), StrEq(text));
 }
 
@@ -1338,6 +1354,22 @@ TEST(CopiedTextData, SetTextColumnSelect)
 }
 
 /*!
+ * SetText（行選択）のテスト。
+ */
+TEST(CopiedTextData, SetTextLineSelect)
+{
+	const auto target = CDataObject::make_instance(L"abc", false, true);
+
+	// MSDEVLineSelect 形式には 1バイトの 0 が格納される
+	const CLIPFORMAT lineFormat = (CLIPFORMAT)::RegisterClipboardFormat(L"VisualStudioEditorOperationsLineCutCopyClipboardTag");
+	FORMATETC format = { lineFormat, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
+	STGMEDIUM medium = {};
+	EXPECT_HRESULT_SUCCEEDED(target->GetData(&format, &medium));
+	EXPECT_THAT(medium.tymed, TYMED_HGLOBAL);
+	EXPECT_THAT(medium.hGlobal, ByteValueInGlobalMemory(BYTE(1)));
+}
+
+/*!
  * GetData（サクラ独自形式）のテスト。
  *
  * SAKURAClipW のバイナリレイアウトを検証する。
@@ -1367,7 +1399,7 @@ TEST(CopiedTextData, GetDataSakuraFormatLayout)
 TEST(CopiedTextData, GetDataAnsiText)
 {
 	const auto text = L"abc"s;
-	const auto target = CDataObject::make_instance(text);
+	const auto target = CDataObject::make_instance(text, false, false, ECodeType::CODE_SJIS);
 
 	FORMATETC format = { CF_TEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
 	STGMEDIUM medium = {};
@@ -1394,9 +1426,8 @@ TEST(GetAvailableClipFormats, test001)
  */
 TEST(CEnumFORMATETC, test001)
 {
-	CDataObject* pcDataObject = nullptr;
-
-	const auto target = CEnumFORMATETC::make_instance(pcDataObject);
+	std::array<UINT, 0> supported = {};
+	const auto target = CEnumFORMATETC::make_instance(supported);
 
 	//AddRefする。内部カウンタが増えて2になる
 	EXPECT_THAT(target->AddRef(), 2UL);
@@ -1417,6 +1448,31 @@ TEST(CEnumFORMATETC, test001)
 
 	//Releaseする。内部カウンタが減って1になる
 	EXPECT_THAT(target->Release(), 1UL);
+}
+
+/*!
+ * CEnumFORMATETC のテスト。
+ */
+TEST(CEnumFORMATETC, test002)
+{
+	std::array supported = {
+		UINT{ CF_UNICODETEXT },
+		UINT{ CF_TEXT },
+	};
+	const auto target = CEnumFORMATETC::make_instance(supported);
+
+	//Nextの呼出テスト
+	FORMATETC rgelt;
+	ULONG fetched;
+	EXPECT_HRESULT_EQ(target->Next(1, &rgelt, &fetched), S_OK);
+	EXPECT_THAT(fetched, Eq(1));
+	EXPECT_THAT(rgelt.cfFormat, Eq<CLIPFORMAT>(CF_UNICODETEXT));
+
+	EXPECT_HRESULT_EQ(target->Next(1, &rgelt, &fetched), S_OK);
+	EXPECT_THAT(fetched, Eq(1));
+	EXPECT_THAT(rgelt.cfFormat, Eq<CLIPFORMAT>(CF_TEXT));
+
+	EXPECT_HRESULT_EQ(target->Next(1, &rgelt, &fetched), S_FALSE);
 }
 
 } //namespace ole

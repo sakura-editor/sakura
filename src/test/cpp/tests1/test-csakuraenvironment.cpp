@@ -1597,6 +1597,69 @@ TEST_F(Ole32, OleGetClipboard101)
 }
 
 /*!
+ * クリップボード取得
+ */
+TEST_F(Ole32, OleGetClipboard102)
+{
+	Target::resetInstance();
+
+	auto oleInit = cxx::OleInit();
+	EXPECT_TRUE(oleInit);
+
+	EXPECT_NO_THROW(CClipboard::GetOleDataObject());
+}
+
+/*!
+ * クリップボード設定
+ */
+TEST_F(Ole32, OleSetClipboard001)
+{
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Return(CLIPBRD_E_CANT_OPEN))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT
+		)
+		{
+			return S_OK;
+		}));
+
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
+	CClipboard::SetOleDataObject(data);
+}
+
+/*!
+ * クリップボード設定(リトライオーバー)
+ */
+TEST_F(Ole32, OleSetClipboard101)
+{
+	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
+
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
+
+	EXPECT_THAT(([&data] {
+			CClipboard::SetOleDataObject(data);
+		}),
+		ThrowsMessage<std::system_error>(StartsWith("OleSetClipboard() failed"))
+	);
+}
+
+/*!
+ * クリップボード設定
+ */
+TEST_F(Ole32, OleSetClipboard102)
+{
+	Target::resetInstance();
+
+	auto oleInit = cxx::OleInit();
+	EXPECT_TRUE(oleInit);
+
+	// 呼ぶだけ
+	Target::getInstance()->OleSetClipboard(nullptr);
+}
+
+/*!
  * User32のAPI呼出テスト
  */
 struct User32 : public ::testing::Test {

@@ -774,6 +774,8 @@ TEST_P(DlgOpenFailTest, test)
 		.WillOnce(Return(code));
 
 	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(TRUE));
 	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(expected), _, _, _))
 		.Times(1)
 		.WillOnce(Return(IDOK));
