@@ -20,6 +20,7 @@
 |CI_BUILD_VERSION|常に|`github.run_id`|
 |CI_BUILD_NUMBER|常に|`github.run_number`|
 |CI_BUILD_URL|常に|`github.server_url`/`github.repository`/actions/runs/`github.run_id`|
+|OutputAsm|MSBuild ジョブ|`true`（アセンブラリストを出力）|
 |GITHUB_COMMIT_URL|常に|`github.server_url`/`github.repository`/commit/`github.sha`|
 |GITHUB_PR_NUMBER|pull_request のみ|`github.event.pull_request.number`|
 |GITHUB_PR_HEAD_SHORT_COMMIT|pull_request のみ|`github.event.pull_request.head.sha` の先頭8文字|
