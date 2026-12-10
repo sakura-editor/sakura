@@ -2082,6 +2082,9 @@ public:
 		}
 	}
 
+	//! 文書の末尾に行を足す(Grep の結果を、対象の文書そのものに足すときの代わり)
+	void AddLine(std::wstring line) { m_lines.push_back(std::move(line)); }
+
 	//! この行(0 始まり)の要求にエラー(-2)を返す
 	void SetErrorLine(size_t nLine) noexcept { m_nErrorLine = nLine; }
 
@@ -2803,6 +2806,24 @@ TEST_F(GrepOutputTargetTest, HwndErrorToTarget)
 	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L":HWND:0", L"X"))), Eq(0u));
 	EXPECT_THAT(Contains(output.Text(), L"HWND handle error."), IsTrue());
 	EXPECT_THAT(GetDocumentText(), ::testing::IsEmpty());
+}
+
+/*!
+	編集中のテキストの検索(:HWND:)で、対象の文書に見出し・結果が足されても、足す前の行までを検索する(#1936)
+
+	結果のウィンドウで「編集中のテキストから検索」をすると、対象と出力先が同じ文書になる。
+	出力先に足すたびに、対象の文書(偽のウィンドウ)にも検索キーを含む行を足して、その形にする。
+*/
+TEST_F(GrepOutputTargetTest, HwndTargetExcludesAppendedLines)
+{
+	const auto docPath = (folder.Path() / L"doc.txt").native();
+	FakeEditWindow window(docPath, { L"alpha HIT one\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	FakeGrepOutput output;
+	output.onAppend = [&window](size_t) { window.AddLine(L"HIT appended\r\n"); };
+	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", window.Target(), L"1"))), Eq(1u));
+	EXPECT_THAT(Contains(output.Text(), docPath + L"(1,7): HIT"), IsTrue());
+	EXPECT_THAT(Contains(output.Text(), docPath + L"(2,"), IsFalse());
 }
 
 /*!
