@@ -20,6 +20,7 @@
 
 #include <Unknwn.h>
 
+#include "charset/charset.h"	//ECodeType
 #include "cxx/TComImpl.hpp"
 #include "util/design_template.h"
 #include "util/os.h"
@@ -138,23 +139,8 @@ private:
  */
 class CDataObject final : public cxx::TComImpl<IDataObject> {
 private:
-	friend class CEnumFORMATETC;	// 2008.03.26 ryoji
-
-	struct DATA;
-	using PDATA = DATA*;
-
-	//Feb. 26, 2001, fixed by yebisuya sugoroku
-	struct DATA {
-		CLIPFORMAT	cfFormat = CF_UNICODETEXT;	//!< クリップボードフォーマット
-		LPBYTE		data = nullptr;				//!< データ
-		SIZE_T		size = 0ULL;				//!< データサイズ。バイト単位。
-	};
-
 	using Base = cxx::TComImpl<IDataObject>;
 	using Me = CDataObject;
-
-	int m_nFormat = 0;
-	PDATA m_pData = nullptr;
 
 public:
 	static CLIPFORMAT cfColumnSelect;
@@ -172,7 +158,9 @@ public:
 
 	explicit CDataObject(
 		std::wstring_view text,
-		bool bColumnSelect = false
+		bool bColumnSelect = false,
+		bool bLineSelect = false,
+		ECodeType eCharset = ECodeType::CODE_NONE
 	);
 
 	STDMETHOD( GetData )( LPFORMATETC, LPSTGMEDIUM );
@@ -185,10 +173,12 @@ public:
 	STDMETHOD( DUnadvise )( DWORD );
 	STDMETHOD( EnumDAdvise )( LPENUMSTATDATA* );
 
-	void SetText(
-		std::wstring_view text,
-		bool bColumnSelect = false
-	);
+private:
+	SIZE_T	_CalcSize(CLIPFORMAT cf) const noexcept;
+
+	std::set<UINT> m_Formats{ CF_UNICODETEXT };
+	std::wstring m_Text;
+	ECodeType m_eCodeType;
 };
 
 /*!
@@ -203,9 +193,6 @@ private:
 	using Base = cxx::TComImpl<IEnumFORMATETC>;
 	using Me = CEnumFORMATETC;
 
-	int m_nIndex = 0;
-	CDataObject* m_pcDataObject;
-
 public:
 	// 生成関数
 	template<typename... Args>
@@ -216,9 +203,9 @@ public:
 	}
 
 	explicit CEnumFORMATETC(
-		CDataObject* pcDataObject
+		std::span<UINT> data
 	)
-		: m_pcDataObject(pcDataObject)
+		: m_Data(data.begin(), data.end())
 	{
 	}
 
@@ -226,6 +213,10 @@ public:
 	STDMETHOD( Skip )(ULONG celt);
 	STDMETHOD( Reset )(void);
 	STDMETHOD( Clone )(IEnumFORMATETC** ppenum);
+
+private:
+	std::vector<UINT> m_Data;
+	size_t m_nIndex = 0;
 };
 
 #endif /* SAKURA_CDROPTARGET_365C215D_E844_49BD_8E96_549970AE0A50_H_ */
