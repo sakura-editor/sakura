@@ -3998,34 +3998,7 @@ TEST_F(EditWndTest, Command_PASTE004)
 {
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
-	cxx::com_pointer<IDataObject> data;
-	EXPECT_HRESULT_SUCCEEDED(::SHCreateDataObject(
-        nullptr, 0, nullptr, nullptr,
-        IID_PPV_ARGS(&data)));
-
-	{
-		auto mem = cxx::GlobalWString{ L"テスト" };
-
-		FORMATETC fe{ CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-
-		STGMEDIUM me{};
-		me.tymed = TYMED_HGLOBAL;
-		me.hGlobal = mem.release();
-
-		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
-	}
-
-	{
-		auto mem = cxx::GlobalData<BYTE>{ 1 };
-
-		FORMATETC fe{ CDataObject::cfLineSelect2, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-
-		STGMEDIUM me{};
-		me.tymed = TYMED_HGLOBAL;
-		me.hGlobal = mem.release();
-
-		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
-	}
+	const auto data = CDataObject::make_instance(L"テスト", false, true);	// ラインモードテキスト
 
 	auto pOle32 = (MockOle32*)Ole32::getInstance();
 	EXPECT_CALL(*pOle32, OleGetClipboard(_))
@@ -4053,22 +4026,7 @@ TEST_F(EditWndTest, Command_PASTE005)
 {
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
-	cxx::com_pointer<IDataObject> data;
-	EXPECT_HRESULT_SUCCEEDED(::SHCreateDataObject(
-        nullptr, 0, nullptr, nullptr,
-        IID_PPV_ARGS(&data)));
-
-	{
-		auto mem = cxx::GlobalSakura{ L"テスト\nテスト" };
-
-		FORMATETC fe{ CDataObject::cfSakuraClip, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-
-		STGMEDIUM me{};
-		me.tymed = TYMED_HGLOBAL;
-		me.hGlobal = mem.release();
-
-		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
-	}
+	const auto data = CDataObject::make_instance( L"テスト\nテスト" );
 
 	auto pOle32 = (MockOle32*)Ole32::getInstance();
 	EXPECT_CALL(*pOle32, OleGetClipboard(_))
@@ -4103,37 +4061,7 @@ TEST_F(EditWndTest, Command_PASTE006)
 {
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
-	cxx::com_pointer<IDataObject> data;
-	EXPECT_HRESULT_SUCCEEDED(::SHCreateDataObject(
-        nullptr, 0, nullptr, nullptr,
-        IID_PPV_ARGS(&data)));
-
-	{
-		auto mem = cxx::GlobalData<LCID>{ 4 };
-
-		const auto lcidJaJP = MAKELCID(MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN), SORT_DEFAULT);
-		mem.SetValue(lcidJaJP);
-
-		FORMATETC fe{ CF_LOCALE, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-
-		STGMEDIUM me{};
-		me.tymed = TYMED_HGLOBAL;
-		me.hGlobal = mem.release();
-
-		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
-	}
-
-	{
-		auto mem = cxx::GlobalString{ "テスト" };
-
-		FORMATETC fe{ CF_TEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
-
-		STGMEDIUM me{};
-		me.tymed = TYMED_HGLOBAL;
-		me.hGlobal = mem.release();
-
-		EXPECT_HRESULT_SUCCEEDED(data->SetData(&fe, &me, TRUE));
-	}
+	const auto data = CDataObject::make_instance(L"テスト", false, false, ECodeType::CODE_SJIS);
 
 	auto pOle32 = (MockOle32*)Ole32::getInstance();
 	EXPECT_CALL(*pOle32, OleGetClipboard(_))
