@@ -393,7 +393,8 @@ private:
 		CBregexp*				pRegexp,		//	Jun. 27, 2001 genta	正規表現ライブラリの差し替え
 		SGrepOutput&			out,
 		HWND					hWndTarget,
-		const SGrepFilePath&	path
+		const SGrepFilePath&	path,
+		std::optional<int>		optTargetLineCount = std::nullopt
 	);
 
 	int DoGrepReplaceFile(

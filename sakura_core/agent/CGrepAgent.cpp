@@ -368,6 +368,21 @@ std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
 }
 
 /*!
+	@brief 編集中のテキストの検索(:HWND:)で、対象のウィンドウの今の行数を取る
+
+	@param[in]	hWnd	対象のウィンドウ。nullptr(ファイルを検索する)なら空を返す
+	@return	行数。取れないときは空(検索するときに CFileLoadOrWnd::FileOpen() がエラーにする)
+*/
+std::optional<int> GetTargetLineCount( HWND hWnd )
+{
+	DWORD_PTR dwLineCount = 0;
+	if( !hWnd || 0 == ::SendMessageTimeout( hWnd, MYWM_GETLINECOUNT, 0, 0, SMTO_NORMAL, 10000, &dwLineCount ) ){
+		return std::nullopt;
+	}
+	return int( dwLineCount );
+}
+
+/*!
 	@brief Grep の文字コードセットの指定が使える値かを返す
 
 	ダイアログは一覧から選ぶが、マクロの 5 番目の引数と -GCODE は値を確かめずに渡ってくる。
@@ -512,12 +527,14 @@ class CFileLoadOrWnd{
 	HWND m_hWnd;
 	int m_nLineCurrent;
 	int m_nLineNum;
+	std::optional<int> m_optMaxLineNum;	//!< 編集中のテキストを読む行数の上限(空なら今の行数まで)
 public:
-	CFileLoadOrWnd(const SEncodingConfig& encode, HWND hWnd)
+	CFileLoadOrWnd(const SEncodingConfig& encode, HWND hWnd, std::optional<int> optMaxLineNum = std::nullopt)
 		: m_cfl(encode)
 		, m_hWnd(hWnd)
 		, m_nLineCurrent(0)
 		, m_nLineNum(0)
+		, m_optMaxLineNum(optMaxLineNum)
 	{
 	}
 	~CFileLoadOrWnd() = default;
@@ -531,6 +548,7 @@ public:
 			}
 			m_nLineCurrent = 0;
 			m_nLineNum = (int)dwMsgResult;
+			m_nLineNum = std::min( m_nLineNum, m_optMaxLineNum.value_or( m_nLineNum ) );
 			::SendMessageAny(m_hWnd, MYWM_GETFILEINFO, 0, 0);
 			const EditInfo* editInfo = &GetDllShareData().m_sWorkBuffer.m_EditInfo_MYWM_GETFILEINFO;
 			return editInfo->m_nCharCode;
@@ -1153,6 +1171,12 @@ DWORD CGrepAgent::DoGrep(
 	cmemMessage.AppendString( L"\r\n\r\n" );
 	nWork = cmemMessage.GetStringLength();
 	pszWork = cmemMessage.GetStringPtr();
+
+	// 編集中のテキストを検索するときは、見出しを足す前の行までを検索する。
+	// 結果のウィンドウで「編集中のテキストから検索」をすると、対象と出力先が同じ文書になり、
+	// これから足す見出し(検索キーを含む)を検索してしまうため(#1936)
+	const auto optTargetLineCount = grep::GetTargetLineCount( hWndTarget );
+
 //@@@ 2002.01.03 YAZAKI Grep直後はカーソルをGrep直前の位置に動かす
 	CLayoutInt tmp_PosY_Layout = pcViewDst->m_pcEditDoc->m_cLayoutMgr.GetLineCount();
 	if( 0 < nWork && sGrepOption.bGrepHeader ){
@@ -1216,7 +1240,7 @@ DWORD CGrepAgent::DoGrep(
 				(sGrepOption.bGrepSeparateFolder && sGrepOption.bGrepOutputBaseFolder ? L"" : szWindowPath),
 				(sGrepOption.bGrepSeparateFolder ? szWindowName : currentFile.c_str() + nPathLen)
 			};
-			int nTreeRet = DoGrepFile( cond, &cRegexp, out, hwnd, path );
+			int nTreeRet = DoGrepFile( cond, &cRegexp, out, hwnd, path, optTargetLineCount );
 			if( nTreeRet == -1 ){
 				nGrepTreeResult = -1;
 				break;
@@ -1786,7 +1810,8 @@ int CGrepAgent::DoGrepFile(
 	CBregexp*				pRegexp,			//!< [in] 正規表現コンパイルデータ。既にコンパイルされている必要がある
 	SGrepOutput&			out,				//!< [i/o] 結果の出力先と出力の状態
 	HWND					hWndTarget,			//!< [in] 対象Windows(NULLでファイル)
-	const SGrepFilePath&	path				//!< [in] 検索するファイルの名前とパス
+	const SGrepFilePath&	path,				//!< [in] 検索するファイルの名前とパス
+	std::optional<int>		optTargetLineCount	//!< [in] 編集中のテキストを読む行数の上限(空なら今の行数まで)
 )
 {
 	// 構造体にまとめた引数を、本体で使ってきた名前で受ける(置換後文字列は使わない)
@@ -1802,7 +1827,7 @@ int CGrepAgent::DoGrepFile(
 	if( !CDocTypeManager().GetTypeConfigMini( CDocTypeManager().GetDocumentTypeOfPath( pszFile ), &type ) ){
 		return -1;
 	}
-	CFileLoadOrWnd	cfl( type->m_encoding, hWndTarget );	// 2012/12/18 Uchi 検査するファイルのデフォルトの文字コードを取得する様に
+	CFileLoadOrWnd	cfl( type->m_encoding, hWndTarget, optTargetLineCount );	// 2012/12/18 Uchi 検査するファイルのデフォルトの文字コードを取得する様に
 	int		nOldPercent = 0;
 
 	auto nKeyLen = int(wcslen(pszKey));
