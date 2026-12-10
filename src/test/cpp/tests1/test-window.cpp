@@ -3820,6 +3820,10 @@ TEST_F(EditWndTest, Command_OPEN_COMMAND_PROMPT101)
 
 	EXPECT_THAT(ExecMacroCommand(std::format(L"FileOpen('{}', 99, 0, '無題1')", targetPath.native())), IsTrue());
 
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(TRUE));
+
 	Shell32::setInstance<MockShell32>();
 	auto pShell32 = (MockShell32*)Shell32::getInstance();
 	EXPECT_CALL(*pShell32, ShellExecuteExW(_))
@@ -3837,6 +3841,10 @@ TEST_F(EditWndTest, Command_OPEN_COMMAND_PROMPT_AS_ADMIN001)
 	const auto& targetPath = dummyPath;
 
 	EXPECT_THAT(ExecMacroCommand(std::format(L"FileOpen('{}', 99, 0, '無題1')", targetPath.native())), IsTrue());
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(TRUE));
 
 	Shell32::setInstance<MockShell32>();
 	auto pShell32 = (MockShell32*)Shell32::getInstance();
@@ -6830,6 +6838,9 @@ TEST_F(EditWndTest, ShowDlgJump001)
 	});
 
 	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(TRUE));
+
 	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(LS(STR_DLGJUMP1)), _, _, _))
 		.Times(1)
 		.WillRepeatedly(Return(IDOK));
@@ -7304,6 +7315,10 @@ TEST_F(EditWndTest, ShowDlgReplace001)
 	});
 
 	auto pUser32 = (MockUser32*)User32::getInstance();
+
+	EXPECT_CALL(*pUser32, MessageBeep(0))
+		.WillOnce(Return(TRUE));
+
 	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _))
 		.Times(8)
 		.WillOnce(Return(IDOK))		// 文字列を指定してください。
@@ -7918,6 +7933,10 @@ TEST_F(EditWndTest, ShowHokanMgr001)
 	});
 
 	auto pUser32 = (MockUser32*)User32::getInstance();
+
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONASTERISK))
+		.WillOnce(Return(TRUE));
+
 	EXPECT_CALL(*pUser32, WinHelpW(_, IsNull(), HELP_WM_HELP, _)).WillRepeatedly(testing::DoDefault());			// WM_HELP 空振り
 	EXPECT_CALL(*pUser32, WinHelpW(_, IsNull(), HELP_CONTEXTMENU, _)).WillRepeatedly(testing::DoDefault());		// WM_CONTEXTMENU 空振り
 
