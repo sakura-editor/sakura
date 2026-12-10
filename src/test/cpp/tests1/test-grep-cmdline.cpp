@@ -913,15 +913,20 @@ TEST_F(GrepCommandLineTest, ReplacePreservesEncoding)
 }
 
 /*!
-	UTF-32LE で HIT・変換できない行・HIT の 3 行のバイト列
+	UTF-32LE で、語・U+10FFFF より大きい値の行・語 の 3 行のバイト列
 
-	2 行目の U+110000 は UTF-16 にできない値で、UTF-32LE(12000)の変換に失敗する。
+	2 行目の U+110000 は UTF-16 にできない値で、4 バイトのバイナリ(U+DC00〜U+DCFF)として読む。
+
+	@param word 1 行目と 3 行目の文字列
 */
-static std::string Utf32LeWithUnconvertibleLine()
+static std::string Utf32LeWithOutOfRangeLine(std::u32string_view word)
 {
-	std::u32string text = U"HIT\r\n";
+	std::u32string text(word);
+	text += U"\r\n";
 	text += char32_t{ 0x110000 };
-	text += U"\r\nHIT\r\n";
+	text += U"\r\n";
+	text += word;
+	text += U"\r\n";
 	std::string bytes;
 	for (const char32_t ch : text) {
 		for (int shift = 0; shift < 32; shift += 8) {
@@ -931,23 +936,22 @@ static std::string Utf32LeWithUnconvertibleLine()
 	return bytes;
 }
 
-//! 文字コードを変換できない行があると、そこで読むのを止めて、読み込みのエラーを結果に出す(ファイルの終わりとして黙って止めない)
-TEST_F(GrepCommandLineTest, UnconvertibleLineIsReadError)
+//! UTF-32LE の U+10FFFF より大きい値の行はバイナリとして読み、その後の行も検索する(読み込みのエラーにしない)
+TEST_F(GrepCommandLineTest, OutOfRangeUtf32LineIsReadAsBinary)
 {
-	folder.AddFile(L"u32.txt", Utf32LeWithUnconvertibleLine());
-	EXPECT_THAT(Grep(L"HIT", L"u32.txt", L"X", std::format(L"-GCODE={}", int(CODE_UTF32LE))), Eq(1u));
-	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEREAD)), IsTrue());
+	folder.AddFile(L"u32.txt", Utf32LeWithOutOfRangeLine(U"HIT"));
+	EXPECT_THAT(Grep(L"HIT", L"u32.txt", L"X", std::format(L"-GCODE={}", int(CODE_UTF32LE))), Eq(2u));
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEREAD)), IsFalse());
 }
 
-//! 置換: 文字コードを変換できない行があると、元のファイルを書き換えない(途中までの内容で置き換えない)
-TEST_F(GrepCommandLineTest, ReplaceUnconvertibleLineKeepsFile)
+//! 置換: UTF-32LE の U+10FFFF より大きい値の行は、元の 4 バイトのまま書き戻す
+TEST_F(GrepCommandLineTest, ReplaceKeepsOutOfRangeUtf32Bytes)
 {
-	const auto bytes = Utf32LeWithUnconvertibleLine();
-	folder.AddFile(L"u32.txt", bytes);
+	folder.AddFile(L"u32.txt", Utf32LeWithOutOfRangeLine(U"HIT"));
 	Grep(L"HIT", L"u32.txt", L"X", std::format(LR"(-GCODE={} -GREPR="REP")", int(CODE_UTF32LE)));
-	EXPECT_THAT(folder.ReadFile(L"u32.txt"), Eq(bytes));
+	EXPECT_THAT(folder.ReadFile(L"u32.txt"), Eq(Utf32LeWithOutOfRangeLine(U"REP")));
 	EXPECT_THAT(folder.Exists(L"u32.txt.skrnew"), IsFalse());
-	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEREAD)), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEREAD)), IsFalse());
 }
 
 // ---------------------------------------------------------------------------
