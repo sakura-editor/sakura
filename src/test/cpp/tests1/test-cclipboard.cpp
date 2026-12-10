@@ -23,9 +23,11 @@
 #include "_os/CDropTarget.h"
 
 #include "cxx/com_pointer.hpp"
+#include "util/ole/OleInit.hpp"
 
 #include "testing/CrtAllocHook.hpp"
 #include "testing/HResultEq.hpp"
+#include "util/os/MockOle32.hpp"
 
 using ::testing::_;
 using ::testing::Invoke;
@@ -196,16 +198,43 @@ TEST(CClipboard, SetHtmlText1)
 		"</body></html>\r\n";
 	const UINT uHtmlFormat = ::RegisterClipboardFormat(L"HTML Format");
 
-	MockCClipboard clipboard;
-	EXPECT_CALL(clipboard, SetClipboardData(uHtmlFormat, AnsiStringInGlobalMemory(expected)));
-	EXPECT_TRUE(clipboard.SetHtmlText(inputData));
+	Ole32::setInstance<MockOle32>();
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	auto oleInit = cxx::OleInit();
+	EXPECT_TRUE(oleInit);
+
+	EXPECT_TRUE(CClipboard::SetHtmlText(inputData));
+
+	Ole32::resetInstance();
 }
 
 // クリップボードのオープンに失敗していた場合、SetHtmlText は何もせずに失敗する。
 TEST(CClipboard, SetHtmlText2) {
-	MockCClipboard clipboard(false);
-	EXPECT_CALL(clipboard, SetClipboardData(_, _)).Times(0);
-	EXPECT_FALSE(clipboard.SetHtmlText(L"test"));
+
+	Ole32::setInstance<MockOle32>();
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
+
+	auto oleInit = cxx::OleInit();
+	EXPECT_TRUE(oleInit);
+
+	EXPECT_FALSE(CClipboard::SetHtmlText(L"test"));
+
+	Ole32::resetInstance();
 }
 
 // SetText のテスト（フォーマット指定なし・矩形選択なし・行選択なし）

@@ -2606,6 +2606,68 @@ TEST_F(EditWndTest, Command_COPY_ADD_EOL001)
 }
 
 /*!
+ * コマンド：選択範囲内色付きHTMLコピー
+ */
+TEST_F(EditWndTest, Command_COPY_COLOR_HTML001)
+{
+	// とりあえずデータを入れる
+	ResetText(L"This is test-data.\n2行目\n3行目。\n", CLogicPoint(2, 2));
+
+	// 2行目～3行目を部分選択する
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// 選択範囲内色付きHTMLコピーー
+	ExecEditorCommand(F_COPY_COLOR_HTML);
+}
+
+/*!
+ * コマンド：選択範囲内行番号色付きHTMLコピー
+ */
+TEST_F(EditWndTest, Command_COPY_COLOR_HTML_LINENUMBER001)
+{
+	// とりあえずデータを入れる
+	ResetText(L"This is test-data.\n2行目\n3行目。\n", CLogicPoint(2, 2));
+
+	// 2行目～3行目を部分選択する
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// 選択範囲内行番号色付きHTMLコピー
+	ExecEditorCommand(F_COPY_COLOR_HTML_LINENUMBER);
+}
+
+/*!
  * コマンド：CRLF改行でコピー
  *
  * 「選択あり」でコピー発動、CRLF改行でコピーする

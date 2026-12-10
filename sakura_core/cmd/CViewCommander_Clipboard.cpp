@@ -1004,13 +1004,7 @@ void CViewCommander::Command_COPY_COLOR_HTML(bool bLineNumber)
 	}
 	cmemClip.AppendString(L"</pre>", 6);
 
-	CClipboard cClipboard( GetEditWindow()->GetHwnd() );
-	if(!cClipboard){
-		return;
-	}
-	cClipboard.Empty();
-	cClipboard.SetHtmlText(cmemClip);
-	cClipboard.SetText(cmemClip.GetStringPtr(), cmemClip.GetStringLength(), false, false);
+	CClipboard::SetHtmlText(cmemClip);
 }
 
 /*!
