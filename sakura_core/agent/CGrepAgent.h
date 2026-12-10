@@ -22,6 +22,7 @@
 #include <thread>
 #include "doc/CDocListener.h"
 #include "mem/CNativeW.h"
+class CDocLineMgr;
 class CEditView;
 class CSearchStringPattern;
 class CGrepEnumKeys;
@@ -176,6 +177,9 @@ bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize );
 
 // 結果に出す「ファイルを開けなかった」行を作る(理由が取れたときは Windows のメッセージを付ける)
 std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError );
+
+// 編集中のテキストの検索で、対象が自分のウィンドウなら、自分の文書の今の行数を返す(ほかのウィンドウ・ファイルは空)
+std::optional<int> GetTargetLineCount( const HWND__* hWndTarget, const HWND__* hWndSelf, const CDocLineMgr& cDocLineMgr );
 
 // Grep の文字コードセットの指定が使える値か(自動判別・文字コードセット・使えるコードページ)
 bool IsValidGrepCharSet( ECodeType nCharSet );
