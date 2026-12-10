@@ -141,8 +141,16 @@ bool CViewCommander::Command_COPY(
 			return false;
 		}
 
-		/* クリップボードにデータcmemBufの内容を設定 */
-		if( !m_pCommanderView->MySetClipboardData(wstr.data(), wstr.size(), bBeginBoxSelect, FALSE ) ){
+		try
+		{
+			// データオブジェクトを作成する
+			const auto data = CDataObject::make_instance(wstr, bBeginBoxSelect);
+	
+			// クリップボードに設定する
+			CClipboard::SetOleDataObject(data);
+		}
+		catch (const std::system_error&)
+		{
 			ErrorBeep();
 			return false;
 		}
