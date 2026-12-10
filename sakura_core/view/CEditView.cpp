@@ -2333,18 +2333,50 @@ bool CEditView::MyGetClipboardData(std::wstring& cmemBuf, bool* pbColumnSelect, 
 	return true;
 }
 
+/*!
+ * @brief クリップボードにデータを設定
+ *
+ * @note 仮置き。そのうち消す。
+ */
+bool CEditView::MySetClipboardData(
+	std::wstring_view text,
+	bool bColumnSelect,
+	bool bLineSelect
+) const
+{
+	bool bRet = true;
+
+	try
+	{
+		// データオブジェクトを作成する
+		const auto data = CDataObject::make_instance(text, bColumnSelect, bLineSelect);
+	
+		// クリップボードに設定する
+		CClipboard::SetOleDataObject(data);
+	}
+	catch (const std::system_error&)
+	{
+		bRet = false;
+	}
+
+	return bRet;
+}
+
 /* クリップボードにデータを設定
 	@date 2004.02.17 Moca エラーチェックするように
  */
-bool CEditView::MySetClipboardData( const WCHAR* pszText, size_t nTextLen, bool bColumnSelect, bool bLineSelect /*= false*/ )
+bool CEditView::MySetClipboardData(
+	const WCHAR* pszText,
+	size_t nTextLen,
+	bool bColumnSelect,
+	bool bLineSelect /*= false*/
+) const
 {
-	/* Windowsクリップボードにコピー */
-	CClipboard cClipboard(GetHwnd());
-	if(!cClipboard){
-		return false;
-	}
-	cClipboard.Empty();
-	return cClipboard.SetText(pszText,nTextLen,bColumnSelect,bLineSelect);
+	return MySetClipboardData(
+		std::wstring_view{ pszText, nTextLen },
+		bColumnSelect,
+		bLineSelect
+	);
 }
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //

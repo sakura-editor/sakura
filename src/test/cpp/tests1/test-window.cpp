@@ -2791,6 +2791,118 @@ TEST_F(EditWndTest, Command_COPY101)
 }
 
 /*!
+ * コマンド：現在編集中のファイルのフォルダー名をクリップボードにコピー
+ */
+TEST_F(EditWndTest, Command_COPYDIRPATH001)
+{
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// パスを無理矢理セットする
+	GetDocument()->m_cDocFile.SetFilePath(dummyPath.c_str());
+
+	ExecEditorCommand(F_COPYDIRPATH);
+
+	// パスを無理矢理リセットする
+	GetDocument()->m_cDocFile.SetFilePath(L"");
+}
+
+/*!
+ * コマンド：現在編集中のファイル名をクリップボードにコピー
+ */
+TEST_F(EditWndTest, Command_COPYFILENAME001)
+{
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// パスを無理矢理セットする
+	GetDocument()->m_cDocFile.SetFilePath(dummyPath.c_str());
+
+	ExecEditorCommand(F_COPYFNAME);
+
+	// パスを無理矢理リセットする
+	GetDocument()->m_cDocFile.SetFilePath(L"");
+}
+
+/*!
+ * コマンド：選択範囲内全行コピー
+ */
+TEST_F(EditWndTest, Command_COPYLINES001)
+{
+	// とりあえずデータを入れる
+	ResetText(L"This is test-data.\n2行目\n3行目。\n", CLogicPoint(2, 2));
+
+	// 2行目～3行目を部分選択する
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// 選択範囲内全行コピー
+	ExecEditorCommand(F_COPYLINES);
+}
+
+/*!
+ * コマンド：選択範囲内全行引用符付きコピー
+ */
+TEST_F(EditWndTest, Command_COPYLINESASPASSAGE001)
+{
+	// とりあえずデータを入れる
+	ResetText(L"This is test-data.\n2行目\n3行目。\n", CLogicPoint(2, 2));
+
+	// 2行目～3行目を部分選択する
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// 選択範囲内全行引用符付きコピー
+	ExecEditorCommand(F_COPYLINESASPASSAGE);
+}
+
+/*!
  * コマンド：選択範囲内全行行番号付きコピー
  */
 TEST_F(EditWndTest, Command_COPYLINESWITHLINENUMBER001)
@@ -2800,6 +2912,17 @@ TEST_F(EditWndTest, Command_COPYLINESWITHLINENUMBER001)
 
 	// 全選択する
 	ExecEditorCommand(F_SELECTALL);
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
 
 	//選択範囲内全行行番号付きコピー
 	ExecEditorCommand(F_COPYLINESWITHLINENUMBER);
@@ -2823,6 +2946,56 @@ TEST_F(EditWndTest, Command_CURLINECENTER001)
 	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
 	ExecEditorCommand(F_CURLINECENTER);
 	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
+}
+
+/*!
+ * コマンド：現在編集中のファイルのパス名をクリップボードにコピー
+ */
+TEST_F(EditWndTest, Command_COPYPATH001)
+{
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// パスを無理矢理セットする
+	GetDocument()->m_cDocFile.SetFilePath(dummyPath.c_str());
+
+	ExecEditorCommand(F_COPYPATH);
+
+	// パスを無理矢理リセットする
+	GetDocument()->m_cDocFile.SetFilePath(L"");
+}
+
+/*!
+ * コマンド：現在編集中のファイルのパス名とカーソル位置をクリップボードにコピー
+ */
+TEST_F(EditWndTest, Command_COPYTAG001)
+{
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	// パスを無理矢理セットする
+	GetDocument()->m_cDocFile.SetFilePath(dummyPath.c_str());
+
+	ExecEditorCommand(F_COPYTAG);
+
+	// パスを無理矢理リセットする
+	GetDocument()->m_cDocFile.SetFilePath(L"");
 }
 
 /*!
@@ -2864,10 +3037,19 @@ TEST_F(EditWndTest, Command_CUT001)
 
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
 	ExecEditorCommand(F_CUT);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n33\r\n"));
-
-	// クリップボードの内容確認は一旦省略
 
 	GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste = bEnableLineModePaste_Old;
 	GetDllShareData().m_Common.m_sEdit.m_bEnableNoSelectCopy = bEnableNoSelectCopy_Old;
@@ -2934,6 +3116,18 @@ TEST_F(EditWndTest, Command_CUT003)
 TEST_F(EditWndTest, Command_CUT_LINE001)
 {
 	ResetText(L"a\nb\nc\n", CLogicPoint(0, 1));
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
 	ExecEditorCommand(F_CUT_LINE);
 	EXPECT_THAT(GetAllText(), StrEq(L"a\nc\n"));
 }

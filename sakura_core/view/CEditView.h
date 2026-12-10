@@ -178,7 +178,8 @@ public:
 	bool MyGetClipboardData( std::wstring& cmemBuf, bool* pbColumnSelect, bool* pbLineSelect = nullptr);			/* クリップボードからデータを取得 */
 
 	//設定
-	bool MySetClipboardData( const WCHAR* pszText, size_t nTextLen, bool bColumnSelect, bool bLineSelect = false );	/* クリップボードにデータを設定 */
+	bool MySetClipboardData(std::wstring_view text, bool bColumnSelect = false, bool bLineSelect = false) const;
+	bool MySetClipboardData(const WCHAR* pszText, size_t nTextLen, bool bColumnSelect, bool bLineSelect = false) const;
 
 	//利用
 	void CopyCurLine( bool bAddCRLFWhenCopy, EEolType neweol, bool bEnableLineModePaste );	/* カーソル行をクリップボードにコピーする */	// 2007.10.08 ryoji
