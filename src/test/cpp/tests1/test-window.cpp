@@ -1968,6 +1968,8 @@ struct EditWndTest : public ::testing::Test, public window::EditorTestSuite, pub
 	 */
 	void SetUp() override
 	{
+		Ole32::setInstance<MockOle32>();
+
 		User32::setInstance<MockUser32>();
 
 		mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"mac"));
@@ -2014,6 +2016,8 @@ struct EditWndTest : public ::testing::Test, public window::EditorTestSuite, pub
 		Shell32::resetInstance();
 
 		User32::resetInstance();
+
+		Ole32::resetInstance();
 
 		TearDownUia();
 	}
@@ -3907,8 +3911,6 @@ TEST_F(EditWndTest, DISABLED_Command_OPEN_POWERSHELL_AS_ADMIN001)
  */
 TEST_F(EditWndTest, Command_PASTE001)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	const auto data = CDataObject::make_instance(L"テスト", false);	// 通常のテキスｔ
@@ -3929,8 +3931,6 @@ TEST_F(EditWndTest, Command_PASTE001)
 	const auto hWnd = pcEditWnd->GetHwnd();
 	FORWARD_WM_PASTE(hWnd, pcEditWnd->DispatchEvent);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n33\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -3940,8 +3940,6 @@ TEST_F(EditWndTest, Command_PASTE001)
  */
 TEST_F(EditWndTest, Command_PASTE002)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
@@ -3961,8 +3959,6 @@ TEST_F(EditWndTest, Command_PASTE002)
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト\r\nテスト2\r\n33\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -3972,8 +3968,6 @@ TEST_F(EditWndTest, Command_PASTE002)
  */
 TEST_F(EditWndTest, Command_PASTE003)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", true);	// 矩形テキスト
@@ -3993,8 +3987,6 @@ TEST_F(EditWndTest, Command_PASTE003)
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n3テスト3\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -4004,8 +3996,6 @@ TEST_F(EditWndTest, Command_PASTE003)
  */
 TEST_F(EditWndTest, Command_PASTE004)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	cxx::com_pointer<IDataObject> data;
@@ -4052,8 +4042,6 @@ TEST_F(EditWndTest, Command_PASTE004)
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\nテスト\r\n22\r\n33\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -4063,8 +4051,6 @@ TEST_F(EditWndTest, Command_PASTE004)
  */
 TEST_F(EditWndTest, Command_PASTE005)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	cxx::com_pointer<IDataObject> data;
@@ -4106,8 +4092,6 @@ TEST_F(EditWndTest, Command_PASTE005)
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト\r\nテスト2\r\n33\r\n"));
 
 	GetDllShareData().m_Common.m_sEdit.m_bConvertEOLPaste = bConvertEOLPaste_Old;
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -4117,8 +4101,6 @@ TEST_F(EditWndTest, Command_PASTE005)
  */
 TEST_F(EditWndTest, Command_PASTE006)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	cxx::com_pointer<IDataObject> data;
@@ -4168,8 +4150,6 @@ TEST_F(EditWndTest, Command_PASTE006)
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n33\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -4179,8 +4159,6 @@ TEST_F(EditWndTest, Command_PASTE006)
  */
 TEST_F(EditWndTest, Command_PASTE101)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	const auto data = CDataObject::make_instance(L"テスト", false);	// 通常のテキスｔ
@@ -4196,8 +4174,6 @@ TEST_F(EditWndTest, Command_PASTE101)
 
 	ExecEditorCommand(F_PASTE);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -4205,8 +4181,6 @@ TEST_F(EditWndTest, Command_PASTE101)
  */
 TEST_F(EditWndTest, Command_PASTEBOX001)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", true);	// 矩形テキスト
@@ -4226,8 +4200,6 @@ TEST_F(EditWndTest, Command_PASTEBOX001)
 
 	ExecEditorCommand(F_PASTEBOX);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト2\r\n3テスト3\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -4235,8 +4207,6 @@ TEST_F(EditWndTest, Command_PASTEBOX001)
  */
 TEST_F(EditWndTest, Command_PASTEBOX002)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
 
 	const auto data = CDataObject::make_instance(L"テスト\r\nテスト", false);	// 通常のテキスｔ
@@ -4256,8 +4226,6 @@ TEST_F(EditWndTest, Command_PASTEBOX002)
 
 	ExecEditorCommand(F_PASTEBOX);
 	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n2テスト\r\nテスト2\r\n33\r\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -5186,8 +5154,6 @@ TEST_F(EditWndTest, DiffComponents001)
  */
 TEST_F(EditWndTest, DragText001)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"ドラッグ＆ドロップのテスト\n", CLogicPoint(10, 0));
 
 	CLayoutPoint ptSelectTo;
@@ -5216,8 +5182,6 @@ TEST_F(EditWndTest, DragText001)
 	GetActiveView().DragSelection();
 
 	EXPECT_THAT(GetAllText(), StrEq(L"ドラッグ＆ドロップの\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
@@ -5225,8 +5189,6 @@ TEST_F(EditWndTest, DragText001)
  */
 TEST_F(EditWndTest, DragText101)
 {
-	Ole32::setInstance<MockOle32>();
-
 	ResetText(L"ドラッグ＆ドロップのテスト\n", CLogicPoint(10, 0));
 
 	CLayoutPoint ptSelectTo;
@@ -5244,8 +5206,6 @@ TEST_F(EditWndTest, DragText101)
 	GetActiveView().DragSelection();
 
 	EXPECT_THAT(GetAllText(), StrEq(L"ドラッグ＆ドロップのテスト\n"));
-
-	Ole32::resetInstance();
 }
 
 /*!
