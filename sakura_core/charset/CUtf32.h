@@ -18,6 +18,8 @@
 */
 class CUtf32 : public CUnicode{
 public:
+	using CCodeBase::UnicodeToCode;	//!< CStringRef を受ける版を隠さない
+
 	//CCodeBaseインターフェース
 	EConvertResult CodeToUnicode(const CMemory& cSrc, CNativeW* pDst) override;	//!< 特定コード → UNICODE    変換
 	EConvertResult UnicodeToCode(const CNativeW& cSrc, CMemory* pDst) override;	//!< UNICODE    → 特定コード 変換

@@ -24,11 +24,18 @@ public:
 		ECodeType	eCodeType		//!< 文字コード
 	)
 	{
-		return std::unique_ptr<CCodeBase>( CreateCodeBase( eCodeType, 0 ) );
+		return MakeCodeBase( eCodeType, 0 );
 	}
 
 	static SLoadFromCodeResult	LoadFromCode(ECodeType eCodeType, std::string_view code);
 	static SConvertToCodeResult	ConvertToCode(ECodeType eCodeType, std::wstring_view wide);
+
+private:
+	//! eCodeTypeに適合する CCodeBaseインスタンス を生成
+	static std::unique_ptr<CCodeBase> MakeCodeBase(
+		ECodeType	eCodeType,		//!< 文字コード
+		int			nFlag			//!< bit 0: MIME Encodeされたヘッダーをdecodeするかどうか
+	);
 };
 
 #endif /* SAKURA_CCODEFACTORY_A5C6C204_F9BD_42BA_A5CD_1B086833CCA4_H_ */

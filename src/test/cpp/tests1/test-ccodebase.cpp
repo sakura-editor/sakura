@@ -769,6 +769,16 @@ INSTANTIATE_TEST_SUITE_P(GetBomCases
 );
 
 /*!
+ * @brief CreateCodeBaseがコードページの文字コードセットを作れること
+ */
+TEST(CCodeFactory, CreateCodeBaseForCodePage)
+{
+	EXPECT_THAT(CCodeFactory::CreateCodeBase(CODE_CPACP), NotNull());
+	EXPECT_THAT(CCodeFactory::CreateCodeBase(CODE_CPOEM), NotNull());
+	EXPECT_THAT(CCodeFactory::CreateCodeBase(ECodeType(932)), NotNull());	// 932: 日本語（シフトJIS）のコードページ
+}
+
+/*!
  * @brief GetEolテストのパラメーター
  *
  * @param eCodeType 文字コードセット種別

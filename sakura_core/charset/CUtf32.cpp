@@ -12,8 +12,10 @@
 #include "codeutil.h"
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <new>
+#include <span>
+#include <string>
+#include <vector>
 
 // UTF-32 ⇔ UTF-16 の変換。
 // 変換できないデータは U+DC00〜U+DCFF（バイナリ1バイト）として扱う。
@@ -54,10 +56,10 @@ int GetUtf16Length(uint32_t c)
 }
 
 //! バイナリを U+DC00〜U+DCFF にする（CCodeBase::BinToText と同じ対応付け）
-void BinToUtf16(const std::byte* pSrc, int nLen, wchar_t* pDst)
+void BinToUtf16(std::span<const std::byte> bin, wchar_t* pDst)
 {
-	for (int k = 0; k < nLen; ++k) {
-		pDst[k] = static_cast<wchar_t>(0xDC00 + std::to_integer<int>(pSrc[k]));
+	for (size_t k = 0; k < bin.size(); ++k) {
+		pDst[k] = static_cast<wchar_t>(0xDC00 + std::to_integer<int>(bin[k]));
 	}
 }
 
@@ -85,7 +87,7 @@ int Utf32ToUtf16(const std::byte* pSrc, int nSrcLen, wchar_t* pDst, int nDstLen,
 		}
 		wchar_t* q = pDst + nDstUseLen;
 		if (bTail || nLen == 4) {
-			BinToUtf16(p, nLen, q);
+			BinToUtf16(std::span{ p, static_cast<size_t>(nLen) }, q);
 		} else if (nLen == 2) {
 			const uint32_t x = c - 0x10000;
 			q[0] = static_cast<wchar_t>(0xD800 | (x >> 10));
@@ -104,14 +106,14 @@ int Utf32ToUtf16(const std::byte* pSrc, int nSrcLen, wchar_t* pDst, int nDstLen,
 	@param pDst nullptr のときは、長さだけを数える
 	@retval false pDst の長さが足りない
 */
-bool PutBinary(const wchar_t* pBinary, int nBinaryLen, std::byte* pDst, int nDstLen, int& nDstUseLen)
+bool PutBinary(std::span<const wchar_t> binary, std::byte* pDst, int nDstLen, int& nDstUseLen)
 {
 	if (pDst != nullptr) {
 		if (nDstLen - nDstUseLen < 4) {
 			return false;
 		}
-		for (int k = 0; k < 4; ++k) {
-			pDst[nDstUseLen + k] = k < nBinaryLen ? static_cast<std::byte>(CCodeBase::TextToBin(pBinary[k])) : std::byte{ 0 };
+		for (size_t k = 0; k < 4; ++k) {
+			pDst[nDstUseLen + k] = k < binary.size() ? static_cast<std::byte>(CCodeBase::TextToBin(binary[k])) : std::byte{ 0 };
 		}
 	}
 	nDstUseLen += 4;
@@ -176,7 +178,7 @@ int Utf16ToUtf32(const wchar_t* pSrc, int nSrcLen, std::byte* pDst, int nDstLen,
 		if (IsBinaryOnSurrogate(pSrc[i])) {
 			if (nBinaryLen < 4) {
 				++nBinaryLen;
-			} else if (PutBinary(pSrc + i - nBinaryLen, nBinaryLen, pDst, nDstLen, nDstUseLen)) {
+			} else if (PutBinary(std::span{ pSrc + i - nBinaryLen, static_cast<size_t>(nBinaryLen) }, pDst, nDstLen, nDstUseLen)) {
 				nBinaryLen = 0;
 			} else {
 				return 0;
@@ -184,13 +186,13 @@ int Utf16ToUtf32(const wchar_t* pSrc, int nSrcLen, std::byte* pDst, int nDstLen,
 			++i;
 			continue;
 		}
-		if (nBinaryLen != 0 && !PutBinary(pSrc + i - nBinaryLen, nBinaryLen, pDst, nDstLen, nDstUseLen)) {
+		if (nBinaryLen != 0 && !PutBinary(std::span{ pSrc + i - nBinaryLen, static_cast<size_t>(nBinaryLen) }, pDst, nDstLen, nDstUseLen)) {
 			return 0;
 		}
 		nBinaryLen = 0;
 		const bool bPair = i + 1 < nSrcLen && IsUtf16SurrogHi(pSrc[i]) && IsUtf16SurrogLow(pSrc[i + 1]);
-		const uint32_t c = bPair ? static_cast<uint32_t>(DecodeUtf16Surrog(pSrc[i], pSrc[i + 1])) : static_cast<uint16_t>(pSrc[i]);
-		if (!PutChar(c, pDst, nDstLen, nDstUseLen, bBigEndian)) {
+		if (const uint32_t c = bPair ? static_cast<uint32_t>(DecodeUtf16Surrog(pSrc[i], pSrc[i + 1])) : static_cast<uint16_t>(pSrc[i]);
+			!PutChar(c, pDst, nDstLen, nDstUseLen, bBigEndian)) {
 			return 0;
 		}
 		i += bPair ? 2 : 1;
@@ -208,8 +210,10 @@ EConvertResult CUtf32::CodeToUnicode(const CMemory& cSrc, CNativeW* pDst)
 
 	// 変換先バッファサイズとその確保
 	const int nDstCch = Utf32ToUtf16(pSrc, nSrcLen, nullptr, 0, m_bBigEndian);
-	std::unique_ptr<wchar_t[]> pDstBuffer(new (std::nothrow) wchar_t[nDstCch]);
-	if (!pDstBuffer) {
+	std::wstring dstBuffer;
+	try {
+		dstBuffer.resize(static_cast<size_t>(nDstCch));
+	} catch (const std::bad_alloc&) {
 		return RESULT_FAILURE;
 	}
 
@@ -217,13 +221,13 @@ EConvertResult CUtf32::CodeToUnicode(const CMemory& cSrc, CNativeW* pDst)
 	int nDstLen = 0;
 	EConvertResult ret = RESULT_COMPLETE;
 	if (0 < nSrcLen) {
-		nDstLen = Utf32ToUtf16(pSrc, nSrcLen, pDstBuffer.get(), nDstCch, m_bBigEndian);
+		nDstLen = Utf32ToUtf16(pSrc, nSrcLen, dstBuffer.data(), nDstCch, m_bBigEndian);
 		if (nDstLen == 0) {
 			ret = RESULT_FAILURE;
 		}
 	}
 
-	pDst->_GetMemory()->SetRawDataHoldBuffer(pDstBuffer.get(), nDstLen * sizeof(wchar_t));
+	pDst->_GetMemory()->SetRawDataHoldBuffer(dstBuffer.data(), nDstLen * sizeof(wchar_t));
 	return ret;
 }
 
@@ -237,17 +241,19 @@ EConvertResult CUtf32::UnicodeToCode(const CNativeW& cSrc, CMemory* pDst)
 
 	// 必要なバッファサイズを調べてメモリを確保
 	const int nBuffSize = Utf16ToUtf32(pSrc, nSrcLen, nullptr, 0, m_bBigEndian);
-	std::unique_ptr<std::byte[]> pDstBuffer(new (std::nothrow) std::byte[nBuffSize]);
-	if (!pDstBuffer) {
+	std::vector<std::byte> dstBuffer;
+	try {
+		dstBuffer.resize(static_cast<size_t>(nBuffSize));
+	} catch (const std::bad_alloc&) {
 		return RESULT_FAILURE;
 	}
 
 	// 変換
-	const int nDstLen = Utf16ToUtf32(pSrc, nSrcLen, pDstBuffer.get(), nBuffSize, m_bBigEndian);
+	const int nDstLen = Utf16ToUtf32(pSrc, nSrcLen, dstBuffer.data(), nBuffSize, m_bBigEndian);
 	if (nDstLen <= 0) {
 		return RESULT_FAILURE;
 	}
 
-	pDst->SetRawDataHoldBuffer(pDstBuffer.get(), nDstLen);
+	pDst->SetRawDataHoldBuffer(dstBuffer.data(), nDstLen);
 	return RESULT_COMPLETE;
 }
