@@ -2527,6 +2527,10 @@ TEST_F(EditWndTest, Command_BASE64DECODE001)
 
 	ExecEditorCommand(F_SELECTALL);
 
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModalSaveDlg(_, _))
+		.WillOnce(testing::DoDefault());
+
 	ExecEditorCommand(F_BASE64DECODE);
 
 	EXPECT_TRUE(fexist(dummyPath));
@@ -4517,6 +4521,10 @@ TEST_F(EditWndTest, Command_UUDECODE001)
 	ResetText(L"begin 666 test\r\n&<V%K=7)A\r\n \r\nend\r\n");
 
 	ExecEditorCommand(F_SELECTALL);
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModalSaveDlg(_, _))
+		.WillOnce(testing::DoDefault());
 
 	ExecEditorCommand(F_UUDECODE);
 
