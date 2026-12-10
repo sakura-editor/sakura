@@ -104,7 +104,7 @@
 		{
 			auto mem = cxx::GlobalString{ me.hGlobal };
 			if (auto convResult = CCodeFactory::LoadFromCode(ECodeType::CODE_SJIS, mem.string());
-				RESULT_FAILURE != convResult.result)
+				RESULT_COMPLETE == convResult.result)
 			{
 				buffer = std::move(convResult.destination);
 			}
@@ -139,7 +139,7 @@
 		auto mem = cxx::GlobalWString{ me.hGlobal };
 		auto wstr = mem.wstring();
 		if (auto convResult = CCodeFactory::LoadFromCode(ECodeType::CODE_UTF16LE, std::string_view{ LPCSTR(wstr.c_str()), wstr.length() * sizeof(WCHAR) });
-			RESULT_FAILURE != convResult.result)
+			RESULT_COMPLETE == convResult.result)
 		{
 			buffer = std::move(convResult.destination);
 		}
