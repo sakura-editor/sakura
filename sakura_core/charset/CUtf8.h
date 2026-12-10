@@ -9,12 +9,12 @@
 #define SAKURA_CUTF8_0BA7EBF5_EAEF_4EA0_BC3A_8337CDD524DF_H_
 #pragma once
 
-#include "CCodeBase.h"
+#include "CUnicode.h"
 #include "charset/codeutil.h"
 
 struct CommonSetting_Statusbar;
 
-class CUtf8 : public CCodeBase{
+class CUtf8 : public CUnicode{
 public:
 
 	//CCodeBaseインターフェース

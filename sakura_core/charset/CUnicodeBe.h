@@ -12,7 +12,7 @@
 #include "CCodeBase.h"
 #include "CUnicode.h"
 
-class CUnicodeBe : public CCodeBase{
+class CUnicodeBe : public CUnicode{
 public:
 	//CCodeBaseインターフェース
 	EConvertResult CodeToUnicode(const CMemory& cSrc, CNativeW* pDst) override{ return UnicodeBEToUnicode(cSrc, pDst); }	//!< 特定コード → UNICODE    変換

@@ -10,10 +10,15 @@
 #include <atomic>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 #include "charset/charset.h"
 #include "charset/CCodePage.h"
+#include "charset/CCesu8.h"
+#include "charset/CUnicode.h"
+#include "charset/CUnicodeBe.h"
+#include "charset/CUtf8.h"
 
 //! テストで使う文字コードの一覧。いずれも msCodeSet に登録されている
 constexpr std::array codes = {
@@ -118,6 +123,17 @@ TEST(CCodeTypeName, UseBomForUtf32)
 {
 	EXPECT_THAT(CCodeTypeName(CODE_UTF32LE).UseBom(), testing::IsTrue());
 	EXPECT_THAT(CCodeTypeName(CODE_UTF32BE).UseBom(), testing::IsTrue());
+}
+
+/*!
+	@brief Unicode 系の変換クラスが CUnicode の下にあること
+*/
+TEST(CCodeBase, UnicodeClassesDeriveFromCUnicode)
+{
+	EXPECT_THAT((std::is_same_v<CUtf16Le, CUnicode>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUnicode, CUnicodeBe>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUnicode, CUtf8>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUtf8, CCesu8>), testing::IsTrue());
 }
 
 /*!

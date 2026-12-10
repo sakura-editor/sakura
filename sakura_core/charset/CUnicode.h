@@ -29,4 +29,7 @@ public:
 	inline static EConvertResult UnicodeToUnicode_in(const CMemory& cSrc, CNativeW* pDst){ return _UnicodeToUnicode_in(cSrc, pDst, false); }
 	inline static EConvertResult UnicodeToUnicode_out(const CNativeW& cSrc, CMemory* pDst){ return _UnicodeToUnicode_out(cSrc, pDst, false); }
 };
+
+//! UTF-16LE の変換。Unicode 系の変換クラスの基底 CUnicode が UTF-16LE を受け持つ
+using CUtf16Le = CUnicode;
 #endif /* SAKURA_CUNICODE_58DBF44E_DCA1_43C3_B825_EAF692A045DC_H_ */
