@@ -28,4 +28,8 @@ struct Ole32 : public TSakuraSingleton<Ole32>
 	virtual HRESULT OleGetClipboard(
 		_Outptr_ LPDATAOBJECT FAR* ppDataObj
 	) const;
+
+	virtual HRESULT OleSetClipboard(
+		IN LPDATAOBJECT pDataObj
+	) const;
 };

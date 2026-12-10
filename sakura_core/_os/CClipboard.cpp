@@ -159,6 +159,37 @@
 	};
 }
 
+/* static */ void CClipboard::SetOleDataObject(
+	LPDATAOBJECT pDataObject
+)
+{
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!pDataObject) throw std::invalid_argument("pDataObject is required.");
+
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (const auto formats = GetAvailableClipFormats(pDataObject); formats.empty()) throw std::invalid_argument("pDataObject have no contents.");
+
+	auto hr = E_FAIL;
+
+	for (int attempt = 0; attempt < CLIPBOARD_RETRY_COUNT; ++attempt) {
+		hr = Ole32::getInstance()->OleSetClipboard(pDataObject);
+		if (SUCCEEDED(hr))
+		{
+			break;
+		}
+		
+		// If this is not the last attempt, sleep briefly before retrying
+		if (attempt < CLIPBOARD_RETRY_COUNT - 1) {
+			::Sleep(CLIPBOARD_RETRY_DELAY_MS);
+		}
+	}
+	
+	if (FAILED(hr))
+	{
+		throw cxx::make_system_error("OleSetClipboard() failed");
+	}
+}
+
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 //               コンストラクタ・デストラクタ                  //
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //

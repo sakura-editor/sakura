@@ -96,6 +96,10 @@ public:
 		LPDATAOBJECT pDataObject
 	);
 
+	static void SetOleDataObject(
+		LPDATAOBJECT pDataObject
+	);
+
 	//コンストラクタ・デストラクタ
 	explicit CClipboard(HWND hwnd); //!< コンストラクタ内でクリップボードが開かれる
 	CClipboard(const Me&) = delete;

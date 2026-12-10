@@ -30,3 +30,12 @@ HRESULT Ole32::OleGetClipboard(
 		ppDataObj
 	);
 }
+
+HRESULT Ole32::OleSetClipboard(
+	IN LPDATAOBJECT pDataObj
+) const
+{
+	return ::OleSetClipboard(
+		pDataObj
+	);
+}

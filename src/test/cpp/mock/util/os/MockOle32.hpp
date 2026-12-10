@@ -23,6 +23,10 @@ struct MockOle32 final : public Ole32
 		_Outptr_ LPDATAOBJECT FAR* ppDataObj
 	));
 
+	MOCK_CONST_METHOD1(OleSetClipboard, HRESULT(
+		IN LPDATAOBJECT pDataObj
+	));
+
 	static HRESULT _DoDragDrop(
 		IN LPDATAOBJECT pDataObj,
 		IN LPDROPSOURCE pDropSource,
@@ -32,6 +36,10 @@ struct MockOle32 final : public Ole32
 
 	static HRESULT _OleGetClipboard(
 		_Outptr_ LPDATAOBJECT FAR* ppDataObj
+	);
+
+	static HRESULT _OleSetClipboard(
+		IN LPDATAOBJECT pDataObj
 	);
 
 	MockOle32();
