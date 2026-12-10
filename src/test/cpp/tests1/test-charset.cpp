@@ -109,6 +109,18 @@ TEST(CCodeTypeName, BracketFromMultipleThreads_NotCorrupted)
 }
 
 /*!
+	@brief UTF-32 は文字コードの一覧に登録がなく、BOM の有無は変換を行って調べる。BOM があること
+
+	@note CCodePage(Windows のコードページ変換)は UTF-32 の変換ができないので、
+		  CCodeFactory が選ぶ変換で BOM を調べていないと、BOM なしと判定されてしまう。
+*/
+TEST(CCodeTypeName, UseBomForUtf32)
+{
+	EXPECT_THAT(CCodeTypeName(CODE_UTF32LE).UseBom(), testing::IsTrue());
+	EXPECT_THAT(CCodeTypeName(CODE_UTF32BE).UseBom(), testing::IsTrue());
+}
+
+/*!
 	@brief 登録済みの文字コードでは CCodeTypeName::Bracket() と同じ表記が返ること
 */
 TEST(CCodePage, GetNameBracketReturnsBracketForKnownCode)

@@ -18,7 +18,7 @@
 */
 #include "StdAfx.h"
 #include "charset.h"
-#include "CCodePage.h"
+#include "CCodeFactory.h"
 #include <vector>
 #include <map>
 #include <mutex>
@@ -135,9 +135,13 @@ bool CCodeTypeName::UseBom()
 {
 	if (msCodeSet.find( m_eCodeType ) == msCodeSet.end()) {
 		if( IsValidCodeOrCPType(m_eCodeType) ){
-			CCodePage encoding(m_eCodeType);
+			// 変換は CCodeFactory が選ぶ(UTF-32 は Windows のコードページ変換では扱えない)
+			const auto pCodeBase = CCodeFactory::CreateCodeBase(m_eCodeType);	// std::unique_ptr<CCodeBase>
+			if (!pCodeBase) {
+				return false;
+			}
 			CMemory mem;
-			encoding.GetBom(&mem);
+			pCodeBase->GetBom(&mem);
 			return 0 < mem.GetRawLength();
 		}
 		return false;
