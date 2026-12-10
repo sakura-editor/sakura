@@ -137,6 +137,8 @@ TEST(CCodeBase, UnicodeClassesDeriveFromCUnicode)
 	EXPECT_THAT((std::is_base_of_v<CUtf8, CCesu8>), testing::IsTrue());
 	EXPECT_THAT((std::is_base_of_v<CUnicode, CUtf32Le>), testing::IsTrue());
 	EXPECT_THAT((std::is_base_of_v<CUnicode, CUtf32Be>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUtf32, CUtf32Le>), testing::IsTrue());
+	EXPECT_THAT((std::is_base_of_v<CUtf32, CUtf32Be>), testing::IsTrue());
 }
 
 /*!
