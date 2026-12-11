@@ -12,7 +12,7 @@
 #include "CCodeBase.h"
 #include "CUtf8.h"
 
-class CCesu8 : public CCodeBase {
+class CCesu8 : public CUtf8 {
 public:
 
 	//CCodeBaseインターフェース

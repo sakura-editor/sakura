@@ -624,6 +624,100 @@ TEST(CCodeBase, codeUtf32Be)
 }
 
 /*!
+ * @brief UTF-32 の読み込みのテストのパラメーター
+ *
+ * @param eCodeType 文字コードセット種別
+ * @param bytes 読み込むバイト列
+ * @param expected 読み込まれる文字列
+ */
+using Utf32LoadTestParam = std::tuple<ECodeType, std::string, std::wstring>;
+
+//! UTF-32 の読み込みのテストのためのフィクスチャクラス
+class Utf32LoadTest : public ::testing::TestWithParam<Utf32LoadTestParam> {};
+
+/*!
+ * @brief UTF-32 の読み込みのテスト（変換できないデータ・サロゲートペア）
+ */
+TEST_P(Utf32LoadTest, test)
+{
+	const auto  eCodeType = std::get<0>(GetParam());
+	const auto& bytes     = std::get<1>(GetParam());
+	const auto& expected  = std::get<2>(GetParam());
+
+	const auto result = CCodeFactory::LoadFromCode(eCodeType, bytes);
+	EXPECT_THAT(result.destination, StrEq(expected));
+	EXPECT_THAT(result, IsTrue());
+}
+
+/*!
+ * @brief パラメータテストをインスタンス化する
+ */
+INSTANTIATE_TEST_SUITE_P(Utf32LoadCases
+	, Utf32LoadTest
+	, ::testing::Values(
+		Utf32LoadTestParam{ CODE_UTF32LE, std::string{ "\xB9\xF6\x01\x00", 4 }, L"\U0001F6B9" },							// サロゲートペアになる
+		Utf32LoadTestParam{ CODE_UTF32BE, std::string{ "\x00\x01\xF6\xB9", 4 }, L"\U0001F6B9" },
+		Utf32LoadTestParam{ CODE_UTF32LE, std::string{ "\x00\xD8\x00\x00", 4 }, L"\xDC00\xDCD8\xDC00\xDC00" },			// サロゲートの断片はバイナリ
+		Utf32LoadTestParam{ CODE_UTF32BE, std::string{ "\x00\x00\xD8\x00", 4 }, L"\xDC00\xDC00\xDCD8\xDC00" },
+		Utf32LoadTestParam{ CODE_UTF32LE, std::string{ "\x00\x00\x11\x00", 4 }, L"\xDC00\xDC00\xDC11\xDC00" },			// U+10FFFF より大きい値はバイナリ
+		Utf32LoadTestParam{ CODE_UTF32BE, std::string{ "\x00\x11\x00\x00", 4 }, L"\xDC00\xDC11\xDC00\xDC00" },
+		Utf32LoadTestParam{ CODE_UTF32LE, std::string{ "A\0\0\0" "B", 5 }, L"A\xDC42" },								// 末尾の 4 バイトに満たない部分はバイナリ
+		Utf32LoadTestParam{ CODE_UTF32BE, std::string{ "\0\0\0A" "B", 5 }, L"A\xDC42" },
+		Utf32LoadTestParam{ CODE_UTF32LE, std::string{}, std::wstring{} }
+	)
+);
+
+/*!
+ * @brief UTF-32 の書き込みのテストのパラメーター
+ *
+ * @param eCodeType 文字コードセット種別
+ * @param text 書き込む文字列
+ * @param expected 書き込まれるバイト列
+ * @param bComplete 変換が成功するか
+ */
+using Utf32SaveTestParam = std::tuple<ECodeType, std::wstring, std::string, bool>;
+
+//! UTF-32 の書き込みのテストのためのフィクスチャクラス
+class Utf32SaveTest : public ::testing::TestWithParam<Utf32SaveTestParam> {};
+
+/*!
+ * @brief UTF-32 の書き込みのテスト（バイナリ U+DC00〜U+DCFF・サロゲート）
+ */
+TEST_P(Utf32SaveTest, test)
+{
+	const auto  eCodeType = std::get<0>(GetParam());
+	const auto& text      = std::get<1>(GetParam());
+	const auto& expected  = std::get<2>(GetParam());
+	const auto  bComplete = std::get<3>(GetParam());
+
+	const auto result = CCodeFactory::ConvertToCode(eCodeType, text);
+	EXPECT_THAT(result.destination, StrEq(expected));
+	EXPECT_THAT(static_cast<bool>(result), testing::Eq(bComplete));
+}
+
+/*!
+ * @brief パラメータテストをインスタンス化する
+ */
+INSTANTIATE_TEST_SUITE_P(Utf32SaveCases
+	, Utf32SaveTest
+	, ::testing::Values(
+		Utf32SaveTestParam{ CODE_UTF32LE, L"\xDC41\xDC42" L"A", std::string{ "\x41\x42\0\0" "A\0\0\0", 8 }, true },				// 4 つに満たないバイナリは 0 で埋める
+		Utf32SaveTestParam{ CODE_UTF32BE, L"\xDC41\xDC42" L"A", std::string{ "\x41\x42\0\0" "\0\0\0A", 8 }, true },
+		Utf32SaveTestParam{ CODE_UTF32LE, L"\xDC01\xDC02\xDC03\xDC04" L"A", std::string{ "\x01\x02\x03\x04" "A\0\0\0", 8 }, true },
+		Utf32SaveTestParam{ CODE_UTF32BE, L"\xDC01\xDC02\xDC03\xDC04" L"A", std::string{ "\x01\x02\x03\x04" "\0\0\0A", 8 }, true },
+		Utf32SaveTestParam{ CODE_UTF32LE, L"\xDC01\xDC02\xDC03\xDC04\xDC05", std::string{ "\x01\x02\x03\x04", 4 }, true },		// 👈バグ。5 つ目のバイナリが消える
+		Utf32SaveTestParam{ CODE_UTF32BE, L"\xDC01\xDC02\xDC03\xDC04\xDC05", std::string{ "\x01\x02\x03\x04", 4 }, true },		// 👈バグ。5 つ目のバイナリが消える
+		Utf32SaveTestParam{ CODE_UTF32LE, L"\xDC41\U0001F6B9", std::string{ "\x41\0\0\0" "\xB9\xF6\x01\x00", 8 }, true },
+		Utf32SaveTestParam{ CODE_UTF32BE, L"\xDC41\U0001F6B9", std::string{ "\x41\0\0\0" "\x00\x01\xF6\xB9", 8 }, true },
+		Utf32SaveTestParam{ CODE_UTF32LE, L"\xD800" L"A", std::string{ "\x00\xD8\0\0" "A\0\0\0", 8 }, true },					// 組にならないサロゲートは、そのまま書く
+		Utf32SaveTestParam{ CODE_UTF32BE, L"\xD800" L"A", std::string{ "\0\0\xD8\x00" "\0\0\0A", 8 }, true },
+		Utf32SaveTestParam{ CODE_UTF32LE, L"A\xDC42", std::string{ "A\0\0\0", 4 }, true },										// 👈バグ。末尾のバイナリが消える
+		Utf32SaveTestParam{ CODE_UTF32BE, L"A\xDC42", std::string{ "\0\0\0A", 4 }, true },										// 👈バグ。末尾のバイナリが消える
+		Utf32SaveTestParam{ CODE_UTF32LE, L"\xDC42", std::string{}, false }													// 👈バグ。末尾のバイナリだけだと失敗する
+	)
+);
+
+/*!
  * @brief GetBomテストのパラメーター
  *
  * @param eCodeType 文字コードセット種別
@@ -673,6 +767,16 @@ INSTANTIATE_TEST_SUITE_P(GetBomCases
 		GetBomTestParam{ CODE_CESU8,	"\xEF\xBB\xBF" }
 	)
 );
+
+/*!
+ * @brief CreateCodeBaseがコードページの文字コードセットを作れること
+ */
+TEST(CCodeFactory, CreateCodeBaseForCodePage)
+{
+	EXPECT_THAT(CCodeFactory::CreateCodeBase(CODE_CPACP), NotNull());
+	EXPECT_THAT(CCodeFactory::CreateCodeBase(CODE_CPOEM), NotNull());
+	EXPECT_THAT(CCodeFactory::CreateCodeBase(ECodeType(932)), NotNull());	// 932: 日本語（シフトJIS）のコードページ
+}
 
 /*!
  * @brief GetEolテストのパラメーター

@@ -230,6 +230,7 @@
     <ClInclude Include="charset\CShiftJis.h" />
     <ClInclude Include="charset\CUnicode.h" />
     <ClInclude Include="charset\CUnicodeBe.h" />
+    <ClInclude Include="charset\CUtf32.h" />
     <ClInclude Include="charset\CUtf7.h" />
     <ClInclude Include="charset\CUtf8.h" />
     <ClInclude Include="env\CHokanMgr.h" />
@@ -610,6 +611,7 @@
     <ClCompile Include="charset\CShiftJis.cpp" />
     <ClCompile Include="charset\CUnicode.cpp" />
     <ClCompile Include="charset\CUnicodeBe.cpp" />
+    <ClCompile Include="charset\CUtf32.cpp" />
     <ClCompile Include="charset\CUtf7.cpp" />
     <ClCompile Include="charset\CUtf8.cpp" />
     <ClCompile Include="env\CHokanMgr.cpp" />

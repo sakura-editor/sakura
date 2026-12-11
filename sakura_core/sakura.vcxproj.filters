@@ -460,6 +460,9 @@
     <ClInclude Include="charset\CUnicodeBe.h">
       <Filter>Cpp Source Files\charset</Filter>
     </ClInclude>
+    <ClInclude Include="charset\CUtf32.h">
+      <Filter>Cpp Source Files\charset</Filter>
+    </ClInclude>
     <ClInclude Include="charset\CUtf7.h">
       <Filter>Cpp Source Files\charset</Filter>
     </ClInclude>
@@ -1574,6 +1577,9 @@
       <Filter>Cpp Source Files\charset</Filter>
     </ClCompile>
     <ClCompile Include="charset\CUnicodeBe.cpp">
+      <Filter>Cpp Source Files\charset</Filter>
+    </ClCompile>
+    <ClCompile Include="charset\CUtf32.cpp">
       <Filter>Cpp Source Files\charset</Filter>
     </ClCompile>
     <ClCompile Include="charset\CUtf7.cpp">

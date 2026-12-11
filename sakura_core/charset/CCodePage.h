@@ -72,11 +72,6 @@ protected:
 	
 	static BOOL CALLBACK CallBackEnumCodePages( LPCWSTR );
 
-	static int MultiByteToWideChar2(UINT codepage, int flags, const char* pSrc, int nSrcLen, wchar_t* pDst, int nDstLen);
 	static int WideCharToMultiByte2(UINT codepage, int flags, const wchar_t* pSrc, int nSrcLen, char* pDst, int nDstLen);
-	static int S_UTF32LEToUnicode(const char* pSrc, int nSrcLen, wchar_t* pDst, int nDstLen);
-	static int S_UTF32BEToUnicode(const char* pSrc, int nSrcLen, wchar_t* pDst, int nDstLen);
-	static int S_UnicodeToUTF32LE(const wchar_t* pSrc, int nSrcLen, char* pDst, int nDstLen);
-	static int S_UnicodeToUTF32BE(const wchar_t* pSrc, int nSrcLen, char* pDst, int nDstLen);
 };
 #endif /* SAKURA_CCODEPAGE_2FB24C14_37A2_4D64_BF97_973E456462CE_H_ */
