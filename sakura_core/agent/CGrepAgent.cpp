@@ -368,18 +368,22 @@ std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
 }
 
 /*!
-	@brief 編集中のテキストの検索(:HWND:)で、対象のウィンドウの今の行数を取る
+	@brief 編集中のテキストの検索(:HWND:)で、対象が自分のウィンドウなら、自分の文書の今の行数を返す
 
-	@param[in]	hWnd	対象のウィンドウ。nullptr(ファイルを検索する)なら空を返す
-	@return	行数。取れないときは空(検索するときに CFileLoadOrWnd::FileOpen() がエラーにする)
+	対象が自分のウィンドウ(結果のウィンドウで「編集中のテキストから検索」をしたとき)は、
+	対象と出力先が同じ文書になる。行数はメッセージで聞かず、自分の文書から直接取る。
+
+	@param[in]	hWndTarget	対象のウィンドウ。nullptr(ファイルを検索する)なら空を返す
+	@param[in]	hWndSelf	自分のウィンドウ
+	@param[in]	cDocLineMgr	自分の文書の行
+	@return	行数。対象がほかのウィンドウ・ファイルなら空(今の行数まで読む)
 */
-std::optional<int> GetTargetLineCount( HWND hWnd )
+std::optional<int> GetTargetLineCount( const HWND__* hWndTarget, const HWND__* hWndSelf, const CDocLineMgr& cDocLineMgr )
 {
-	DWORD_PTR dwLineCount = 0;
-	if( !hWnd || 0 == ::SendMessageTimeout( hWnd, MYWM_GETLINECOUNT, 0, 0, SMTO_NORMAL, 10000, &dwLineCount ) ){
+	if( !hWndTarget || hWndTarget != hWndSelf ){
 		return std::nullopt;
 	}
-	return int( dwLineCount );
+	return int( cDocLineMgr.GetLineCount() );
 }
 
 /*!
@@ -1172,10 +1176,10 @@ DWORD CGrepAgent::DoGrep(
 	nWork = cmemMessage.GetStringLength();
 	pszWork = cmemMessage.GetStringPtr();
 
-	// 編集中のテキストを検索するときは、見出しを足す前の行までを検索する。
+	// 自分のウィンドウの編集中のテキストを検索するときは、見出しを足す前の行までを検索する。
 	// 結果のウィンドウで「編集中のテキストから検索」をすると、対象と出力先が同じ文書になり、
 	// これから足す見出し(検索キーを含む)を検索してしまうため(#1936)
-	const auto optTargetLineCount = grep::GetTargetLineCount( hWndTarget );
+	const auto optTargetLineCount = grep::GetTargetLineCount( hWndTarget, CEditWnd::getInstance()->GetHwnd(), pcViewDst->m_pcEditDoc->m_cDocLineMgr );
 
 //@@@ 2002.01.03 YAZAKI Grep直後はカーソルをGrep直前の位置に動かす
 	CLayoutInt tmp_PosY_Layout = pcViewDst->m_pcEditDoc->m_cLayoutMgr.GetLineCount();
