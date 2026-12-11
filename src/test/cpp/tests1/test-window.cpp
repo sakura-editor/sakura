@@ -4716,6 +4716,92 @@ TEST_F(EditWndTest, Command_TAGJUMP101)
 }
 
 /*!
+ * コマンド：元に戻す
+ *
+ * 挿入操作をアンドゥしてリドゥする
+ */
+TEST_F(EditWndTest, Command_UNDO001)
+{
+	ResetText(L"");
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ResetText(L"test\r\n", CLogicPoint(0, 1));
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	//const auto hWnd = pcEditWnd->GetHwnd();
+	//FORWARD_WM_UNDO(hWnd, pcEditWnd->DispatchEvent);
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ExecEditorCommand(F_REDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+}
+
+/*!
+ * コマンド：元に戻す
+ *
+ * 置換操作をアンドゥしてリドゥする
+ */
+TEST_F(EditWndTest, Command_UNDO002)
+{
+	ResetText(L"");
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ResetText(L"test\r\n", CLogicPoint(0, 0));
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	GetActiveView().GetCommander().HandleCommand( F_INSTEXT_W, true, LPARAM(L"てすと\n"), 4, 0L, 0L );
+	EXPECT_THAT(GetAllText(), StrEq(L"てすと\n"));
+
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	ExecEditorCommand(F_REDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"てすと\n"));
+}
+
+/*!
+ * コマンド：元に戻す
+ *
+ * 削除操作をアンドゥしてリドゥする
+ *
+ * OPE_DELETE が記録されると思いきや、置換操作が記録される。
+ *
+ * 削除 ≒ 選択範囲を空にする なので当然と言えば当然。
+ */
+TEST_F(EditWndTest, Command_UNDO003)
+{
+	ResetText(L"");
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ResetText(L"test\r\n", CLogicPoint(0, 0));
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	ExecEditorCommand(F_DELETE);
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	ExecEditorCommand(F_REDO);
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+}
+
+/*!
  * コマンド：逆SPACEインデント
  */
 TEST_F(EditWndTest, Command_UNINDENT_SPACE001)
