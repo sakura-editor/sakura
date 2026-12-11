@@ -248,25 +248,34 @@ void CViewCommander::Command_PASTE( int option )
 	// 2007.10.04 ryoji
 	// 行コピー（MSDEVLineSelect形式）のテキストで末尾が改行になっていなければ改行を追加する
 	// ※レイアウト折り返しの行コピーだった場合は末尾が改行になっていない
-	if( bLineSelect ){
-		if( !WCODE::IsLineDelimiter(pszText[nTextLen - 1], GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol) ){
-			clipData.append(GetDocument()->m_cDocEditor.GetNewLineCode().GetValue2());
-			nTextLen = clipData.size();
-			pszText = clipData.data();
-		}
+	if (bLineSelect &&
+		!WCODE::IsLineDelimiter(clipData.back(), GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol))
+	{
+		clipData.append(GetDocEditor().GetNewLineCode().GetValue2());
+		nTextLen = clipData.size();
+		pszText = clipData.data();
 	}
 
-	if( bConvertEol ){
+	if (bConvertEol) {
+		// 改行コード変換後のサイズを計算する
 		auto nConvertedTextLen = ConvertEol( pszText, (ptrdiff_t)nTextLen, nullptr );
-		wchar_t	*pszConvertedText = new wchar_t[nConvertedTextLen];
+
+		// 改行コード変換後のテキストを格納するバッファを確保する
+		std::wstring buffer(nConvertedTextLen, L'\0');
+
+		// 改行コード変換を行う
+		auto pszConvertedText = buffer.data();
 		ConvertEol( pszText, nTextLen, pszConvertedText );
-		// テキストを貼り付け
-		Command_INSTEXT( true, pszConvertedText, nConvertedTextLen, true, bLineSelect );	// 2010.09.17 ryoji
-		delete [] pszConvertedText;
-	}else{
-		// テキストを貼り付け
-		Command_INSTEXT( true, pszText, nTextLen, true, bLineSelect );	// 2010.09.17 ryoji
+
+		// 変換後のテキストをclipDataに移動する
+		clipData.swap(buffer);
+		nTextLen = clipData.size();
+		pszText = clipData.data();
 	}
+
+	// テキストを貼り付け
+	constexpr auto bNoWaitCursor = true;
+	Command_INSTEXT( true, pszText, nTextLen, bNoWaitCursor, bLineSelect );
 
 	return;
 }
