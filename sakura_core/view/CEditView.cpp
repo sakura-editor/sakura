@@ -2310,29 +2310,6 @@ bool CEditView::MyGetClipboardData( CNativeW& cmemBuf, bool* pbColumnSelect, boo
 	return true;
 }
 
-bool CEditView::MyGetClipboardData(std::wstring& cmemBuf, bool* pbColumnSelect, bool* pbLineSelect /*= NULL*/)
-{
-	if (pbColumnSelect)
-		*pbColumnSelect = false;
-
-	if (pbLineSelect)
-		*pbLineSelect = false;
-
-	if (!CClipboard::HasValidData())
-		return false;
-
-	CClipboard cClipboard(GetHwnd());
-	if (!cClipboard)
-		return false;
-
-	CEol cEol = m_pcEditDoc->m_cDocEditor.GetNewLineCode();
-	if (!cClipboard.GetText(&cmemBuf, pbColumnSelect, pbLineSelect, cEol)) {
-		return false;
-	}
-
-	return true;
-}
-
 /*!
  * @brief クリップボードにデータを設定
  *
