@@ -45,14 +45,14 @@
 #include "config/app_constants.h"
 #include "_os/CClipboard.h"
 
-CMacro::CMacro( EFunctionCode nFuncID )
+CMacro::CMacro(
+	EFunctionCode eFuncID
+)
+	: m_nFuncID(eFuncID)
 {
-	m_nFuncID = nFuncID;
-	m_pNext = nullptr;
-	m_pParamTop = m_pParamBot = nullptr;
 }
 
-CMacro::~CMacro( void )
+CMacro::~CMacro()
 {
 	ClearMacroParam();
 }

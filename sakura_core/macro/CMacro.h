@@ -69,20 +69,22 @@ struct CMacroParam {
 	  渡された値が数値なのか、文字列へのポインタなのかは、m_nFuncID（機能 ID）によって、このクラス内で判別し、よろしくやること。
 	@li 引数は、CMacro内部ではすべて文字列で保持すること（数値97は、"97"として保持）（いまのところ）
 */
-class CMacro
+class CMacro final
 {
+private:
 	using Me = CMacro;
 
 public:
 	/*
 	||  Constructors
 	*/
-	CMacro( EFunctionCode nFuncID );	//	機能IDを指定して初期化
+	explicit CMacro(EFunctionCode nFuncID);	//	機能IDを指定して初期化
+
 	CMacro(const Me&) = delete;
 	Me& operator = (const Me&) = delete;
-	CMacro(Me&&) noexcept = delete;
-	Me& operator = (Me&&) noexcept = delete;
+
 	~CMacro();
+
 	void ClearMacroParam();
 
 	void SetNext(CMacro* pNext){ m_pNext = pNext; }
@@ -105,15 +107,16 @@ public:
 	/*
 	||  Attributes & Operations
 	*/
-protected:
+private:
 	static WCHAR* GetParamAt(CMacroParam*, int);
 
 	/*
 	||  実装ヘルパ関数
 	*/
 	EFunctionCode	m_nFuncID;		//	機能ID
-	CMacroParam*	m_pParamTop;	//	パラメータ
-	CMacroParam*	m_pParamBot;
-	CMacro*			m_pNext;		//	次のマクロへのポインタ
+	CMacroParam*	m_pParamTop = nullptr;	//	パラメータ
+	CMacroParam*	m_pParamBot = nullptr;
+	CMacro*			m_pNext = nullptr;		//	次のマクロへのポインタ
 };
+
 #endif /* SAKURA_CMACRO_E1ABA5D8_7ACF_417B_A668_A7AD9714118A_H_ */
