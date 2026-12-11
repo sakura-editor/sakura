@@ -18,10 +18,14 @@
 #define SAKURA_CMACRO_E1ABA5D8_7ACF_417B_A668_A7AD9714118A_H_
 #pragma once
 
-#include <Windows.h>
-#include <ObjIdl.h>  // VARIANT等
-#include "func/Funccode.h"
 #include "basis/GrepInfo.h"
+#include "func/Funccode.h"
+
+#include <string>
+#include <string_view>
+
+#include <objidl.h>  // VARIANT等
+#include <Windows.h>
 
 class CTextOutputStream;
 class CEditView;
@@ -31,37 +35,23 @@ enum EMacroParamType{
 	EMacroParamTypeInt,
 	EMacroParamTypeStr,
 };
-struct CMacroParam{
-	WCHAR*			m_pData;
-	CMacroParam*	m_pNext;
-	int				m_nDataLen;
-	EMacroParamType m_eType;
 
-	CMacroParam():m_pData(nullptr), m_pNext(nullptr), m_nDataLen(0), m_eType(EMacroParamTypeNull){}
-	CMacroParam( const CMacroParam& obj ){
-		if( obj.m_pData ){
-			m_pData = new WCHAR[obj.m_nDataLen + 1];
-		}else{
-			m_pData = nullptr;
-		}
-		m_pNext = nullptr;
-		m_nDataLen = obj.m_nDataLen;
-		m_eType = obj.m_eType;
-	}
-	CMacroParam& operator = (const CMacroParam&) = delete;
-	CMacroParam(CMacroParam&&) noexcept = delete;
-	CMacroParam& operator = (CMacroParam&&) noexcept = delete;
-	~CMacroParam(){
-		Clear();
-	}
-	void Clear(){
-		delete[] m_pData;
-		m_pData = nullptr;
-		m_nDataLen = 0;
-		m_eType = EMacroParamTypeNull;
-	}
-	void SetStringParam( const WCHAR* szParam, int nLength = -1 );
-	void SetIntParam( const int nParam );
+struct CMacroParam {
+	CMacroParam() = default;
+
+	CMacroParam(const CMacroParam&) = default;
+	CMacroParam& operator = (const CMacroParam&) = default;
+
+	~CMacroParam() = default;
+
+	void Clear();
+
+	void SetStringParam(std::wstring_view strParam);
+	void SetIntParam(int nParam);
+
+	EMacroParamType m_eType = EMacroParamTypeNull;
+	std::wstring	m_Data{};
+	CMacroParam*	m_pNext = nullptr;
 };
 
 /*! @brief キーボードマクロの1コマンド

@@ -306,29 +306,22 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	}
 }
 
-void CMacroParam::SetStringParam( const WCHAR* szParam, int nLength )
+void CMacroParam::Clear()
 {
-	Clear();
-	int nLen;
-	if( nLength == -1 ){
-		nLen = (int)wcslen( szParam );
-	}else{
-		nLen = nLength;
-	}
-	m_pData = new WCHAR[nLen + 1];
-	wmemcpy( m_pData, szParam, nLen );
-	m_pData[nLen] = L'\0';
-	m_nDataLen = nLen;
-	m_eType = EMacroParamTypeStr;
+	m_eType = EMacroParamTypeNull;
+	m_Data.clear();
 }
 
-void CMacroParam::SetIntParam( const int nParam )
+void CMacroParam::SetStringParam(std::wstring_view strParam)
 {
-	Clear();
-	m_pData = new WCHAR[16];	//	数値格納（最大16桁）用
-	_itow(nParam, m_pData, 10);
-	m_nDataLen = (int)wcslen(m_pData);
+	m_eType = EMacroParamTypeStr;
+	m_Data = strParam;
+}
+
+void CMacroParam::SetIntParam(int nParam)
+{
 	m_eType = EMacroParamTypeInt;
+	m_Data = std::to_wstring(nParam);
 }
 
 /*	引数に文字列を追加。
@@ -337,7 +330,13 @@ void CMacro::AddStringParam( const WCHAR* szParam, int nLength )
 {
 	CMacroParam* param = new CMacroParam();
 
-	param->SetStringParam( szParam, nLength );
+	auto s = std::wstring_view{};
+	if (nLength < 0) {
+		s = szParam;
+	} else {
+		s = std::wstring_view{ szParam, static_cast<size_t>(nLength) };
+	}
+	param->SetStringParam(s);
 
 	//	リストの整合性を保つ
 	if (m_pParamTop){
@@ -393,8 +392,8 @@ bool CMacro::Exec( CEditView* pcEditView, int flags ) const
 	int i = 0;
 	for (i = 0; i < maxArg; i++) {
 		if (!p) break;	//	pが無ければbreak;
-		paramArr[i] = p->m_pData;
-		paramLenArr[i] = (int)wcslen(paramArr[i]);
+		paramArr[i] = p->m_Data.c_str();
+		paramLenArr[i] = (int)p->m_Data.length();
 		p = p->m_pNext;
 	}
 	return CMacro::HandleCommand(pcEditView, (EFunctionCode)(m_nFuncID | flags), paramArr, paramLenArr, i);
@@ -414,7 +413,7 @@ WCHAR* CMacro::GetParamAt(CMacroParam* p, int index)
 	if( x == nullptr ){
 		return nullptr;
 	}
-	return x->m_pData;
+	return x->m_Data.data();
 }
 
 int CMacro::GetParamCount() const
@@ -464,11 +463,11 @@ void CMacro::Save( HINSTANCE hInstance, CTextOutputStream& out ) const
 			}
 			switch( pParam->m_eType ){
 			case EMacroParamTypeInt:
-				out.WriteString( pParam->m_pData );
+				out.WriteString( pParam->m_Data.c_str() );
 				break;
 			case EMacroParamTypeStr:
-				pText = pParam->m_pData;
-				nTextLen = pParam->m_nDataLen;
+				pText = pParam->m_Data.c_str();
+				nTextLen = (int)pParam->m_Data.length();
 				cmemWork.SetString( pText, nTextLen );
 				cmemWork.Replace( L"\\", L"\\\\" );
 				cmemWork.Replace( L"\'", L"\\\'" );
