@@ -2282,12 +2282,18 @@ void CEditView::CopySelectedAllLines(
 	MySetClipboardData(wstr.data(), wstr.size(), false);
 }
 
-/*! クリップボードからデータを取得
-	@date 2005.05.29 novice UNICODE TEXT 対応処理を追加
-	@date 2007.10.04 ryoji MSDEVLineSelect対応処理を追加
-	@date 2008.09.10 bosagami パス貼り付け対応
-*/
-bool CEditView::MyGetClipboardData( CNativeW& cmemBuf, bool* pbColumnSelect, bool* pbLineSelect /*= NULL*/ )
+/*!
+ * @brief クリップボードからデータを取得
+ *
+ * @date 2005.05.29 novice UNICODE TEXT 対応処理を追加
+ * @date 2007.10.04 ryoji MSDEVLineSelect対応処理を追加
+ * @date 2008.09.10 bosagami パス貼り付け対応
+ */
+bool CEditView::MyGetClipboardData(
+	CNativeW& cmemBuf,
+	bool* pbColumnSelect /*= nullptr */,
+	bool* pbLineSelect /*= nullptr */
+) const
 {
 	if(pbColumnSelect)
 		*pbColumnSelect = false;
@@ -2295,19 +2301,30 @@ bool CEditView::MyGetClipboardData( CNativeW& cmemBuf, bool* pbColumnSelect, boo
 	if(pbLineSelect)
 		*pbLineSelect = false;
 
-	if(!CClipboard::HasValidData())
-		return false;
+	bool bRet = true;
 
-	CClipboard cClipboard(GetHwnd());
-	if(!cClipboard)
-		return false;
+	// クリップボードからデータを取得
+	cxx::com_pointer<IDataObject> pDataObject = nullptr;
+	try
+	{
+		pDataObject = CClipboard::GetOleDataObject();
 
-	CEol cEol = m_pcEditDoc->m_cDocEditor.GetNewLineCode();
-	if(!cClipboard.GetText(&cmemBuf,pbColumnSelect,pbLineSelect,cEol)){
-		return false;
+		if (auto copiedText = CClipboard::GetCopiedText(pDataObject)) {
+			if (pbColumnSelect)
+				*pbColumnSelect = copiedText.bColumnSelect;
+
+			if (pbLineSelect)
+				*pbLineSelect = copiedText.bLineSelect;
+
+			cmemBuf.SetString(copiedText.text.c_str(), copiedText.text.length());
+		}
+	}
+	catch (const std::system_error&)
+	{
+		bRet = false;
 	}
 
-	return true;
+	return bRet;
 }
 
 /*!

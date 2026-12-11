@@ -217,35 +217,26 @@ void CViewCommander::Command_PASTE( int option )
 		(mode & EnableLineModePaste) == EnableLineModePaste||
 		sEdit.m_bEnableLineModePaste && (mode & DisableLineModePaste) != DisableLineModePaste;
 
-	// クリップボードからデータを取得 -> clipData, bColumnSelect
-	cxx::com_pointer<IDataObject> pDataObject = nullptr;
-	try
-	{
-		pDataObject = CClipboard::GetOleDataObject();
-	}
-	catch (const std::system_error&)
+	CNativeW cmemClip;
+	auto bColumnSelect = false;
+	auto bLineSelect = false;
+
+	// クリップボードからデータを取得。
+	if (!m_pCommanderView->MyGetClipboardData(
+		cmemClip,
+		bAutoColumnPaste ? &bColumnSelect : nullptr,
+		bLineSelectOption ? &bLineSelect : nullptr
+	))
 	{
 		ErrorBeep();
 		return;
 	}
 
-	auto copiedText = CClipboard::GetCopiedText(pDataObject);
-
-	if (!copiedText) return;
-
-	const auto bColumnSelect =
-		bAutoColumnPaste &&
-		copiedText.bColumnSelect;
-
-	const auto bLineSelect =
-		bLineSelectOption &&
-		copiedText.bLineSelect;
-
-	auto clipData{ std::move(copiedText.text) };
+	auto clipData = std::wstring{ cmemClip.str() };
 
 	// クリップボードデータ取得 -> pszText, nTextLen
-	size_t nTextLen = clipData.size();
-	const wchar_t*	pszText = clipData.data();
+	auto nTextLen = clipData.size();
+	auto pszText = clipData.data();
 
 	// 矩形コピーのデータなら矩形貼り付け
 	if (bColumnSelect)

@@ -20,6 +20,7 @@
 #include "basis/EditInfo.h"
 #include "doc/logic/CDocLineMgr.h"
 #include "config/system_constants.h"
+#include "util/os/MockOle32.hpp"
 #include "util/os/MockUser32.hpp"
 
 #include <algorithm>
@@ -597,16 +598,23 @@ TEST_F(GrepCommandLineTest, ReplaceWithOutputOptions)
 TEST_F(GrepCommandLineTest, ReplaceWithClipboard)
 {
 	AddBasicFiles();
-	ASSERT_THAT(::OpenClipboard(pcEditWnd->GetHwnd()), IsTrue());
-	::EmptyClipboard();
-	constexpr std::wstring_view clip = L"CLIP";
-	HGLOBAL hGlobal = ::GlobalAlloc(GMEM_MOVEABLE, (clip.size() + 1) * sizeof(wchar_t));
-	auto p = static_cast<wchar_t*>(::GlobalLock(hGlobal));
-	std::copy_n(clip.data(), clip.size(), p);
-	p[clip.size()] = L'\0';
-	::GlobalUnlock(hGlobal);
-	::SetClipboardData(CF_UNICODETEXT, hGlobal);
-	::CloseClipboard();
+
+	Ole32::setInstance<MockOle32>();
+
+	const auto data = CDataObject::make_instance(L"CLIP");
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&data] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = data;
+
+			data->AddRef();
+
+			return S_OK;
+		}));
 
 	Grep(L"HIT", L"a.txt", L"XC", LR"(-GREPR="unused")");
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("CLIP x CLIP\r\nnone\r\nCLIP\r\n"));
@@ -614,6 +622,8 @@ TEST_F(GrepCommandLineTest, ReplaceWithClipboard)
 	// 見出しの「置換後」の行は改行で終わり、次の行が「検索対象」になる
 	const auto header = std::format(L"{}{}\r\n{}", LS(STR_GREP_REPLACE_TO), LS(STR_GREP_PASTE_CLIPBOAD), LS(STR_GREP_SEARCH_TARGET));
 	EXPECT_THAT(Contains(GetDocumentText(), header), IsTrue()) << header;
+
+	Ole32::resetInstance();
 }
 
 /*!
@@ -626,9 +636,6 @@ TEST_F(GrepCommandLineTest, ReplaceWithClipboard)
 TEST_F(GrepCommandLineTest, ReplaceWithEmptyClipboardKeepsViewSearch)
 {
 	AddBasicFiles();
-	ASSERT_THAT(::OpenClipboard(pcEditWnd->GetHwnd()), IsTrue());
-	::EmptyClipboard();
-	::CloseClipboard();
 
 	// 出力先のビューの検索語・検索オプション・色分けの印・検索キーシーケンスを、Grep の条件と全部違う値にしておく
 	auto& view = pcEditWnd->GetActiveView();
@@ -639,6 +646,13 @@ TEST_F(GrepCommandLineTest, ReplaceWithEmptyClipboardKeepsViewSearch)
 	view.m_bCurSrchKeyMark = false;
 	view.m_nCurSearchKeySequence = viewSequence;
 	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());	// 前提
+
+	Ole32::setInstance<MockOle32>();
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.Times(CClipboard::CLIPBOARD_RETRY_COUNT)
+		.WillRepeatedly(Return(CLIPBRD_E_CANT_OPEN));
 
 	std::wstring shown;
 	auto pUser32 = (MockUser32*)User32::getInstance();
@@ -661,6 +675,8 @@ TEST_F(GrepCommandLineTest, ReplaceWithEmptyClipboardKeepsViewSearch)
 
 	// 操作ブロックは残らない
 	EXPECT_THAT(view.GetCommander().GetOpeBlk(), IsNull());
+
+	Ole32::resetInstance();
 }
 
 // ---------------------------------------------------------------------------

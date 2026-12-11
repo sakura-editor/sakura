@@ -176,7 +176,7 @@ public:
 	// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
 public:
 	//取得
-	bool MyGetClipboardData( CNativeW& cmemBuf, bool* pbColumnSelect, bool* pbLineSelect = nullptr );			/* クリップボードからデータを取得 */
+	bool MyGetClipboardData(CNativeW& cmemBuf, bool* pbColumnSelect = nullptr, bool* pbLineSelect = nullptr) const;			/* クリップボードからデータを取得 */
 
 	//設定
 	bool MySetClipboardData(std::wstring_view text, bool bColumnSelect = false, bool bLineSelect = false) const;
