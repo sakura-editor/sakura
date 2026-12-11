@@ -40,7 +40,7 @@ void CViewCommander::Command_MENU_RBUTTON( void )
 		cInfo.Replace( L"\n", L"\r\n" );
 
 		/* クリップボードにデータを設定 */
-		m_pCommanderView->MySetClipboardData( cInfo.GetStringPtr(), cInfo.GetStringLength(), false );
+		m_pCommanderView->MySetClipboardData( cInfo );
 
 		break;
 	}

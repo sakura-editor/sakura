@@ -2337,6 +2337,8 @@ bool CEditView::MyGetClipboardData(std::wstring& cmemBuf, bool* pbColumnSelect, 
  * @brief クリップボードにデータを設定
  *
  * @note 仮置き。そのうち消す。
+ *
+ * @date 2004.02.17 Moca エラーチェックするように
  */
 bool CEditView::MySetClipboardData(
 	std::wstring_view text,
@@ -2360,23 +2362,6 @@ bool CEditView::MySetClipboardData(
 	}
 
 	return bRet;
-}
-
-/* クリップボードにデータを設定
-	@date 2004.02.17 Moca エラーチェックするように
- */
-bool CEditView::MySetClipboardData(
-	const WCHAR* pszText,
-	size_t nTextLen,
-	bool bColumnSelect,
-	bool bLineSelect /*= false*/
-) const
-{
-	return MySetClipboardData(
-		std::wstring_view{ pszText, nTextLen },
-		bColumnSelect,
-		bLineSelect
-	);
 }
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //

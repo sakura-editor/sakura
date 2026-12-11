@@ -2991,26 +2991,6 @@ TEST_F(EditWndTest, Command_COPYLINESWITHLINENUMBER001)
 }
 
 /*!
- * コマンド：カーソル行をウィンドウ下部に
- */
-TEST_F(EditWndTest, Command_CURLINEBOTTOM001)
-{
-	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
-	ExecEditorCommand(F_CURLINEBOTTOM);
-	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
-}
-
-/*!
- * コマンド：カーソル行をウィンドウ中央へ
- */
-TEST_F(EditWndTest, Command_CURLINECENTER001)
-{
-	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
-	ExecEditorCommand(F_CURLINECENTER);
-	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
-}
-
-/*!
  * コマンド：現在編集中のファイルのパス名をクリップボードにコピー
  */
 TEST_F(EditWndTest, Command_COPYPATH001)
@@ -3058,6 +3038,48 @@ TEST_F(EditWndTest, Command_COPYTAG001)
 
 	// パスを無理矢理リセットする
 	GetDocument()->m_cDocFile.SetFilePath(L"");
+}
+
+/*!
+ * コマンド：キー割り当て一覧をコピー
+ */
+TEST_F(EditWndTest, Command_CREATEKEYBINDLIST001)
+{
+	ResetText(L"This is test-data.\n2行目\n3行目。\n");
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	//キー割り当て一覧をコピー
+	ExecEditorCommand(F_CREATEKEYBINDLIST);
+}
+
+/*!
+ * コマンド：カーソル行をウィンドウ下部に
+ */
+TEST_F(EditWndTest, Command_CURLINEBOTTOM001)
+{
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_CURLINEBOTTOM);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
+}
+
+/*!
+ * コマンド：カーソル行をウィンドウ中央へ
+ */
+TEST_F(EditWndTest, Command_CURLINECENTER001)
+{
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_CURLINECENTER);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
 }
 
 /*!

@@ -29,6 +29,8 @@
 #include <ObjIdl.h>  // LPDATAOBJECT
 #include <shellapi.h>  // HDROP
 
+#include "basis/primitive.h"
+
 #include "CTextMetrics.h"
 #include "CTextDrawer.h"
 #include "view/CCaret.h"
@@ -179,7 +181,32 @@ public:
 
 	//設定
 	bool MySetClipboardData(std::wstring_view text, bool bColumnSelect = false, bool bLineSelect = false) const;
-	bool MySetClipboardData(const WCHAR* pszText, size_t nTextLen, bool bColumnSelect, bool bLineSelect = false) const;
+
+	/*!
+	 * @brief クリップボードにデータを設定する
+	 *
+	 * @param[in] text テキスト
+	 * @param[in] bColumnSelect 列選択かどうか
+	 * @param[in] bLineSelect 行選択かどうか
+	 */
+	template <basis::NullTerminatedStringConstructible<WCHAR> A>
+		requires (!std::is_same_v<A, std::wstring_view>)
+	bool MySetClipboardData(
+		const A& text,
+		bool bColumnSelect = false,
+		bool bLineSelect = false
+	) const
+	{
+		// 引数はNUL終端文字列として扱う
+		cxx::NullTerminatedString<WCHAR> _Text{ text };
+
+		// 文字列を渡すバージョンを呼び出す
+		return MySetClipboardData(
+			_Text.str(),
+			bColumnSelect,
+			bLineSelect
+		);
+	}
 
 	//利用
 	void CopyCurLine( bool bAddCRLFWhenCopy, EEolType neweol, bool bEnableLineModePaste );	/* カーソル行をクリップボードにコピーする */	// 2007.10.08 ryoji

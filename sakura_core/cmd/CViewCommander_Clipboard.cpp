@@ -142,7 +142,7 @@ bool CViewCommander::Command_COPY(
 		}
 
 		/* クリップボードにデータcmemBufの内容を設定 */
-		if( !m_pCommanderView->MySetClipboardData(wstr.data(), wstr.size(), bBeginBoxSelect, FALSE ) ){
+		if( !m_pCommanderView->MySetClipboardData(wstr, bBeginBoxSelect, FALSE ) ){
 			ErrorBeep();
 			return false;
 		}
@@ -1075,9 +1075,9 @@ void CViewCommander::Command_COPYFILENAME( void )
 	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
 	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
 
-		/* クリップボードにデータを設定 */
-		const WCHAR* pszFile = GetDocument()->m_cDocFile.GetFileName();
-		m_pCommanderView->MySetClipboardData( pszFile , wcslen( pszFile ), false );
+	/* クリップボードにデータを設定 */
+	const auto pszFile = GetDocument()->m_cDocFile.GetFileName();
+	m_pCommanderView->MySetClipboardData( pszFile );
 }
 
 /* 現在編集中のファイルのパス名をクリップボードにコピー */
@@ -1086,9 +1086,9 @@ void CViewCommander::Command_COPYPATH( void )
 	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
 	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
 
-		/* クリップボードにデータを設定 */
-		const WCHAR* szPath = GetDocument()->m_cDocFile.GetFilePath();
-		m_pCommanderView->MySetClipboardData( szPath, wcslen(szPath), false );
+	/* クリップボードにデータを設定 */
+	const auto szPath = GetDocument()->m_cDocFile.GetFilePath();
+	m_pCommanderView->MySetClipboardData( szPath );
 }
 
 /* 現在編集中のファイルのフォルダー名をクリップボードにコピー */
@@ -1108,7 +1108,7 @@ void CViewCommander::Command_COPYDIRPATH( void )
 	}
 	
 	/* クリップボードにフォルダー名をコピー */
-	m_pCommanderView->MySetClipboardData( strFolder.c_str(), strFolder.size(), false );
+	m_pCommanderView->MySetClipboardData( strFolder );
 }
 
 //	May 9, 2000 genta
@@ -1118,14 +1118,13 @@ void CViewCommander::Command_COPYTAG( void )
 	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
 	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
 
-		CLogicPoint ptColLine;
+	//	論理行番号を得る
+	CLogicPoint ptColLine;
+	GetLayoutMgr().LayoutToLogic(GetCaret().GetCaretLayoutPos(), &ptColLine);
 
-		//	論理行番号を得る
-		GetDocument()->m_cLayoutMgr.LayoutToLogic( GetCaret().GetCaretLayoutPos(), &ptColLine );
-
-		/* クリップボードにデータを設定 */
-		std::wstring buffer = strprintf(L"%s (%d,%d): ", GetDocument()->m_cDocFile.GetFilePath(), int(ptColLine.y) + 1, int(ptColLine.x) + 1 );
-		m_pCommanderView->MySetClipboardData(buffer.c_str(), buffer.length(), false);
+	/* クリップボードにデータを設定 */
+	std::wstring buffer = strprintf(L"%s (%d,%d): ", GetDocument()->m_cDocFile.GetFilePath(), int(ptColLine.y) + 1, int(ptColLine.x) + 1 );
+	m_pCommanderView->MySetClipboardData(buffer);
 }
 
 ////キー割り当て一覧をコピー
@@ -1144,6 +1143,5 @@ void CViewCommander::Command_CREATEKEYBINDLIST( void )
 	);
 
 	// Windowsクリップボードにコピー
-	//2004.02.17 Moca 関数化
-	SetClipboardText( CEditWnd::getInstance()->m_cSplitterWnd.GetHwnd(), cMemKeyList.GetStringPtr(), cMemKeyList.GetStringLength() );
+	m_pCommanderView->MySetClipboardData(cMemKeyList);
 }
