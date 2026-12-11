@@ -63,6 +63,7 @@
 #include "plugin/CWSHPlugin.h"
 
 #include <fstream>
+#include <map>
 #include <gtest/gtest-spi.h>
 
 #include "config/system_constants.h"
@@ -2991,26 +2992,6 @@ TEST_F(EditWndTest, Command_COPYLINESWITHLINENUMBER001)
 }
 
 /*!
- * コマンド：カーソル行をウィンドウ下部に
- */
-TEST_F(EditWndTest, Command_CURLINEBOTTOM001)
-{
-	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
-	ExecEditorCommand(F_CURLINEBOTTOM);
-	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
-}
-
-/*!
- * コマンド：カーソル行をウィンドウ中央へ
- */
-TEST_F(EditWndTest, Command_CURLINECENTER001)
-{
-	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
-	ExecEditorCommand(F_CURLINECENTER);
-	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
-}
-
-/*!
  * コマンド：現在編集中のファイルのパス名をクリップボードにコピー
  */
 TEST_F(EditWndTest, Command_COPYPATH001)
@@ -3058,6 +3039,48 @@ TEST_F(EditWndTest, Command_COPYTAG001)
 
 	// パスを無理矢理リセットする
 	GetDocument()->m_cDocFile.SetFilePath(L"");
+}
+
+/*!
+ * コマンド：キー割り当て一覧をコピー
+ */
+TEST_F(EditWndTest, Command_CREATEKEYBINDLIST001)
+{
+	ResetText(L"This is test-data.\n2行目\n3行目。\n");
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleSetClipboard(_))
+		.WillOnce(Invoke([] (
+			LPDATAOBJECT pDataObject
+		)
+		{
+			// クリップボードの内容確認は一旦省略
+
+			return S_OK;
+		}));
+
+	//キー割り当て一覧をコピー
+	ExecEditorCommand(F_CREATEKEYBINDLIST);
+}
+
+/*!
+ * コマンド：カーソル行をウィンドウ下部に
+ */
+TEST_F(EditWndTest, Command_CURLINEBOTTOM001)
+{
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_CURLINEBOTTOM);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
+}
+
+/*!
+ * コマンド：カーソル行をウィンドウ中央へ
+ */
+TEST_F(EditWndTest, Command_CURLINECENTER001)
+{
+	ResetText(std::wstring(200, L'\n'), CLogicPoint(0, 100));
+	ExecEditorCommand(F_CURLINECENTER);
+	EXPECT_THAT(GetCaretPos(), CLogicPoint(0, 100));
 }
 
 /*!
@@ -4694,6 +4717,92 @@ TEST_F(EditWndTest, Command_TAGJUMP101)
 }
 
 /*!
+ * コマンド：元に戻す
+ *
+ * 挿入操作をアンドゥしてリドゥする
+ */
+TEST_F(EditWndTest, Command_UNDO001)
+{
+	ResetText(L"");
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ResetText(L"test\r\n", CLogicPoint(0, 1));
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	//const auto hWnd = pcEditWnd->GetHwnd();
+	//FORWARD_WM_UNDO(hWnd, pcEditWnd->DispatchEvent);
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ExecEditorCommand(F_REDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+}
+
+/*!
+ * コマンド：元に戻す
+ *
+ * 置換操作をアンドゥしてリドゥする
+ */
+TEST_F(EditWndTest, Command_UNDO002)
+{
+	ResetText(L"");
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ResetText(L"test\r\n", CLogicPoint(0, 0));
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	GetActiveView().GetCommander().HandleCommand( F_INSTEXT_W, true, LPARAM(L"てすと\n"), 4, 0L, 0L );
+	EXPECT_THAT(GetAllText(), StrEq(L"てすと\n"));
+
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	ExecEditorCommand(F_REDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"てすと\n"));
+}
+
+/*!
+ * コマンド：元に戻す
+ *
+ * 削除操作をアンドゥしてリドゥする
+ *
+ * OPE_DELETE が記録されると思いきや、置換操作が記録される。
+ *
+ * 削除 ≒ 選択範囲を空にする なので当然と言えば当然。
+ */
+TEST_F(EditWndTest, Command_UNDO003)
+{
+	ResetText(L"");
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ResetText(L"test\r\n", CLogicPoint(0, 0));
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	CLayoutPoint ptSelectTo;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(0, 1),
+		&ptSelectTo
+	);
+	GetActiveView().MoveCursorSelecting(ptSelectTo, true);
+
+	ExecEditorCommand(F_DELETE);
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+
+	ExecEditorCommand(F_UNDO);
+	EXPECT_THAT(GetAllText(), StrEq(L"test\r\n"));
+
+	ExecEditorCommand(F_REDO);
+	EXPECT_THAT(GetAllText(), StrEq(L""));
+}
+
+/*!
  * コマンド：逆SPACEインデント
  */
 TEST_F(EditWndTest, Command_UNINDENT_SPACE001)
@@ -6034,6 +6143,385 @@ TEST_F(EditWndTest, FileSaveWithBackupAgent003)
 	sBackup = backupOld;
 }
 
+TEST_F(EditWndTest, FuncID_To_HelpContextID001)
+{
+	std::map<EFunctionCode, int> expected = {
+		{ F_FILENEW,						HLP000025 },
+		{ F_FILENEW_NEWWINDOW,				HLP000339 },
+		{ F_FILEOPEN,						HLP000015 },
+		{ F_FILEOPEN_DROPDOWN,				HLP000015 },
+		{ F_FILESAVE,						HLP000020 },
+		{ F_FILESAVEAS_DIALOG,				HLP000021 },
+		{ F_FILESAVEALL,					HLP000313 },
+		{ F_FILESAVECLOSE,					HLP000287 },
+		{ F_FILECLOSE,						HLP000017 },
+		{ F_FILECLOSE_OPEN,					HLP000119 },
+		{ F_FILE_REOPEN,					HLP000283 },
+		{ F_FILE_REOPEN_SJIS,				HLP000156 },
+		{ F_FILE_REOPEN_JIS,				HLP000157 },
+		{ F_FILE_REOPEN_EUC,				HLP000158 },
+		{ F_FILE_REOPEN_LATIN1,				HLP000341 },
+		{ F_FILE_REOPEN_UNICODE,			HLP000159 },
+		{ F_FILE_REOPEN_UNICODEBE,			HLP000256 },
+		{ F_FILE_REOPEN_UTF8,				HLP000160 },
+		{ F_FILE_REOPEN_CESU8,				HLP000337 },
+		{ F_FILE_REOPEN_UTF7,				HLP000161 },
+		{ F_PRINT,							HLP000162 },
+		{ F_PRINT_PREVIEW,					HLP000120 },
+		{ F_PRINT_PAGESETUP,				HLP000122 },
+		{ F_OPEN_HfromtoC,					HLP000192 },
+		{ F_ACTIVATE_SQLPLUS,				HLP000132 },			
+		{ F_PLSQL_COMPILE_ON_SQLPLUS,		HLP000027 },	
+		{ F_BROWSE,							HLP000121 },
+		{ F_VIEWMODE,						HLP000249 },
+		{ F_PROPERTY_FILE,					HLP000022 },			
+		{ F_OPEN_FOLDER_IN_EXPLORER,		HLP000373 },
+		{ F_OPEN_COMMAND_PROMPT,			HLP000376 },
+		{ F_OPEN_COMMAND_PROMPT_AS_ADMIN,	HLP000377 },
+		{ F_OPEN_POWERSHELL,				HLP000378 },
+		{ F_OPEN_POWERSHELL_AS_ADMIN,		HLP000379 },
+		{ F_PROFILEMGR,						HLP000363 },
+		{ F_EXITALLEDITORS,					HLP000030 },
+		{ F_EXITALL,						HLP000028 },
+
+		{ F_UNDO,							HLP000032 },
+		{ F_REDO,							HLP000033 },
+		{ F_DELETE,							HLP000041 },
+		{ F_DELETE_BACK,					HLP000042 },
+		{ F_WordDeleteToStart,				HLP000166 },
+		{ F_WordDeleteToEnd,				HLP000167 },
+		{ F_WordCut,						HLP000169 },
+		{ F_WordDelete,						HLP000168 },
+		{ F_LineCutToStart,					HLP000172 },
+		{ F_LineCutToEnd,					HLP000173 },
+		{ F_LineDeleteToStart,				HLP000170 },
+		{ F_LineDeleteToEnd,				HLP000171 },
+		{ F_CUT_LINE,						HLP000174 },
+		{ F_DELETE_LINE,					HLP000137 },
+		{ F_DUPLICATELINE,					HLP000043 },
+		{ F_INDENT_TAB,						HLP000113 },
+		{ F_UNINDENT_TAB,					HLP000113 },
+		{ F_INDENT_SPACE,					HLP000114 },
+		{ F_UNINDENT_SPACE,					HLP000114 },
+		{ F_RECONVERT,						HLP000218 },
+
+		{ F_UP,								HLP000289 },
+		{ F_DOWN,							HLP000289 },
+		{ F_LEFT,							HLP000289 },
+		{ F_RIGHT,							HLP000289 },
+		{ F_UP2,							HLP000220 },
+		{ F_DOWN2,							HLP000221 },
+		{ F_WORDLEFT,						HLP000222 },
+		{ F_WORDRIGHT,						HLP000223 },
+		{ F_GOLINETOP,						HLP000224 },
+		{ F_GOLINEEND,						HLP000225 },
+		{ F_HalfPageUp,						HLP000245 },
+		{ F_HalfPageDown,					HLP000246 },
+		{ F_1PageUp,						HLP000226 },
+		{ F_1PageDown,						HLP000227 },
+		{ F_GOFILETOP,						HLP000228 },
+		{ F_GOFILEEND,						HLP000229 },
+		{ F_CURLINECENTER,					HLP000230 },
+		{ F_JUMP_SRCHSTARTPOS,				HLP000264 },
+		{ F_JUMPHIST_PREV,					HLP000231 },
+		{ F_JUMPHIST_NEXT,					HLP000232 },
+		{ F_JUMPHIST_SET,					HLP000265 },
+		{ F_WndScrollDown,					HLP000198 },
+		{ F_WndScrollUp,					HLP000199 },
+		{ F_GONEXTPARAGRAPH,				HLP000262 },
+		{ F_GOPREVPARAGRAPH,				HLP000263 },
+		{ F_AUTOSCROLL,						HLP000296 },
+		{ F_SETFONTSIZEUP,					HLP000359 },
+		{ F_SETFONTSIZEDOWN,				HLP000360 },
+		{ F_MODIFYLINE_NEXT,				HLP000366 },
+		{ F_MODIFYLINE_PREV,				HLP000367 },
+
+		{ F_SELECTWORD,						HLP000045 },
+		{ F_SELECTALL,						HLP000044 },
+		{ F_SELECTLINE,						HLP000108 },
+		{ F_BEGIN_SEL,						HLP000233 },
+		{ F_UP_SEL,							HLP000290 },
+		{ F_DOWN_SEL,						HLP000290 },
+		{ F_LEFT_SEL,						HLP000290 },
+		{ F_RIGHT_SEL,						HLP000290 },
+		{ F_UP2_SEL,						HLP000234 },
+		{ F_DOWN2_SEL,						HLP000235 },
+		{ F_WORDLEFT_SEL,					HLP000236 },
+		{ F_WORDRIGHT_SEL,					HLP000237 },
+		{ F_GONEXTPARAGRAPH_SEL,			HLP000273 },
+		{ F_GOPREVPARAGRAPH_SEL,			HLP000274 },
+		{ F_GOLINETOP_SEL,					HLP000238 },
+		{ F_GOLINEEND_SEL,					HLP000239 },
+		{ F_HalfPageUp_Sel,					HLP000247 },
+		{ F_HalfPageDown_Sel,				HLP000248 },
+		{ F_1PageUp_Sel,					HLP000240 },
+		{ F_1PageDown_Sel,					HLP000241 },
+		{ F_GOFILETOP_SEL,					HLP000242 },
+		{ F_GOFILEEND_SEL,					HLP000243 },
+		{ F_MODIFYLINE_NEXT_SEL,			HLP000369 },
+		{ F_MODIFYLINE_PREV_SEL,			HLP000370 },
+	
+		{ F_BEGIN_BOX,						HLP000244 },
+		{ F_UP_BOX,							HLP000299 },
+		{ F_DOWN_BOX,						HLP000299 },
+		{ F_LEFT_BOX,						HLP000299 },
+		{ F_RIGHT_BOX,						HLP000299 },
+		{ F_UP2_BOX,						HLP000344 },
+		{ F_DOWN2_BOX,						HLP000345 },
+		{ F_WORDLEFT_BOX,					HLP000346 },
+		{ F_WORDRIGHT_BOX,					HLP000347 },
+		{ F_GOLINETOP_BOX,					HLP000350 },
+		{ F_GOLOGICALLINETOP_BOX,			HLP000361 },
+		{ F_GOLINEEND_BOX,					HLP000351 },
+		{ F_HalfPageUp_BOX,					HLP000356 },
+		{ F_HalfPageDown_BOX,				HLP000357 },
+		{ F_1PageUp_BOX,					HLP000352 },
+		{ F_1PageDown_BOX,					HLP000353 },
+		{ F_GOFILETOP_BOX,					HLP000354 },
+		{ F_GOFILEEND_BOX,					HLP000355 },
+
+		{ F_LTRIM,							HLP000210 },
+		{ F_RTRIM,							HLP000211 },
+		{ F_SORT_ASC,						HLP000212 },
+		{ F_SORT_DESC,						HLP000213 },
+		{ F_MERGE,							HLP000214 },
+	
+		{ F_CUT,							HLP000034 },
+		{ F_COPY,							HLP000035 },
+		{ F_COPY_ADDCRLF,					HLP000219 },
+		{ F_COPY_CRLF,						HLP000163 },
+		{ F_PASTE,							HLP000039 },
+		{ F_PASTEBOX,						HLP000040 },
+		{ F_COPYLINES,						HLP000036 },
+		{ F_COPYLINESASPASSAGE,				HLP000037 },
+		{ F_COPYLINESWITHLINENUMBER,		HLP000038 },
+		{ F_COPY_COLOR_HTML,				HLP000342 },
+		{ F_COPY_COLOR_HTML_LINENUMBER,		HLP000343 },
+		{ F_COPYPATH,						HLP000056 },
+		{ F_COPYDIRPATH,					HLP000380 },
+		{ F_COPYTAG,						HLP000175 },
+		{ F_COPYFNAME,						HLP000303 },
+		{ F_CREATEKEYBINDLIST,				HLP000057 },
+
+		{ F_INS_DATE,						HLP000164 },
+		{ F_INS_TIME,						HLP000165 },
+		{ F_CTRL_CODE_DIALOG,				HLP000255 },	
+
+		{ F_TOLOWER,						HLP000047 },
+		{ F_TOUPPER,						HLP000048 },
+		{ F_TOHANKAKU,						HLP000049 },	
+		{ F_TOHANKATA,						HLP000258 },
+		{ F_TOZENKAKUKATA,					HLP000050 },	
+		{ F_TOZENKAKUHIRA,					HLP000051 },	
+		{ F_HANKATATOZENKATA,				HLP000123 },	
+		{ F_HANKATATOZENHIRA,				HLP000124 },	
+		{ F_TOZENEI,						HLP000200 },	
+		{ F_TOHANEI,						HLP000215 },	
+		{ F_TABTOSPACE,						HLP000182 },	
+		{ F_SPACETOTAB,						HLP000196 },	
+		{ F_CODECNV_AUTO2SJIS,				HLP000178 },	
+		{ F_CODECNV_EMAIL,					HLP000052 },
+		{ F_CODECNV_EUC2SJIS,				HLP000053 },
+		{ F_CODECNV_UNICODE2SJIS,			HLP000179 },
+		{ F_CODECNV_UNICODEBE2SJIS,			HLP000257 },
+		{ F_CODECNV_UTF82SJIS,				HLP000142 },	
+		{ F_CODECNV_UTF72SJIS,				HLP000143 }, 
+		{ F_CODECNV_SJIS2JIS,				HLP000117 },	
+		{ F_CODECNV_SJIS2EUC,				HLP000118 },	
+		{ F_CODECNV_SJIS2UTF8,				HLP000180 },	
+		{ F_CODECNV_SJIS2UTF7,				HLP000181 },	
+		{ F_BASE64DECODE,					HLP000054 },
+		{ F_UUDECODE,						HLP000055 },
+
+		{ F_SEARCH_DIALOG,				HLP000059 },
+		{ F_SEARCH_BOX,					HLP000059 },
+		{ F_SEARCH_NEXT,				HLP000061 },
+		{ F_SEARCH_PREV,				HLP000060 },
+		{ F_REPLACE_DIALOG,				HLP000062 },
+		{ F_SEARCH_CLEARMARK,			HLP000136 },
+		{ F_GREP_DIALOG,				HLP000067 },
+		{ F_GREP_REPLACE_DLG,			HLP000362 },
+		{ F_JUMP_DIALOG,				HLP000063 },
+		{ F_OUTLINE,					HLP000064 },
+		{ F_OUTLINE_TOGGLE,				HLP000317 },
+		{ F_TAGJUMP,					HLP000065 },
+		{ F_TAGJUMPBACK,				HLP000066 },
+		{ F_TAGS_MAKE,					HLP000280 },
+		{ F_TAGJUMP_LIST,				HLP000281 },
+		{ F_DIRECT_TAGJUMP,				HLP000281 },
+		{ F_TAGJUMP_CLOSE,				HLP000291 },
+		{ F_TAGJUMP_KEYWORD,			HLP000310 },
+		{ F_COMPARE,					HLP000116 },
+		{ F_DIFF_DIALOG,				HLP000251 },
+		{ F_DIFF_NEXT,					HLP000252 },
+		{ F_DIFF_PREV,					HLP000253 },
+		{ F_DIFF_RESET,					HLP000254 },
+		{ F_BRACKETPAIR,				HLP000183 },
+		{ F_BOOKMARK_SET,				HLP000205 },
+		{ F_BOOKMARK_NEXT,				HLP000206 },
+		{ F_BOOKMARK_PREV,				HLP000207 },
+		{ F_BOOKMARK_RESET,				HLP000208 },
+		{ F_BOOKMARK_VIEW,				HLP000209 },
+		{ F_ISEARCH_NEXT,				HLP000304 },
+		{ F_ISEARCH_PREV,				HLP000305 },
+		{ F_ISEARCH_REGEXP_NEXT,		HLP000306 },
+		{ F_ISEARCH_REGEXP_PREV,		HLP000307 },
+		{ F_ISEARCH_MIGEMO_NEXT,		HLP000308 },
+		{ F_ISEARCH_MIGEMO_PREV,		HLP000309 },
+		{ F_FUNCLIST_NEXT,				HLP000364 },
+		{ F_FUNCLIST_PREV,				HLP000365 },
+		{ F_FILETREE,					HLP000368 },
+
+		{ F_CHGMOD_INS,					HLP000046 },
+		{ F_CHG_CHARSET,				HLP000297 },
+		{ F_CHGMOD_EOL_CRLF,			HLP000285 },
+		{ F_CHGMOD_EOL_CR,				HLP000285 },
+		{ F_CHGMOD_EOL_LF,				HLP000285 },
+		{ F_CANCEL_MODE,				HLP000194 },
+
+		{ F_SHOWTOOLBAR,				HLP000069 },	
+		{ F_SHOWFUNCKEY,				HLP000070 },	
+		{ F_SHOWTAB,					HLP000282 },	
+		{ F_SHOWSTATUSBAR,				HLP000134 },	
+		{ F_SHOWMINIMAP,				HLP000371 },
+		{ F_TYPE_LIST,					HLP000072 },	
+		{ F_OPTION_TYPE,				HLP000073 },	
+		{ F_OPTION,						HLP000076 },	
+		{ F_TYPE_SCREEN,				HLP000074 },	
+		{ F_TYPE_COLOR,					HLP000075 },	
+		{ F_TYPE_WINDOW,				HLP000319 },	
+		{ F_TYPE_HELPER,				HLP000197 },	
+		{ F_TYPE_REGEX_KEYWORD,			HLP000203 },	
+		{ F_TYPE_KEYHELP,				HLP000315 },	
+		{ F_OPTION_GENERAL,				HLP000081 },	
+		{ F_OPTION_WINDOW,				HLP000146 },	
+		{ F_OPTION_TAB,					HLP000150 },	
+		{ F_OPTION_EDIT,				HLP000144 },	
+		{ F_OPTION_FILE,				HLP000083 },	
+		{ F_OPTION_BACKUP,				HLP000145 },	
+		{ F_OPTION_FORMAT,				HLP000082 },	
+		{ F_OPTION_GREP,				HLP000148 },	
+		{ F_OPTION_KEYBIND,				HLP000084 },	
+		{ F_OPTION_CUSTMENU,			HLP000087 },	
+		{ F_OPTION_TOOLBAR,				HLP000085 },	
+		{ F_OPTION_KEYWORD,				HLP000086 },	
+		{ F_OPTION_HELPER,				HLP000088 },	
+		{ F_OPTION_MACRO,				HLP000201 },	
+		{ F_OPTION_STATUSBAR,			HLP000147 },	
+		{ F_OPTION_PLUGIN,				HLP000151 },	
+		{ F_OPTION_FNAME,				HLP000277 },	
+		{ F_OPTION_MAINMENU,			HLP000152 },	
+		{ F_FONT,						HLP000071 },	
+		{ F_WRAPWINDOWWIDTH,			HLP000184 },	
+		{ F_FAVORITE,					HLP000279 },	
+		{ F_TMPWRAPNOWRAP,				HLP000340 },
+		{ F_TMPWRAPSETTING,				HLP000340 },
+		{ F_TMPWRAPWINDOW,				HLP000340 },
+		{ F_SELECT_COUNT_MODE,			HLP000336 },
+
+		{ F_RECKEYMACRO,				HLP000125 },	
+		{ F_SAVEKEYMACRO,				HLP000127 },	
+		{ F_LOADKEYMACRO,				HLP000128 },	
+		{ F_EXECKEYMACRO,				HLP000126 },	
+		{ F_EXECEXTMACRO,				HLP000332 },	
+		{ F_EXECMD_DIALOG,				HLP000103 }, 
+
+		{ F_MENU_RBUTTON,				HLP000195 },	
+		{ F_CUSTMENU_1,					HLP000186 },	
+		{ F_CUSTMENU_2,					HLP000186 },	
+		{ F_CUSTMENU_3,					HLP000186 },	
+		{ F_CUSTMENU_4,					HLP000186 },	
+		{ F_CUSTMENU_5,					HLP000186 },	
+		{ F_CUSTMENU_6,					HLP000186 },	
+		{ F_CUSTMENU_7,					HLP000186 },	
+		{ F_CUSTMENU_8,					HLP000186 },	
+		{ F_CUSTMENU_9,					HLP000186 },	
+		{ F_CUSTMENU_10,				HLP000186 },	
+		{ F_CUSTMENU_11,				HLP000186 },	
+		{ F_CUSTMENU_12,				HLP000186 },	
+		{ F_CUSTMENU_13,				HLP000186 },	
+		{ F_CUSTMENU_14,				HLP000186 },	
+		{ F_CUSTMENU_15,				HLP000186 },	
+		{ F_CUSTMENU_16,				HLP000186 },	
+		{ F_CUSTMENU_17,				HLP000186 },	
+		{ F_CUSTMENU_18,				HLP000186 },	
+		{ F_CUSTMENU_19,				HLP000186 },	
+		{ F_CUSTMENU_20,				HLP000186 },	
+		{ F_CUSTMENU_21,				HLP000186 },	
+		{ F_CUSTMENU_22,				HLP000186 },	
+		{ F_CUSTMENU_23,				HLP000186 },	
+		{ F_CUSTMENU_24,				HLP000186 },	
+
+		{ F_SPLIT_V,					HLP000093 },
+		{ F_SPLIT_H,					HLP000094 },
+		{ F_SPLIT_VH,					HLP000095 },
+		{ F_WINCLOSE,					HLP000018 },
+		{ F_WIN_CLOSEALL,				HLP000019 },
+		{ F_NEXTWINDOW,					HLP000092 },
+		{ F_PREVWINDOW,					HLP000091 },
+		{ F_WINLIST,					HLP000314 },
+		{ F_DLGWINLIST,					HLP000372 },
+		{ F_BIND_WINDOW,				HLP000311 },
+		{ F_CASCADE,					HLP000138 },
+		{ F_TILE_V,						HLP000140 },
+		{ F_TILE_H,						HLP000139 },
+		{ F_TOPMOST,					HLP000312 },
+		{ F_MAXIMIZE_V,					HLP000141 },
+		{ F_MAXIMIZE_H,					HLP000098 },
+		{ F_MINIMIZE_ALL,				HLP000096 },
+		{ F_REDRAW,						HLP000187 },
+		{ F_WIN_OUTPUT,					HLP000188 },
+		{ F_GROUPCLOSE,					HLP000320 },
+		{ F_NEXTGROUP,					HLP000321 },
+		{ F_PREVGROUP,					HLP000322 },
+		{ F_TAB_MOVERIGHT,				HLP000323 },
+		{ F_TAB_MOVELEFT,				HLP000324 },
+		{ F_TAB_SEPARATE,				HLP000325 },
+		{ F_TAB_JOINTNEXT,				HLP000326 },
+		{ F_TAB_JOINTPREV,				HLP000327 },
+		{ F_TAB_CLOSEOTHER,				HLP000333 },
+		{ F_TAB_CLOSELEFT,				HLP000334 },
+		{ F_TAB_CLOSERIGHT,				HLP000335 },
+
+		{ F_HOKAN,						HLP000111 },	
+		{ F_TOGGLE_KEY_SEARCH,			HLP000318 },
+		{ F_HELP_CONTENTS,				HLP000100 },
+		{ F_HELP_SEARCH,				HLP000101 },
+		{ F_MENU_ALLFUNC,				HLP000189 },	
+		{ F_EXTHELP1,					HLP000190 },	
+		{ F_EXTHTMLHELP,				HLP000191 },	
+		{ F_ABOUT,						HLP000102 },
+		{ F_INVALID,					0 },
+		{ F_DEFAULT,					0 },
+	};
+
+	for (const auto& [id, contextId] : expected) {
+		EXPECT_EQ(contextId, FuncID_To_HelpContextID(id)) << "id = " << id;
+	}
+
+	struct HelpContextRange {
+		EFunctionCode first;
+		int count;
+		int contextId;
+	};
+	const std::array<HelpContextRange, 4> ranges = {{
+		{ IDM_SELMRU, MAX_MRU, HLP000029 },
+		{ IDM_SELOPENFOLDER, MAX_OPENFOLDER, HLP000023 },
+		{ IDM_SELWINDOW, MAX_EDITWINDOWS, HLP000097 },
+		{ F_USERMACRO_0, MAX_CUSTMACRO, HLP000202 },
+	}};
+	for (const auto& range : ranges) {
+		const int first = range.first;
+		const int end = first + range.count;
+		for (int id = first; id < end; ++id) {
+			expected.emplace(static_cast<EFunctionCode>(id), range.contextId);
+		}
+		// 範囲の直前と、上限（範囲に含まない）は未定義のコンテキストIDになる。
+		expected.emplace(static_cast<EFunctionCode>(first - 1), 0);
+		expected.emplace(static_cast<EFunctionCode>(end), 0);
+	}
+}
+
 /*!
  * CEditDoc::GetDataObjectのテスト
  */
@@ -6127,6 +6615,271 @@ TEST_F(EditWndTest, HelpSearch101)
 	EXPECT_CALL(*pUser32, WinHelpW(_, IsNull(), HELP_KEY, _)).WillRepeatedly(testing::DoDefault());	// IDC_BUTTON_HELP
 
 	ExecEditorCommand(F_HELP_SEARCH);
+}
+
+/*!
+ * @brief メニューやツールバーのチェック状態
+ *
+ * 振る舞いを固定するために起こしたテスト。
+ *
+ * この関数が true を返すとチェックが付く。
+ */
+TEST_F(EditWndTest, IsFuncChecked001)
+{
+	const auto isChecked = []( const EFunctionCode id ) {
+		return IsFuncChecked(GetDocument(), GetDllShareDataPtr(), id);
+	};
+
+	EXPECT_THAT(pcEditDoc->GetDocumentEncoding(), ECodeType::CODE_UTF8);
+
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_SJIS));
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_JIS));
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_EUC));
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_LATIN1));
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_UNICODE));
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_UNICODEBE));
+
+	EXPECT_TRUE(isChecked(F_FILE_REOPEN_UTF8));
+
+	pcEditDoc->m_cDocFile.SetCodeSet(ECodeType::CODE_SJIS, false);
+	EXPECT_THAT(pcEditDoc->GetDocumentEncoding(), ECodeType::CODE_SJIS);
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_UTF8));
+
+	pcEditDoc->m_cDocFile.SetCodeSet(ECodeType::CODE_UTF8, true);
+	EXPECT_THAT(pcEditDoc->GetDocumentEncoding(), ECodeType::CODE_UTF8);
+
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_CESU8));
+	EXPECT_FALSE(isChecked(F_FILE_REOPEN_UTF7));
+
+	// 
+	EXPECT_FALSE(isChecked(F_RECKEYMACRO));
+
+	EXPECT_FALSE(isChecked(F_SHOWTOOLBAR));
+	EXPECT_FALSE(isChecked(F_SHOWFUNCKEY));
+	EXPECT_FALSE(isChecked(F_SHOWTAB));
+	EXPECT_FALSE(isChecked(F_SHOWSTATUSBAR));
+	EXPECT_FALSE(isChecked(F_SHOWMINIMAP));
+
+	EXPECT_TRUE(isChecked(F_TMPWRAPNOWRAP));
+	EXPECT_FALSE(isChecked(F_TMPWRAPSETTING));
+	EXPECT_FALSE(isChecked(F_TMPWRAPWINDOW));
+
+	EXPECT_FALSE(isChecked(F_SELECT_COUNT_MODE));
+
+	EXPECT_FALSE(isChecked(F_VIEWMODE));
+
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::cr_and_lf));
+
+	EXPECT_TRUE(isChecked(F_CHGMOD_EOL_CRLF));
+	EXPECT_FALSE(isChecked(F_CHGMOD_EOL_LF));
+	EXPECT_FALSE(isChecked(F_CHGMOD_EOL_CR));
+
+	EXPECT_TRUE(isChecked(F_CHGMOD_INS));
+	EXPECT_FALSE(isChecked(F_TOGGLE_KEY_SEARCH));
+	EXPECT_FALSE(isChecked(F_BIND_WINDOW));
+	EXPECT_FALSE(isChecked(F_TOPMOST));
+
+	EXPECT_FALSE(isChecked(F_ISEARCH_NEXT));
+	EXPECT_FALSE(isChecked(F_ISEARCH_PREV));
+	EXPECT_FALSE(isChecked(F_ISEARCH_REGEXP_NEXT));
+	EXPECT_FALSE(isChecked(F_ISEARCH_REGEXP_PREV));
+	EXPECT_FALSE(isChecked(F_ISEARCH_MIGEMO_NEXT));
+	EXPECT_FALSE(isChecked(F_ISEARCH_MIGEMO_PREV));
+
+	EXPECT_FALSE(isChecked(F_OUTLINE_TOGGLE));
+}
+
+/*!
+ * @brief メニューやツールバーの活性状態
+ *
+ * 振る舞いを固定するために起こしたテスト。
+ *
+ * この関数が false を返したらボタンは押せない
+ */
+TEST_F(EditWndTest, IsFuncEnable001)
+{
+	const auto isEnabled = []( const EFunctionCode id ) {
+		return IsFuncEnable(GetDocument(), GetDllShareDataPtr(), id);
+	};
+
+	auto& shareData = GetDllShareData();
+	struct RestoreSettings {
+		DLLSHAREDATA& data;
+		const decltype(data.m_sFlags) flags = data.m_sFlags;
+		const decltype(data.m_Common.m_sMacro) macro = data.m_Common.m_sMacro;
+		const decltype(data.m_Common.m_sTabBar) tabBar = data.m_Common.m_sTabBar;
+		const decltype(data.m_Common.m_sView.m_bFontIs_FIXED_PITCH) fixedPitch = data.m_Common.m_sView.m_bFontIs_FIXED_PITCH;
+		const decltype(data.m_Common.m_sFile.m_bEnableUnmodifiedOverwrite) overwrite = data.m_Common.m_sFile.m_bEnableUnmodifiedOverwrite;
+		const int editArrNum = data.m_sNodes.m_nEditArrNum;
+
+		~RestoreSettings()
+		{
+			data.m_sFlags = flags;
+			data.m_Common.m_sMacro = macro;
+			data.m_Common.m_sTabBar = tabBar;
+			data.m_Common.m_sView.m_bFontIs_FIXED_PITCH = fixedPitch;
+			data.m_Common.m_sFile.m_bEnableUnmodifiedOverwrite = overwrite;
+			data.m_sNodes.m_nEditArrNum = editArrNum;
+		}
+	} restore{ shareData };
+
+	// 選択範囲・ファイルパス・履歴のない、未変更の文書で確認する。
+	ResetText();
+	pcEditDoc->m_cDocEditor.m_bIsDocModified = false;
+	pcEditDoc->m_cDocEditor.m_cOpeBuf.ClearAll();
+	pcEditDoc->m_cDocFile.SetFilePath(L"");
+	pcEditDoc->m_cDocFile.CancelChgCodeSet();
+	GetEditWnd().GetActiveView().m_cHistory->Flush();
+	GetEditWnd().GetActiveView().m_ptSrchStartPos_PHY.Set(CLogicInt(-1), CLogicInt(-1));
+	CDiffManager::resetInstance();
+
+	shareData.m_sFlags.m_bRecordingKeyMacro = false;
+	EXPECT_TRUE(isEnabled(F_RECKEYMACRO));
+	EXPECT_TRUE(isEnabled(F_LOADKEYMACRO));
+
+	shareData.m_Common.m_sMacro.m_szKeyMacroFileName[0] = L'\0';
+	EXPECT_FALSE(isEnabled(F_EXECKEYMACRO));
+	wcscpy_s(shareData.m_Common.m_sMacro.m_szKeyMacroFileName, L"test.mac");
+	EXPECT_TRUE(isEnabled(F_EXECKEYMACRO));
+
+	// このフィクスチャーの編集ウィンドウには HWND がない場合もある。
+	for (const auto recordingWnd : { pcEditWnd->GetHwnd(), ::GetDesktopWindow() }) {
+		shareData.m_sFlags.m_bRecordingKeyMacro = true;
+		shareData.m_sFlags.m_hwndRecordingKeyMacro = recordingWnd;
+		for (const auto id : { F_RECKEYMACRO, F_SAVEKEYMACRO, F_EXECKEYMACRO, F_LOADKEYMACRO }) {
+			EXPECT_EQ(recordingWnd == pcEditWnd->GetHwnd(), isEnabled(id)) << id;
+		}
+	}
+	shareData.m_sFlags.m_bRecordingKeyMacro = false;
+
+	EXPECT_TRUE(isEnabled(F_EXECEXTMACRO));
+	EXPECT_TRUE(isEnabled(F_SEARCH_CLEARMARK));
+	EXPECT_FALSE(isEnabled(F_JUMP_SRCHSTARTPOS));
+
+	for (const auto editArrNum : { 0, 1, 2 }) {
+		shareData.m_sNodes.m_nEditArrNum = editArrNum;
+		EXPECT_EQ(editArrNum >= 2, isEnabled(F_COMPARE)) << editArrNum;
+	}
+
+	EXPECT_FALSE(isEnabled(F_DIFF_NEXT));
+	EXPECT_FALSE(isEnabled(F_DIFF_PREV));
+	EXPECT_FALSE(isEnabled(F_DIFF_RESET));
+	EXPECT_TRUE(isEnabled(F_DIFF_DIALOG));
+
+	for (const auto fixedPitch : { true, false }) {
+		shareData.m_Common.m_sView.m_bFontIs_FIXED_PITCH = fixedPitch;
+		for (const auto id : {
+			F_BEGIN_BOX, F_UP_BOX, F_DOWN_BOX, F_LEFT_BOX, F_RIGHT_BOX,
+			F_UP2_BOX, F_DOWN2_BOX, F_WORDLEFT_BOX, F_WORDRIGHT_BOX,
+			F_GOLOGICALLINETOP_BOX, F_GOLINETOP_BOX, F_GOLINEEND_BOX,
+			F_HalfPageUp_BOX, F_HalfPageDown_BOX, F_1PageUp_BOX, F_1PageDown_BOX,
+			F_GOFILETOP_BOX, F_GOFILEEND_BOX, F_INSBOXTEXT
+		}) {
+			EXPECT_EQ(fixedPitch, isEnabled(id)) << id;
+		}
+	}
+	EXPECT_FALSE(isEnabled(F_PASTEBOX));
+	// クリップボードは変更せず、貼り付け可能なデータがある場合だけ確認する。
+	if (pcEditDoc->m_cDocEditor.IsEnablePaste()) {
+		EXPECT_TRUE(isEnabled(F_PASTE));
+		shareData.m_Common.m_sView.m_bFontIs_FIXED_PITCH = true;
+		EXPECT_TRUE(isEnabled(F_PASTEBOX));
+	}
+	else {
+		EXPECT_FALSE(isEnabled(F_PASTE));
+		shareData.m_Common.m_sView.m_bFontIs_FIXED_PITCH = true;
+		EXPECT_FALSE(isEnabled(F_PASTEBOX));
+	}
+
+	for (const auto editArrNum : std::array<int, 4>{ 0, MAX_EDITWINDOWS - 1, MAX_EDITWINDOWS, MAX_EDITWINDOWS + 1 }) {
+		shareData.m_sNodes.m_nEditArrNum = editArrNum;
+		for (const auto id : { F_FILENEW, F_GREP_DIALOG, F_GREP_REPLACE_DLG }) {
+			EXPECT_EQ(editArrNum < MAX_EDITWINDOWS, isEnabled(id)) << id << ", " << editArrNum;
+		}
+	}
+	shareData.m_sNodes.m_nEditArrNum = restore.editArrNum;
+
+	shareData.m_Common.m_sFile.m_bEnableUnmodifiedOverwrite = false;
+	EXPECT_FALSE(isEnabled(F_FILESAVE));
+	shareData.m_Common.m_sFile.m_bEnableUnmodifiedOverwrite = true;
+	EXPECT_TRUE(isEnabled(F_FILESAVE));
+
+	EXPECT_FALSE(isEnabled(F_COPYLINES));
+	EXPECT_FALSE(isEnabled(F_COPYLINESASPASSAGE));
+	EXPECT_FALSE(isEnabled(F_COPYLINESWITHLINENUMBER));
+	EXPECT_FALSE(isEnabled(F_COPY_COLOR_HTML));
+	EXPECT_FALSE(isEnabled(F_COPY_COLOR_HTML_LINENUMBER));
+	EXPECT_FALSE(isEnabled(F_TOLOWER));
+	EXPECT_FALSE(isEnabled(F_TOUPPER));
+	EXPECT_FALSE(isEnabled(F_TOHANKAKU));
+	EXPECT_FALSE(isEnabled(F_TOHANKATA));
+	EXPECT_FALSE(isEnabled(F_TOZENEI));
+	EXPECT_FALSE(isEnabled(F_TOHANEI));
+	EXPECT_FALSE(isEnabled(F_TOZENKAKUKATA));
+	EXPECT_FALSE(isEnabled(F_TOZENKAKUHIRA));
+	EXPECT_FALSE(isEnabled(F_HANKATATOZENKATA));
+	EXPECT_FALSE(isEnabled(F_HANKATATOZENHIRA));
+	EXPECT_FALSE(isEnabled(F_TABTOSPACE));
+	EXPECT_FALSE(isEnabled(F_SPACETOTAB));
+	EXPECT_FALSE(isEnabled(F_CODECNV_AUTO2SJIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_EMAIL));
+	EXPECT_FALSE(isEnabled(F_CODECNV_EUC2SJIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_UNICODE2SJIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_UNICODEBE2SJIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_UTF82SJIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_UTF72SJIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_SJIS2JIS));
+	EXPECT_FALSE(isEnabled(F_CODECNV_SJIS2EUC));
+	EXPECT_FALSE(isEnabled(F_CODECNV_SJIS2UTF8));
+	EXPECT_FALSE(isEnabled(F_CODECNV_SJIS2UTF7));
+	EXPECT_FALSE(isEnabled(F_BASE64DECODE));
+	EXPECT_FALSE(isEnabled(F_UUDECODE));
+	EXPECT_TRUE(isEnabled(F_CUT_LINE));
+	EXPECT_TRUE(isEnabled(F_DELETE_LINE));
+	EXPECT_FALSE(isEnabled(F_UNDO));
+	EXPECT_FALSE(isEnabled(F_REDO));
+
+	EXPECT_FALSE(isEnabled(F_OPEN_HfromtoC));
+	EXPECT_FALSE(isEnabled(F_COPYPATH));
+	EXPECT_FALSE(isEnabled(F_COPYDIRPATH));
+	EXPECT_FALSE(isEnabled(F_COPYTAG));
+	EXPECT_FALSE(isEnabled(F_COPYFNAME));
+	EXPECT_FALSE(isEnabled(F_PLSQL_COMPILE_ON_SQLPLUS));
+	EXPECT_FALSE(isEnabled(F_BROWSE));
+	EXPECT_FALSE(isEnabled(F_OPEN_FOLDER_IN_EXPLORER));
+	EXPECT_FALSE(isEnabled(F_OPEN_COMMAND_PROMPT));
+	EXPECT_FALSE(isEnabled(F_OPEN_COMMAND_PROMPT_AS_ADMIN));
+	EXPECT_FALSE(isEnabled(F_OPEN_POWERSHELL));
+	EXPECT_FALSE(isEnabled(F_OPEN_POWERSHELL_AS_ADMIN));
+	EXPECT_FALSE(isEnabled(F_JUMPHIST_PREV));
+	EXPECT_FALSE(isEnabled(F_JUMPHIST_NEXT));
+	EXPECT_TRUE(isEnabled(F_JUMPHIST_SET));
+	EXPECT_FALSE(isEnabled(F_DIRECT_TAGJUMP));
+	EXPECT_FALSE(isEnabled(F_TAGJUMP_KEYWORD));
+	EXPECT_TRUE(isEnabled(F_TILE_H));
+	EXPECT_TRUE(isEnabled(F_TILE_V));
+	EXPECT_TRUE(isEnabled(F_CASCADE));
+
+	for (const auto dispTabWnd : { TRUE, FALSE }) {
+		shareData.m_Common.m_sTabBar.m_bDispTabWnd = dispTabWnd;
+		for (const auto multiWin : { TRUE, FALSE }) {
+			shareData.m_Common.m_sTabBar.m_bDispTabWndMultiWin = multiWin;
+			for (const auto id : {
+				F_BIND_WINDOW, F_TAB_MOVERIGHT, F_TAB_MOVELEFT, F_TAB_CLOSELEFT, F_TAB_CLOSERIGHT
+			}) {
+				EXPECT_EQ(dispTabWnd != FALSE, isEnabled(id)) << id << ", " << multiWin;
+			}
+			for (const auto id : {
+				F_GROUPCLOSE, F_NEXTGROUP, F_PREVGROUP,
+				F_TAB_SEPARATE, F_TAB_JOINTNEXT, F_TAB_JOINTPREV, F_FILENEW_NEWWINDOW
+			}) {
+				EXPECT_EQ(dispTabWnd && !multiWin, isEnabled(id)) << id << ", " << dispTabWnd << ", " << multiWin;
+			}
+		}
+	}
+
+	// switch にないコマンドは、書き換え禁止などに該当しなければ常に有効。
+	EXPECT_TRUE(isEnabled(F_ABOUT));
 }
 
 TEST_F(EditWndTest, isMultiLineText001)

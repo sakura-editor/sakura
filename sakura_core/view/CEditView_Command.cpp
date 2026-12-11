@@ -445,8 +445,7 @@ void CEditView::CopyCurLine(
 
 	/* クリップボードにデータcmemBufの内容を設定 */
 	BOOL bSetResult = MySetClipboardData(
-		cmemBuf.GetStringPtr(),
-		cmemBuf.GetStringLength(),
+		cmemBuf,
 		false,
 		bEnableLineModePaste
 	);

@@ -142,7 +142,7 @@ bool CViewCommander::Command_COPY(
 		}
 
 		/* クリップボードにデータcmemBufの内容を設定 */
-		if( !m_pCommanderView->MySetClipboardData(wstr.data(), wstr.size(), bBeginBoxSelect, FALSE ) ){
+		if( !m_pCommanderView->MySetClipboardData(wstr, bBeginBoxSelect, FALSE ) ){
 			ErrorBeep();
 			return false;
 		}
@@ -217,35 +217,26 @@ void CViewCommander::Command_PASTE( int option )
 		(mode & EnableLineModePaste) == EnableLineModePaste||
 		sEdit.m_bEnableLineModePaste && (mode & DisableLineModePaste) != DisableLineModePaste;
 
-	// クリップボードからデータを取得 -> clipData, bColumnSelect
-	cxx::com_pointer<IDataObject> pDataObject = nullptr;
-	try
-	{
-		pDataObject = CClipboard::GetOleDataObject();
-	}
-	catch (const std::system_error&)
+	CNativeW cmemClip;
+	auto bColumnSelect = false;
+	auto bLineSelect = false;
+
+	// クリップボードからデータを取得。
+	if (!m_pCommanderView->MyGetClipboardData(
+		cmemClip,
+		bAutoColumnPaste ? &bColumnSelect : nullptr,
+		bLineSelectOption ? &bLineSelect : nullptr
+	))
 	{
 		ErrorBeep();
 		return;
 	}
 
-	auto copiedText = CClipboard::GetCopiedText(pDataObject);
-
-	if (!copiedText) return;
-
-	const auto bColumnSelect =
-		bAutoColumnPaste &&
-		copiedText.bColumnSelect;
-
-	const auto bLineSelect =
-		bLineSelectOption &&
-		copiedText.bLineSelect;
-
-	auto clipData{ std::move(copiedText.text) };
+	auto clipData = std::wstring{ cmemClip.str() };
 
 	// クリップボードデータ取得 -> pszText, nTextLen
-	size_t nTextLen = clipData.size();
-	const wchar_t*	pszText = clipData.data();
+	auto nTextLen = clipData.size();
+	auto pszText = clipData.data();
 
 	// 矩形コピーのデータなら矩形貼り付け
 	if (bColumnSelect)
@@ -257,25 +248,34 @@ void CViewCommander::Command_PASTE( int option )
 	// 2007.10.04 ryoji
 	// 行コピー（MSDEVLineSelect形式）のテキストで末尾が改行になっていなければ改行を追加する
 	// ※レイアウト折り返しの行コピーだった場合は末尾が改行になっていない
-	if( bLineSelect ){
-		if( !WCODE::IsLineDelimiter(pszText[nTextLen - 1], GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol) ){
-			clipData.append(GetDocument()->m_cDocEditor.GetNewLineCode().GetValue2());
-			nTextLen = clipData.size();
-			pszText = clipData.data();
-		}
+	if (bLineSelect &&
+		!WCODE::IsLineDelimiter(clipData.back(), GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol))
+	{
+		clipData.append(GetDocEditor().GetNewLineCode().GetValue2());
+		nTextLen = clipData.size();
+		pszText = clipData.data();
 	}
 
-	if( bConvertEol ){
+	if (bConvertEol) {
+		// 改行コード変換後のサイズを計算する
 		auto nConvertedTextLen = ConvertEol( pszText, (ptrdiff_t)nTextLen, nullptr );
-		wchar_t	*pszConvertedText = new wchar_t[nConvertedTextLen];
+
+		// 改行コード変換後のテキストを格納するバッファを確保する
+		std::wstring buffer(nConvertedTextLen, L'\0');
+
+		// 改行コード変換を行う
+		auto pszConvertedText = buffer.data();
 		ConvertEol( pszText, nTextLen, pszConvertedText );
-		// テキストを貼り付け
-		Command_INSTEXT( true, pszConvertedText, nConvertedTextLen, true, bLineSelect );	// 2010.09.17 ryoji
-		delete [] pszConvertedText;
-	}else{
-		// テキストを貼り付け
-		Command_INSTEXT( true, pszText, nTextLen, true, bLineSelect );	// 2010.09.17 ryoji
+
+		// 変換後のテキストをclipDataに移動する
+		clipData.swap(buffer);
+		nTextLen = clipData.size();
+		pszText = clipData.data();
 	}
+
+	// テキストを貼り付け
+	constexpr auto bNoWaitCursor = true;
+	Command_INSTEXT( true, pszText, nTextLen, bNoWaitCursor, bLineSelect );
 
 	return;
 }
@@ -1072,36 +1072,31 @@ void CViewCommander::Command_COPY_COLOR_HTML_LINENUMBER()
 */
 void CViewCommander::Command_COPYFILENAME( void )
 {
-	if( GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath() ){
-		/* クリップボードにデータを設定 */
-		const WCHAR* pszFile = GetDocument()->m_cDocFile.GetFileName();
-		m_pCommanderView->MySetClipboardData( pszFile , wcslen( pszFile ), false );
-	}
-	else{
-		ErrorBeep();
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
+	/* クリップボードにデータを設定 */
+	const auto pszFile = GetDocument()->m_cDocFile.GetFileName();
+	m_pCommanderView->MySetClipboardData( pszFile );
 }
 
 /* 現在編集中のファイルのパス名をクリップボードにコピー */
 void CViewCommander::Command_COPYPATH( void )
 {
-	if( GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath() ){
-		/* クリップボードにデータを設定 */
-		const WCHAR* szPath = GetDocument()->m_cDocFile.GetFilePath();
-		m_pCommanderView->MySetClipboardData( szPath, wcslen(szPath), false );
-	}
-	else{
-		ErrorBeep();
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
+	/* クリップボードにデータを設定 */
+	const auto szPath = GetDocument()->m_cDocFile.GetFilePath();
+	m_pCommanderView->MySetClipboardData( szPath );
 }
 
 /* 現在編集中のファイルのフォルダー名をクリップボードにコピー */
 void CViewCommander::Command_COPYDIRPATH( void )
 {
-	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) {
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
 	std::wstring strFolder(GetDocument()->m_cDocFile.GetFilePathClass().GetDirPath());
 	
 	/* 末尾にバックスラッシュがあれば取り除く */
@@ -1113,26 +1108,23 @@ void CViewCommander::Command_COPYDIRPATH( void )
 	}
 	
 	/* クリップボードにフォルダー名をコピー */
-	m_pCommanderView->MySetClipboardData( strFolder.c_str(), strFolder.size(), false );
+	m_pCommanderView->MySetClipboardData( strFolder );
 }
 
 //	May 9, 2000 genta
 /* 現在編集中のファイルのパス名とカーソル位置をクリップボードにコピー */
 void CViewCommander::Command_COPYTAG( void )
 {
-	if( GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath() ){
-		CLogicPoint ptColLine;
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
 
-		//	論理行番号を得る
-		GetDocument()->m_cLayoutMgr.LayoutToLogic( GetCaret().GetCaretLayoutPos(), &ptColLine );
+	//	論理行番号を得る
+	CLogicPoint ptColLine;
+	GetLayoutMgr().LayoutToLogic(GetCaret().GetCaretLayoutPos(), &ptColLine);
 
-		/* クリップボードにデータを設定 */
-		std::wstring buffer = strprintf(L"%s (%d,%d): ", GetDocument()->m_cDocFile.GetFilePath(), int(ptColLine.y) + 1, int(ptColLine.x) + 1 );
-		m_pCommanderView->MySetClipboardData(buffer.c_str(), buffer.length(), false);
-	}
-	else{
-		ErrorBeep();
-	}
+	/* クリップボードにデータを設定 */
+	std::wstring buffer = strprintf(L"%s (%d,%d): ", GetDocument()->m_cDocFile.GetFilePath(), int(ptColLine.y) + 1, int(ptColLine.x) + 1 );
+	m_pCommanderView->MySetClipboardData(buffer);
 }
 
 ////キー割り当て一覧をコピー
@@ -1151,6 +1143,5 @@ void CViewCommander::Command_CREATEKEYBINDLIST( void )
 	);
 
 	// Windowsクリップボードにコピー
-	//2004.02.17 Moca 関数化
-	SetClipboardText( CEditWnd::getInstance()->m_cSplitterWnd.GetHwnd(), cMemKeyList.GetStringPtr(), cMemKeyList.GetStringLength() );
+	m_pCommanderView->MySetClipboardData(cMemKeyList);
 }

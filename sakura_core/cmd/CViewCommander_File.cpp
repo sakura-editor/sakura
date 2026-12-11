@@ -397,7 +397,7 @@ void CViewCommander::Command_PLSQL_COMPILE_ON_SQLPLUS( void )
 			auto_sprintf( szPath, L"@%s\r\n", GetDocument()->m_cDocFile.GetFilePath() );
 		}
 		/* クリップボードにデータを設定 */
-		m_pCommanderView->MySetClipboardData( szPath, wcslen( szPath ), false );
+		m_pCommanderView->MySetClipboardData( szPath );
 
 		/* Oracle SQL*Plusをアクティブにする */
 		/* アクティブにする */

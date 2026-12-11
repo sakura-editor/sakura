@@ -1972,7 +1972,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			// 2013.06.12 オプション設定
 			bool bColumnSelect = ((nOpt & 0x01) == 0x01);
 			bool bLineSelect = ((nOpt & 0x02) == 0x02);
-			bool bRet = View->MySetClipboardData( sValue.c_str(), sValue.size(), bColumnSelect, bLineSelect );
+			bool bRet = View->MySetClipboardData( sValue, bColumnSelect, bLineSelect );
 			Wrap( &Result )->Receive( bRet );
 		}
 		return true;
