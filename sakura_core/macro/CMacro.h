@@ -21,6 +21,7 @@
 #include "basis/GrepInfo.h"
 #include "func/Funccode.h"
 
+#include <list>
 #include <string>
 #include <string_view>
 
@@ -51,7 +52,6 @@ struct CMacroParam {
 
 	EMacroParamType m_eType = EMacroParamTypeNull;
 	std::wstring	m_Data{};
-	CMacroParam*	m_pNext = nullptr;
 };
 
 /*! @brief キーボードマクロの1コマンド
@@ -72,6 +72,8 @@ struct CMacroParam {
 class CMacro final
 {
 private:
+	using ParamsList = std::list<CMacroParam>;
+
 	using Me = CMacro;
 
 public:
@@ -85,8 +87,6 @@ public:
 
 	~CMacro();
 
-	void ClearMacroParam();
-
 	void SetNext(CMacro* pNext){ m_pNext = pNext; }
 	CMacro* GetNext(){ return m_pNext; }
 	// 2007.07.20 genta : flags追加
@@ -96,7 +96,6 @@ public:
 	void AddLParam( const LPARAM* lParam, const CEditView* pcEditView  );	//@@@ 2002.2.2 YAZAKI pcEditViewも渡す
 	void AddStringParam( const WCHAR* szParam, int nLength = -1 );
 	void AddIntParam( const LPARAM nParam );
-	int GetParamCount() const;
 
 	static bool HandleCommand( CEditView *View, EFunctionCode ID, const WCHAR* Argument[], const int ArgLengths[], const int ArgSize );
 	static bool HandleFunction( CEditView *View, EFunctionCode ID, VARIANT *Arguments, const int ArgSize, VARIANT &Result);
@@ -108,14 +107,11 @@ public:
 	||  Attributes & Operations
 	*/
 private:
-	static WCHAR* GetParamAt(CMacroParam*, int);
-
 	/*
 	||  実装ヘルパ関数
 	*/
 	EFunctionCode	m_nFuncID;		//	機能ID
-	CMacroParam*	m_pParamTop = nullptr;	//	パラメータ
-	CMacroParam*	m_pParamBot = nullptr;
+	ParamsList		m_Params{};		//!< 引数リスト
 	CMacro*			m_pNext = nullptr;		//	次のマクロへのポインタ
 };
 

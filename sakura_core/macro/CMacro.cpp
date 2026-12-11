@@ -54,20 +54,6 @@ CMacro::CMacro(
 
 CMacro::~CMacro()
 {
-	ClearMacroParam();
-}
-
-void CMacro::ClearMacroParam()
-{
-	CMacroParam* p = m_pParamTop;
-	CMacroParam* del_p;
-	while (p){
-		del_p = p;
-		p = p->m_pNext;
-		delete del_p;
-	}
-	m_pParamTop = nullptr;
-	m_pParamBot = nullptr;
 	return;
 }
 
@@ -328,7 +314,9 @@ void CMacroParam::SetIntParam(int nParam)
 */
 void CMacro::AddStringParam( const WCHAR* szParam, int nLength )
 {
-	CMacroParam* param = new CMacroParam();
+	m_Params.emplace_back();
+
+	auto param = &m_Params.back();
 
 	auto s = std::wstring_view{};
 	if (nLength < 0) {
@@ -337,35 +325,17 @@ void CMacro::AddStringParam( const WCHAR* szParam, int nLength )
 		s = std::wstring_view{ szParam, static_cast<size_t>(nLength) };
 	}
 	param->SetStringParam(s);
-
-	//	リストの整合性を保つ
-	if (m_pParamTop){
-		m_pParamBot->m_pNext = param; 
-		m_pParamBot = param;
-	}
-	else {
-		m_pParamTop = param;
-		m_pParamBot = m_pParamTop;
-	}
 }
 
 /*	引数に数値を追加。
 */
 void CMacro::AddIntParam( const LPARAM lParam )
 {
-	CMacroParam* param = new CMacroParam();
+	m_Params.emplace_back();
+
+	auto param = &m_Params.back();
 
 	param->SetIntParam( int(lParam) );
-
-	//	リストの整合性を保つ
-	if (m_pParamTop){
-		m_pParamBot->m_pNext = param; 
-		m_pParamBot = param;
-	}
-	else {
-		m_pParamTop = param;
-		m_pParamBot = m_pParamTop;
-	}
 }
 
 /**	コマンドを実行する（pcEditView->GetCommander().HandleCommandを発行する）
@@ -388,43 +358,13 @@ bool CMacro::Exec( CEditView* pcEditView, int flags ) const
 	const WCHAR* paramArr[maxArg] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 	int paramLenArr[maxArg] = {0, 0, 0, 0, 0, 0, 0, 0};
 
-	CMacroParam* p = m_pParamTop;
 	int i = 0;
-	for (i = 0; i < maxArg; i++) {
-		if (!p) break;	//	pが無ければbreak;
-		paramArr[i] = p->m_Data.c_str();
-		paramLenArr[i] = (int)p->m_Data.length();
-		p = p->m_pNext;
+	for (auto it = m_Params.begin(); it != m_Params.end(); ++it, ++i) {
+		paramArr[i] = it->m_Data.c_str();
+		paramLenArr[i] = (int)it->m_Data.length();
 	}
+
 	return CMacro::HandleCommand(pcEditView, (EFunctionCode)(m_nFuncID | flags), paramArr, paramLenArr, i);
-}
-
-WCHAR* CMacro::GetParamAt(CMacroParam* p, int index)
-{
-	CMacroParam* x = p;
-	int i = 0;
-	while(i < index){
-		if( x == nullptr ){
-			return nullptr;
-		}
-		x = x->m_pNext;
-		i++;
-	}
-	if( x == nullptr ){
-		return nullptr;
-	}
-	return x->m_Data.data();
-}
-
-int CMacro::GetParamCount() const
-{
-	CMacroParam* p = m_pParamTop;
-	int n = 0;
-	while( p ){
-		n++;
-		p = p->m_pNext;
-	}
-	return n;
 }
 
 static inline int wtoi_def( const WCHAR* arg, int def_val )
@@ -456,9 +396,10 @@ void CMacro::Save( HINSTANCE hInstance, CTextOutputStream& out ) const
 	if (CSMacroMgr::GetFuncInfoByID( hInstance, nFuncID, szFuncName, szFuncNameJapanese)){
 		// 2014.01.24 Moca マクロ書き出しをm_eTypeを追加して統合
 		out.WriteF( L"%ls(", szFuncName ); // 2014.12.25 Moca "S_"を削除
-		CMacroParam* pParam = m_pParamTop;
-		while( pParam ){
-			if( pParam != m_pParamTop ){
+
+		for (auto it = m_Params.cbegin(); it != m_Params.cend(); ++it) {
+			auto pParam = std::to_address(it);
+			if (it != m_Params.cbegin()) {
 				out.WriteString( L", " );
 			}
 			switch( pParam->m_eType ){
@@ -501,7 +442,6 @@ void CMacro::Save( HINSTANCE hInstance, CTextOutputStream& out ) const
 			default:
 				break;
 			}
-			pParam = pParam->m_pNext;
 		}
 		out.WriteF( L");\t// %ls\r\n", szFuncNameJapanese );
 		return;
