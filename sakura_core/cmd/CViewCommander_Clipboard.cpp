@@ -1072,36 +1072,31 @@ void CViewCommander::Command_COPY_COLOR_HTML_LINENUMBER()
 */
 void CViewCommander::Command_COPYFILENAME( void )
 {
-	if( GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath() ){
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
 		/* クリップボードにデータを設定 */
 		const WCHAR* pszFile = GetDocument()->m_cDocFile.GetFileName();
 		m_pCommanderView->MySetClipboardData( pszFile , wcslen( pszFile ), false );
-	}
-	else{
-		ErrorBeep();
-	}
 }
 
 /* 現在編集中のファイルのパス名をクリップボードにコピー */
 void CViewCommander::Command_COPYPATH( void )
 {
-	if( GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath() ){
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
 		/* クリップボードにデータを設定 */
 		const WCHAR* szPath = GetDocument()->m_cDocFile.GetFilePath();
 		m_pCommanderView->MySetClipboardData( szPath, wcslen(szPath), false );
-	}
-	else{
-		ErrorBeep();
-	}
 }
 
 /* 現在編集中のファイルのフォルダー名をクリップボードにコピー */
 void CViewCommander::Command_COPYDIRPATH( void )
 {
-	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) {
-		ErrorBeep();
-		return;
-	}
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
 	std::wstring strFolder(GetDocument()->m_cDocFile.GetFilePathClass().GetDirPath());
 	
 	/* 末尾にバックスラッシュがあれば取り除く */
@@ -1120,7 +1115,9 @@ void CViewCommander::Command_COPYDIRPATH( void )
 /* 現在編集中のファイルのパス名とカーソル位置をクリップボードにコピー */
 void CViewCommander::Command_COPYTAG( void )
 {
-	if( GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath() ){
+	// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+	if (!GetDocument()->m_cDocFile.GetFilePathClass().IsValidPath()) throw std::system_error(std::make_error_code(std::errc::not_supported), "The document has not yet been saved.");
+
 		CLogicPoint ptColLine;
 
 		//	論理行番号を得る
@@ -1129,10 +1126,6 @@ void CViewCommander::Command_COPYTAG( void )
 		/* クリップボードにデータを設定 */
 		std::wstring buffer = strprintf(L"%s (%d,%d): ", GetDocument()->m_cDocFile.GetFilePath(), int(ptColLine.y) + 1, int(ptColLine.x) + 1 );
 		m_pCommanderView->MySetClipboardData(buffer.c_str(), buffer.length(), false);
-	}
-	else{
-		ErrorBeep();
-	}
 }
 
 ////キー割り当て一覧をコピー
