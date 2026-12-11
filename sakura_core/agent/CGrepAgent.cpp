@@ -1179,7 +1179,7 @@ DWORD CGrepAgent::DoGrep(
 	// 自分のウィンドウの編集中のテキストを検索するときは、見出しを足す前の行までを検索する。
 	// 結果のウィンドウで「編集中のテキストから検索」をすると、対象と出力先が同じ文書になり、
 	// これから足す見出し(検索キーを含む)を検索してしまうため(#1936)
-	const auto optTargetLineCount = grep::GetTargetLineCount( hWndTarget, CEditWnd::getInstance()->GetHwnd(), pcViewDst->m_pcEditDoc->m_cDocLineMgr );
+	const auto optTargetLineCount = grep::GetTargetLineCount( hWndTarget, CEditWnd::getInstance()->GetHwnd(), GetDocLineMgr() );
 
 //@@@ 2002.01.03 YAZAKI Grep直後はカーソルをGrep直前の位置に動かす
 	CLayoutInt tmp_PosY_Layout = pcViewDst->m_pcEditDoc->m_cLayoutMgr.GetLineCount();
