@@ -37,24 +37,6 @@ CKeyMacroMgr::CKeyMacroMgr()
 
 CKeyMacroMgr::~CKeyMacroMgr()
 {
-	/* キーマクロのバッファをクリアする */
-	ClearAll();
-	return;
-}
-
-/*! キーマクロのバッファをクリアする */
-void CKeyMacroMgr::ClearAll( void )
-{
-	CMacro* p = m_pTop;
-	CMacro* del_p;
-	while (p){
-		del_p = p;
-		p = p->GetNext();
-		delete del_p;
-	}
-//	m_nKeyMacroDataArrNum = 0;	2002.2.2 YAZAKI
-	m_pTop = nullptr;
-	m_pBot = nullptr;
 	return;
 }
 
@@ -68,26 +50,9 @@ void CKeyMacroMgr::Append(
 	CEditView*		pcEditView
 )
 {
-	CMacro* macro = new CMacro( nFuncID );
+	auto macro = std::make_unique<CMacro>(nFuncID);
 	macro->AddLParam( lParams, pcEditView );
-	Append(macro);
-}
-
-/*! キーマクロのバッファにデータ追加
-	CMacroを指定して追加する版
-*/
-void CKeyMacroMgr::Append( CMacro* macro )
-{
-	if (m_pTop){
-		m_pBot->SetNext(macro);
-		m_pBot = macro;
-	}
-	else {
-		m_pTop = macro;
-		m_pBot = m_pTop;
-	}
-//	m_nKeyMacroDataArrNum++;	2002.2.2 YAZAKI
-	return;
+	m_Buffer.emplace_back(std::move(macro));
 }
 
 /*! キーボードマクロの保存
@@ -104,10 +69,8 @@ BOOL CKeyMacroMgr::SaveKeyMacro( HINSTANCE hInstance, const WCHAR* pszPath ) con
 	out.WriteF(LS(STR_ERR_DLGKEYMACMGR1));
 
 	//マクロ内容
-	CMacro* p = m_pTop;
-	while (p){
-		p->Save( hInstance, out );
-		p = p->GetNext();
+	for (const auto& macro : m_Buffer) {
+		macro->Save(hInstance, out);
 	}
 
 	out.Close();
@@ -122,15 +85,14 @@ BOOL CKeyMacroMgr::SaveKeyMacro( HINSTANCE hInstance, const WCHAR* pszPath ) con
 */
 bool CKeyMacroMgr::ExecKeyMacro( CEditView* pcEditView, int flags ) const
 {
-	CMacro* p = m_pTop;
-	int macroflag = flags | FA_FROMMACRO;
+	const auto macroflag = UINT(flags) | FA_FROMMACRO;
+
 	bool bRet = true;
-	while (p){
-		if( !p->Exec(pcEditView, macroflag) ){
+	for (const auto& macro : m_Buffer) {
+		if (!macro->Exec(pcEditView, int(macroflag))) {
 			bRet = false;
 			break;
 		}
-		p = p->GetNext();
 	}
 	return bRet;
 }
@@ -143,12 +105,14 @@ BOOL CKeyMacroMgr::LoadKeyMacro(
 	const WCHAR* pszPath
 )
 {
-	/* キーマクロのバッファをクリアする */
-	ClearAll();
+	// 「準備完了」状態をクリアする
+	ResetReady();
+
+	// キーマクロのバッファをクリアする
+	m_Buffer.clear();
 
 	CTextInputStream in( pszPath );
 	if(!in){
-		ResetReady();
 		return FALSE;
 	}
 
@@ -157,7 +121,6 @@ BOOL CKeyMacroMgr::LoadKeyMacro(
 	EFunctionCode	nFuncID;
 	int		i;
 	int		nBgn, nEnd;
-	CMacro* macro = nullptr;
 
 	//	Jun. 16, 2002 genta
 	SetReady();	//	エラーがあればfalseになる
@@ -205,8 +168,21 @@ BOOL CKeyMacroMgr::LoadKeyMacro(
 		/* 関数名→機能ID，機能名日本語 */
 		//@@@ 2002.2.2 YAZAKI マクロをCSMacroMgrに統一
 		nFuncID = CSMacroMgr::GetFuncInfoByName( hInstance, szFuncName, szFuncNameJapanese );
-		if( -1 != nFuncID ){
-			macro = new CMacro( nFuncID );
+		if (-1 == nFuncID)
+		{
+			// L"Line %d: %lsは存在しない関数です．\n"
+			MessageBoxS(
+				strprintf(LS(STR_ERR_DLGKEYMACMGR8 ), line, szFuncName),
+				MB_OK | MB_ICONSTOP | MB_TOPMOST,
+				nullptr,
+				MACRO_ERROR_TITLE
+			);
+			ResetReady();
+			break;
+		}
+
+		auto macro = std::make_unique<CMacro>(nFuncID);
+
 			// Jun. 16, 2002 genta プロトタイプチェック用に追加
 			int nArgs;
 			const MacroFuncInfo* mInfo= CSMacroMgr::GetFuncInfoByID( nFuncID );
@@ -401,19 +377,11 @@ BOOL CKeyMacroMgr::LoadKeyMacro(
 			//	Jun. 16, 2002 genta
 			if( !IsReady() ){
 				//	どこかでエラーがあったらしい
-				delete macro;
 				break;
 			}
-			/* キーマクロのバッファにデータ追加 */
-			Append( macro );
-		}
-		else {
-			::MYMESSAGEBOX( nullptr, MB_OK | MB_ICONSTOP | MB_TOPMOST, MACRO_ERROR_TITLE,
-				LS(STR_ERR_DLGKEYMACMGR8), line, szFuncName );
-			//	Jun. 16, 2002 genta
-			ResetReady();
-			break;
-		}
+
+		// キーマクロのバッファにデータ追加
+		m_Buffer.emplace_back(std::move(macro));
 	}
 	in.Close();
 

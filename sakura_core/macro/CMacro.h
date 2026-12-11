@@ -87,8 +87,6 @@ public:
 
 	~CMacro();
 
-	void SetNext(CMacro* pNext){ m_pNext = pNext; }
-	CMacro* GetNext(){ return m_pNext; }
 	// 2007.07.20 genta : flags追加
 	bool Exec( CEditView* pcEditView, int flags ) const; //2007.09.30 kobake const追加
 	void Save( HINSTANCE hInstance, CTextOutputStream& out ) const; //2007.09.30 kobake const追加
@@ -112,7 +110,6 @@ private:
 	*/
 	EFunctionCode	m_nFuncID;		//	機能ID
 	ParamsList		m_Params{};		//!< 引数リスト
-	CMacro*			m_pNext = nullptr;		//	次のマクロへのポインタ
 };
 
 #endif /* SAKURA_CMACRO_E1ABA5D8_7ACF_417B_A668_A7AD9714118A_H_ */
