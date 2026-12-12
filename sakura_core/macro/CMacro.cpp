@@ -292,50 +292,24 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	}
 }
 
-void CMacroParam::Clear()
-{
-	m_eType = EMacroParamTypeNull;
-	m_Data.clear();
-}
-
-void CMacroParam::SetStringParam(std::wstring_view strParam)
-{
-	m_eType = EMacroParamTypeStr;
-	m_Data = strParam;
-}
-
-void CMacroParam::SetIntParam(int nParam)
-{
-	m_eType = EMacroParamTypeInt;
-	m_Data = std::to_wstring(nParam);
-}
-
 /*	引数に文字列を追加。
 */
 void CMacro::AddStringParam( const WCHAR* szParam, int nLength )
 {
-	m_Params.emplace_back();
-
-	auto param = &m_Params.back();
-
 	auto s = std::wstring_view{};
 	if (nLength < 0) {
 		s = szParam;
 	} else {
 		s = std::wstring_view{ szParam, static_cast<size_t>(nLength) };
 	}
-	param->SetStringParam(s);
+	m_Params.emplace_back(s);
 }
 
 /*	引数に数値を追加。
 */
 void CMacro::AddIntParam( const LPARAM lParam )
 {
-	m_Params.emplace_back();
-
-	auto param = &m_Params.back();
-
-	param->SetIntParam( int(lParam) );
+	m_Params.emplace_back(lParam);
 }
 
 /**	コマンドを実行する（pcEditView->GetCommander().HandleCommandを発行する）

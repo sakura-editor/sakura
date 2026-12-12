@@ -38,17 +38,39 @@ enum EMacroParamType{
 };
 
 struct CMacroParam {
+	/*!
+	 * @brief 空の引数を構築する
+	 */
 	CMacroParam() = default;
+
+	/*!
+	 * @brief 文字列引数を構築する
+	 */
+	explicit CMacroParam(
+		std::wstring_view strParam
+	)
+		: m_eType{ EMacroParamTypeStr }
+		, m_Data{ strParam }
+	{
+	}
+
+	/*!
+	 * @brief 数値引数を構築する
+	 *
+	 * @note 符号付整数として文字列化して保持する
+	 */
+	explicit CMacroParam(
+		LPARAM lParam
+	)
+		: m_eType{ EMacroParamTypeInt }
+		, m_Data{ std::to_wstring(static_cast<ptrdiff_t>(lParam)) }
+	{
+	}
 
 	CMacroParam(const CMacroParam&) = default;
 	CMacroParam& operator = (const CMacroParam&) = default;
 
 	~CMacroParam() = default;
-
-	void Clear();
-
-	void SetStringParam(std::wstring_view strParam);
-	void SetIntParam(int nParam);
 
 	EMacroParamType m_eType = EMacroParamTypeNull;
 	std::wstring	m_Data{};
