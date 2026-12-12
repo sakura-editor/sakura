@@ -1,4 +1,7 @@
-﻿"""Run CTest up to three times, retrying only failed GoogleTest cases."""
+"""Run CTest up to three times, retrying only failed GoogleTest cases.
+
+Locate CTest on PATH, falling back to the executable recorded by CMake.
+"""
 
 import argparse
 from decimal import Decimal
@@ -62,6 +65,24 @@ def coverage_tool(build_dir):
         if line.startswith("OpenCppCoverage_EXECUTABLE:FILEPATH="):
             return line.split("=", 1)[1]
     raise RuntimeError("OpenCppCoverage_EXECUTABLE is missing from CMakeCache.txt.")
+
+
+def ctest_tool(build_dir: Path) -> str:
+    executable = shutil.which("ctest")
+    if executable is not None:
+        return executable
+    cache_path = build_dir / "CMakeCache.txt"
+    if cache_path.is_file():
+        for line in cache_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("CMAKE_CTEST_COMMAND:INTERNAL="):
+                executable = line.split("=", 1)[1]
+                if Path(executable).is_file():
+                    return executable
+                break
+    raise FileNotFoundError(
+        f"CTest was not found on PATH or at CMAKE_CTEST_COMMAND in {cache_path}. "
+        "Add CTest to PATH or regenerate the CMake build directory."
+    )
 
 
 def _prepare_gtest_attempt(
@@ -151,7 +172,7 @@ def run_tests(build_dir: Path, config: str, source_dir: Path) -> int:
     coverage_path = source_dir / "tests1-coverage.cov"
     failed_log = build_dir / "Testing" / "Temporary" / "LastTestsFailed.log"
     command = [
-        "ctest", "--test-dir", str(build_dir), "-C", configuration,
+        ctest_tool(build_dir), "--test-dir", str(build_dir), "-C", configuration,
         "--output-on-failure", "--no-tests=error", "-V",
     ]
     env = os.environ.copy()
