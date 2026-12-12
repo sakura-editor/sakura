@@ -284,8 +284,26 @@ jobs:
 
     # SonarQubeのBuild Wrapperをインストールする
     - name: Install Build Wrapper
+      id: install_build_wrapper
       if: ${{ matrix.platform == 'x64' && matrix.config == 'Debug' }}
+      continue-on-error: true
       uses: SonarSource/sonarqube-scan-action/install-build-wrapper@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+
+    - name: Install Build Wrapper (fallback)
+      if: ${{ matrix.platform == 'x64' && matrix.config == 'Debug' && steps.install_build_wrapper.outcome == 'failure' }}
+      working-directory: ${{ runner.temp }}
+      run: |
+        Invoke-WebRequest `
+          -Uri "https://sonarcloud.io/static/cpp/build-wrapper-win-x86.zip" `
+          -OutFile "build-wrapper-win-x86.zip"
+        Expand-Archive `
+          -Path "build-wrapper-win-x86.zip" `
+          -DestinationPath "build-wrapper-fallback" -Force
+        $wrapperDir = Join-Path $PWD "build-wrapper-fallback\build-wrapper-win-x86"
+        if (-not (Test-Path (Join-Path $wrapperDir "build-wrapper-win-x86-64.exe") -PathType Leaf)) {
+          throw "build-wrapper-win-x86-64.exe was not found in archive."
+        }
+        $wrapperDir >> $env:GITHUB_PATH
 
     # OpenCppCoverageをインストールする
     - name: Install OpenCppCoverage (winget)

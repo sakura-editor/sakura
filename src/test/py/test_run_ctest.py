@@ -7,12 +7,55 @@ import pytest
 
 
 @pytest.fixture
-def runner():
+def runner(monkeypatch):
     path = Path(__file__).resolve().parents[2] / "main" / "py" / "run_ctest.py"
     spec = importlib.util.spec_from_file_location("run_ctest", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    monkeypatch.setattr(module.shutil, "which", lambda name: "ctest")
     return module
+
+
+def test_ctest_tool_prefers_path(tmp_path, monkeypatch, runner):
+    executable = str(tmp_path / "ctest.exe")
+    monkeypatch.setattr(runner.shutil, "which", lambda name: executable)
+    assert runner.ctest_tool(tmp_path) == executable
+
+
+def test_ctest_tool_uses_cmake_cache_without_path(tmp_path, monkeypatch, runner):
+    executable = tmp_path / "CMake with spaces" / "ctest.exe"
+    executable.parent.mkdir()
+    executable.touch()
+    (tmp_path / "CMakeCache.txt").write_text(
+        f"CMAKE_CTEST_COMMAND:INTERNAL={executable}\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    assert runner.ctest_tool(tmp_path) == str(executable)
+
+
+@pytest.mark.parametrize("cache", [
+    None,
+    "CMAKE_COMMAND:INTERNAL=cmake.exe\n",
+    "CMAKE_CTEST_COMMAND:INTERNAL=missing-ctest.exe\n",
+])
+def test_missing_ctest_preserves_reports(tmp_path, monkeypatch, runner, cache):
+    if cache is not None:
+        (tmp_path / "CMakeCache.txt").write_text(cache, encoding="utf-8")
+    xml = tmp_path / "tests1-googletest.xml"
+    xml.write_text("previous report")
+    log = tmp_path / "Testing" / "Temporary" / "LastTestsFailed.log"
+    log.parent.mkdir(parents=True)
+    log.write_text("1:UnitTest\n")
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Missing CTest reached subprocess execution.")
+
+    monkeypatch.setattr(runner.subprocess, "run", unexpected)
+    with pytest.raises(FileNotFoundError, match="CTest was not found on PATH"):
+        runner.run_tests(tmp_path, "Debug", tmp_path)
+    assert xml.read_text() == "previous report"
+    assert log.read_text() == "1:UnitTest\n"
 
 
 def write_report(path, results):

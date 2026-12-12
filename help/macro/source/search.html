@@ -4,7 +4,7 @@
 <title>マクロ関数検索</title>
 <LINK REL="stylesheet" TYPE="text/css" HREF="./sakura.css" />
 <meta http-equiv="Content-type" content="text/html; charset=UTF-8" />
-<script language="javascript"><!--
+<script language="javascript">
 function grep (pattern) {
 	try {
 		var regex = new RegExp(pattern, "i");
@@ -31,16 +31,16 @@ function getparent() {
 	if ( query.match(/pattern=([^&]*)/i) ) document.funcSearch.pattern.value = query.match(/pattern=([^&]*)/i)[1];
 	grep (document.funcSearch.pattern.value);
 }
-//--></script>
+</script>
 
-<style type="text/css"><!--
+<style type="text/css">
 div.top {
 	margin: 0px;
 	padding: 1px;
 	border-width: 0px 0px 1px;
-	border-color: threedshadow;
+	border-color: ButtonBorder;
 	border-style: none none solid;
-	background-color: threedface;
+	background-color: ButtonFace;
 }
 
 ul
@@ -51,11 +51,11 @@ ul
 
 li
 {
-	margin: 0 0 0 20;
-	padding: 2 0 2 0;
+	margin: 0 0 0 20px;
+	padding: 2px 0 2px 0;
 }
 
---></style>
+</style>
 
 </head>
 <!--nobanner-->
