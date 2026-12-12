@@ -131,13 +131,13 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	case F_FILEOPEN:
 	case F_EXECEXTMACRO:
 		{
-			AddStringParam( lParam ? LPCWSTR(lParam) : L"" );	//	lParamを追加。
+			AddStringParam( (const wchar_t*)lParam );	//	lParamを追加。
 		}
 		break;
 
 	case F_EXECMD:
 		{
-			AddStringParam( lParam ? LPCWSTR(lParam) : L"" );	//	lParamを追加。
+			AddStringParam( (const wchar_t*)lParam );	//	lParamを追加。
 			AddIntParam( (int)lParams[1] );
 			if( lParams[2] != 0 ){
 				AddStringParam( (const wchar_t*)lParams[2] );
@@ -294,15 +294,9 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 
 /*	引数に文字列を追加。
 */
-void CMacro::AddStringParam( const WCHAR* szParam, int nLength )
+void CMacro::AddStringParam(std::wstring_view szParam)
 {
-	auto s = std::wstring_view{};
-	if (nLength < 0) {
-		s = szParam;
-	} else {
-		s = std::wstring_view{ szParam, static_cast<size_t>(nLength) };
-	}
-	m_Params.emplace_back(s);
+	m_Params.emplace_back(szParam);
 }
 
 /*	引数に数値を追加。

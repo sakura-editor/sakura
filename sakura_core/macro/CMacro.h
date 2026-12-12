@@ -19,6 +19,7 @@
 #pragma once
 
 #include "basis/GrepInfo.h"
+#include "basis/primitive.h"
 #include "func/Funccode.h"
 
 #include <list>
@@ -114,7 +115,34 @@ public:
 	void Save( HINSTANCE hInstance, CTextOutputStream& out ) const; //2007.09.30 kobake const追加
 	
 	void AddLParam( const LPARAM* lParam, const CEditView* pcEditView  );	//@@@ 2002.2.2 YAZAKI pcEditViewも渡す
-	void AddStringParam( const WCHAR* szParam, int nLength = -1 );
+
+	void AddStringParam(std::wstring_view szParam);
+
+	template <basis::NullTerminatedStringConstructible<WCHAR> A>
+		requires (!std::is_same_v<A, std::wstring_view>)
+	void AddStringParam(
+		const A& param
+	)
+	{
+		// 引数はNUL終端文字列として扱う
+		cxx::NullTerminatedString<WCHAR> _Param{ param };
+
+		// 文字列を渡すバージョンを呼び出す
+		AddStringParam(
+			_Param.str()
+		);
+	}
+
+	//[[deprecated("use string-version instead.")]]
+	void AddStringParam(const WCHAR* szParam, int nLength)
+	{
+		// この例外が出る場合、使い方が誤っているので、呼出元を修正すること。
+		if (nLength < 0) throw std::invalid_argument("nSrcLen must be positive.");
+
+		auto s = std::wstring_view{ szParam, size_t(nLength) };
+		AddStringParam(s);
+	}
+
 	void AddIntParam( const LPARAM nParam );
 
 	static bool HandleCommand( CEditView *View, EFunctionCode ID, const WCHAR* Argument[], const int ArgLengths[], const int ArgSize );
