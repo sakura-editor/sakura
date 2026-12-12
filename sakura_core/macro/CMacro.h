@@ -73,6 +73,8 @@ struct CMacroParam {
 
 	~CMacroParam() = default;
 
+	std::wstring str() const;
+
 	EMacroParamType m_eType = EMacroParamTypeNull;
 	std::wstring	m_Data{};
 };

@@ -45,6 +45,41 @@
 #include "config/app_constants.h"
 #include "_os/CClipboard.h"
 
+std::wstring CMacroParam::str() const
+{
+	if (EMacroParamTypeNull == m_eType) return L"";
+
+	if (EMacroParamTypeInt == m_eType)
+		return m_Data;
+
+	const std::unordered_map<wchar_t, std::wstring> map{
+		{ L'\\',	 LR"(\\)" },
+		{ L'\'',	 LR"(\\')" },
+		{ L'\r',	 LR"(\\r)" },
+		{ L'\n',	 LR"(\\n)" },
+		{ L'\t',	 LR"(\\t)" },
+		{ L'\u007f', LR"(\\u007f)" },
+		{ L'\u0085', LR"(\\u0085)" },
+		{ L'\u2028', LR"(\\u2028)" },
+		{ L'\u2029', LR"(\\u2029)" },
+	};
+
+	std::wstring buffer{};
+	buffer.reserve(m_Data.length());
+
+	for (const auto& c : m_Data) {
+		if (c <= 0x20) {
+			buffer += std::format(L"\\u{:04}", static_cast<int>(c));
+		} else if (map.contains(c)) {
+			buffer += map.at(c);
+		} else {
+			buffer += c;
+		}
+	}
+
+	return std::format(L"'{:s}'", buffer);
+}
+
 CMacro::CMacro(
 	EFunctionCode eFuncID
 )
@@ -351,70 +386,46 @@ static inline const WCHAR* wtow_def( const WCHAR* arg, const WCHAR* def_val )
 	のように。
 	AddLParam以外にCKeyMacroMgr::LoadKeyMacroによってもCMacroが作成される点に注意
 */
-void CMacro::Save( HINSTANCE hInstance, CTextOutputStream& out ) const
+void CMacro::Save(
+	HINSTANCE hInstance [[maybe_unused]],
+	CTextOutputStream& out
+) const
 {
-	WCHAR			szFuncName[1024];
-	WCHAR			szFuncNameJapanese[500];
-	int				nTextLen;
-	const WCHAR*	pText;
-	CNativeW		cmemWork;
-	int nFuncID = m_nFuncID;
+	StaticString<1024> szFuncName;
+	StaticString<500> szFuncNameJapanese;
 
-	/* 2002.2.2 YAZAKI CSMacroMgrに頼む */
-	if (CSMacroMgr::GetFuncInfoByID( hInstance, nFuncID, szFuncName, szFuncNameJapanese)){
-		// 2014.01.24 Moca マクロ書き出しをm_eTypeを追加して統合
-		out.WriteF( L"%ls(", szFuncName ); // 2014.12.25 Moca "S_"を削除
-
-		for (auto it = m_Params.cbegin(); it != m_Params.cend(); ++it) {
-			auto pParam = std::to_address(it);
-			if (it != m_Params.cbegin()) {
-				out.WriteString( L", " );
-			}
-			switch( pParam->m_eType ){
-			case EMacroParamTypeInt:
-				out.WriteString( pParam->m_Data.c_str() );
-				break;
-			case EMacroParamTypeStr:
-				pText = pParam->m_Data.c_str();
-				nTextLen = (int)pParam->m_Data.length();
-				cmemWork.SetString( pText, nTextLen );
-				cmemWork.Replace( L"\\", L"\\\\" );
-				cmemWork.Replace( L"\'", L"\\\'" );
-				cmemWork.Replace( L"\r", L"\\r" );
-				cmemWork.Replace( L"\n", L"\\n" );
-				cmemWork.Replace( L"\t", L"\\t" );
-				cmemWork.Replace( L"\0", 1, L"\\u0000", 6 );
-				cmemWork.Replace( L"\u0085", L"\\u0085" );
-				cmemWork.Replace( L"\u2028", L"\\u2028" );
-				cmemWork.Replace( L"\u2029", L"\\u2029" );
-				for( int c = 1; c < 0x20; c++ ){
-					int nLen = cmemWork.GetStringLength();
-					const wchar_t* p = cmemWork.GetStringPtr();
-					for( int i = 0; i < nLen; i++ ){
-						if( p[i] == c ){
-							wchar_t from[2];
-							wchar_t to[7];
-							from[0] = wchar_t(c);
-							from[1] = L'\0';
-							auto_sprintf( to, L"\\u%04x", c );
-							cmemWork.Replace( from, to );
-							break;
-						}
-					}
-				}
-				cmemWork.Replace( L"\u007f", L"\\u007f" );
-				out.WriteString( L"'" );
-				out.WriteString( cmemWork.GetStringPtr(), cmemWork.GetStringLength() );
-				out.WriteString( L"'" );
-				break;
-			default:
-				break;
-			}
-		}
-		out.WriteF( L");\t// %ls\r\n", szFuncNameJapanese );
+	if (!CSMacroMgr::GetFuncInfoByID(
+		nullptr,
+		static_cast<int>(m_nFuncID),
+		szFuncName,
+		szFuncNameJapanese))
+	{
+		// L"CMacro::GetFuncInfoByID()に、バグがあるのでエラーが出ましたぁぁぁぁぁぁあああ\r\n"
+		out.WriteF(LS(STR_ERR_DLGMACRO01));
 		return;
 	}
-	out.WriteF( LS(STR_ERR_DLGMACRO01) );
+
+	std::wstring buffer;
+
+	for (const auto& param : m_Params) {
+		// 無効なパラメーターを検出したらループ脱出
+		if (EMacroParamTypeNull == param.m_eType) break;
+
+		// 引数をバッファに出力する
+		buffer += param.str();
+		buffer += L", ";
+	}
+
+	// 1つ以上出力していたら最後が ", " になってるので削る
+	if (!buffer.empty()) {
+		buffer.resize(buffer.length() - 2);	// 最後の", "を削除
+	}
+
+	out.WriteF(L"%s(%s);\t// %s\r\n",
+		szFuncName.c_str(),
+		buffer.c_str(),
+		szFuncNameJapanese.c_str()
+	);
 }
 
 /*!
