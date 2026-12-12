@@ -101,7 +101,7 @@ bool CKeyMacroMgr::ExecKeyMacro( CEditView* pcEditView, int flags ) const
 	エラーメッセージは出しません。呼び出し側でよきにはからってください。
 */
 BOOL CKeyMacroMgr::LoadKeyMacro(
-	HINSTANCE hInstance,
+	HINSTANCE hInstance [[maybe_unused]],
 	const WCHAR* pszPath
 )
 {
@@ -167,7 +167,7 @@ BOOL CKeyMacroMgr::LoadKeyMacro(
 
 		/* 関数名→機能ID，機能名日本語 */
 		//@@@ 2002.2.2 YAZAKI マクロをCSMacroMgrに統一
-		nFuncID = CSMacroMgr::GetFuncInfoByName( hInstance, szFuncName, szFuncNameJapanese );
+		nFuncID = CSMacroMgr::GetFuncInfoByName( nullptr, szFuncName, szFuncNameJapanese );
 		if (-1 == nFuncID)
 		{
 			// L"Line %d: %lsは存在しない関数です．\n"

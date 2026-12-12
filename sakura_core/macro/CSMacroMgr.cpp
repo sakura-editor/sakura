@@ -863,7 +863,7 @@ WCHAR* CSMacroMgr::GetFuncInfoByID(
 	@date 2002.06.16 genta ループ内の文字列コピーを排除
 */
 EFunctionCode CSMacroMgr::GetFuncInfoByName(
-	[[maybe_unused]] HINSTANCE		hInstance,				//!< [in]  リソース取得のためのInstance Handle
+	HINSTANCE		hInstance [[maybe_unused]],				//!< [in]  リソース取得のためのInstance Handle
 	const WCHAR*	pszFuncName,			//!< [in]  関数名
 	WCHAR*			pszFuncNameJapanese		//!< [out] 機能名日本語．この先には256バイトのメモリが必要．
 )
