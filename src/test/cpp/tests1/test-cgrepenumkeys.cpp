@@ -192,6 +192,28 @@ TEST(CGrepEnumKeys, SetFileKeys_AbsoluteSearchIsError)
 }
 
 /*!
+	@brief / で区切った絶対パスも、検索対象に指定するとエラーになること
+*/
+TEST(CGrepEnumKeys, SetFileKeys_AbsoluteSearchWithSlashIsError)
+{
+	CGrepEnumKeys keys;
+	EXPECT_THAT(keys.SetFileKeys(L"C:/work/*.cpp"), Eq(2));
+}
+
+/*!
+	@brief / で区切った絶対パスの除外が、\ 区切りにそろえて絶対パスの配列に振り分けられること
+*/
+TEST(CGrepEnumKeys, SetFileKeys_AbsoluteExceptWithSlash)
+{
+	CGrepEnumKeys keys;
+	EXPECT_THAT(keys.SetFileKeys(L"*.cpp !C:/work/*.bak #C:/work/obj"), Eq(0));
+	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFileKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\*.bak" })));
+	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFolderKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\obj" })));
+	EXPECT_THAT(keys.m_vecExceptFileKeys.empty(), IsTrue());
+	EXPECT_THAT(keys.m_vecExceptFolderKeys.empty(), IsTrue());
+}
+
+/*!
 	@brief 再呼び出し時に絶対パスの除外指定が持ち越されないこと
 
 	ClearItems() が絶対パス用の2配列をクリアしていなかった不具合の回帰テスト。
@@ -231,4 +253,17 @@ TEST(CGrepEnumKeys, AddExceptFileAndFolder)
 	EXPECT_THAT(ToStrings(keys.m_vecExceptFileKeys), Eq(std::vector<std::wstring>({ L"*.bak", L"*.tmp" })));
 	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFileKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\*.log" })));
 	EXPECT_THAT(ToStrings(keys.m_vecExceptFolderKeys), Eq(std::vector<std::wstring>({ L"obj" })));
+}
+
+/*!
+	@brief AddExceptFile()・AddExceptFolder() でも、/ で区切った絶対パスを \ 区切りにそろえること
+*/
+TEST(CGrepEnumKeys, AddExceptWithSlash)
+{
+	CGrepEnumKeys keys;
+	EXPECT_THAT(keys.SetFileKeys(L"*.cpp"), Eq(0));
+	EXPECT_THAT(keys.AddExceptFile(L"C:/work/*.log"), Eq(0));
+	EXPECT_THAT(keys.AddExceptFolder(L"C:/work/bin"), Eq(0));
+	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFileKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\*.log" })));
+	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFolderKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\bin" })));
 }
