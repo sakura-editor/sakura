@@ -483,8 +483,8 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 				AddStringParam( pcDlgGrep->m_strText.c_str() );
 				AddStringParam( GetEditWnd().m_cDlgGrepReplace.m_strText2.c_str() );
 			}
-			AddStringParam( GetDllShareData().m_sSearchKeywords.m_aGrepFiles[0] );	//	lParamを追加。
-			AddStringParam( GetDllShareData().m_sSearchKeywords.m_aGrepFolders[0] );	//	lParamを追加。
+			AddStringParam( CRecentGrepFile().GetItemText(0) );	//	lParamを追加。
+			AddStringParam( CRecentGrepFolder().GetItemText(0) );	//	lParamを追加。
 
 			LPARAM lFlag = 0x00;
 			lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepSubFolder				? 0x01 : 0x00;

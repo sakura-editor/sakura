@@ -462,9 +462,6 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 
 	std::array<LPARAM, 4> lparams = {};
 	for (const auto& eFunc : g_RecordableFunctions) {
-		// GREPだけエラーになるので除外
-		if (F_GREP == eFunc) continue;
-
 		EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, eFunc, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(eFunc);
 	}
 }

@@ -1253,7 +1253,7 @@ TEST_F(GrepDialogTest, FromThisTextAccepted)
 	pcEditDoc->m_cDocEditor.m_bIsDocModified = false;
 	const std::wstring fileAfterOk = dlg.m_szFile.c_str();
 	const std::wstring folderAfterOk = dlg.m_szFolder.c_str();
-	const std::wstring fileHistoryTop = GetDllShareData().m_sSearchKeywords.m_aGrepFiles[0].c_str();
+	const std::wstring fileHistoryTop = CRecentGrepFile().GetItemText(0);
 
 	bool checkedOnOpen = false;
 	std::wstring fileAfterUncheck;
