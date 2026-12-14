@@ -145,13 +145,13 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	case F_FILEOPEN:
 	case F_EXECEXTMACRO:
 		{
-			AddStringParam( (const wchar_t*)lParam );	//	lParamを追加。
+			AddStringParam( lParam ? LPCWSTR(lParam) : L"" );	//	lParamを追加。
 		}
 		break;
 
 	case F_EXECMD:
 		{
-			AddStringParam( (const wchar_t*)lParam );	//	lParamを追加。
+			AddStringParam( lParam ? LPCWSTR(lParam) : L"" );	//	lParamを追加。
 			AddIntParam( (int)lParams[1] );
 			if( lParams[2] != 0 ){
 				AddStringParam( (const wchar_t*)lParams[2] );
@@ -1069,31 +1069,29 @@ bool CMacro::HandleCommand(
 		//		0x800000	除外ファイルを正規表現で指定する
 		{
 			if( Argument[0] == nullptr ){
+				// L"GREPパターンが指定されていません．"
 				::MYMESSAGEBOX( nullptr, MB_OK | MB_ICONSTOP | MB_TOPMOST, EXEC_ERROR_TITLE,
 					LS(STR_ERR_DLGMACRO11));
 				return false;
 			}
-			int ArgIndex = 0;
-			bool bGrepReplace = LOWORD(Index) == F_GREP_REPLACE;
-			if( bGrepReplace ){
-				if( ArgLengths[0] == 0 ){
-					::MYMESSAGEBOX( nullptr, MB_OK | MB_ICONSTOP | MB_TOPMOST, EXEC_ERROR_TITLE,
-						LS(STR_ERR_DLGMACRO11));
-					return false;
-				}
-				ArgIndex = 1;
-				if( Argument[1] == nullptr ){
+ 			const auto bGrepReplace = LOWORD(Index) == F_GREP_REPLACE;
+			const auto ArgIndex = bGrepReplace ? 1 :0;
+			if (bGrepReplace &&
+				Argument[1] == nullptr)
+			{
+					// L"GREP置換後が指定されていません．"
 					::MYMESSAGEBOX( nullptr, MB_OK | MB_ICONSTOP | MB_TOPMOST, EXEC_ERROR_TITLE,
 						LS(STR_ERR_DLGMACRO17));
 					return false;
-				}
 			}
 			if( Argument[ArgIndex+1] == nullptr ){
+				// L"ファイル種別が指定されていません．"
 				::MYMESSAGEBOX( nullptr, MB_OK | MB_ICONSTOP | MB_TOPMOST, EXEC_ERROR_TITLE,
 					LS(STR_ERR_DLGMACRO12));
 				return false;
 			}
 			if( Argument[ArgIndex+2] == nullptr ){
+				// L"検索先フォルダーが指定されていません．"
 				::MYMESSAGEBOX( nullptr, MB_OK | MB_ICONSTOP | MB_TOPMOST, EXEC_ERROR_TITLE,
 					LS(STR_ERR_DLGMACRO13));
 				return false;
@@ -1238,29 +1236,6 @@ bool CMacro::HandleCommand(
 	case F_PREVWINDOW:
 		pcEditView->GetDocument()->HandleCommand( Index );	// 2009.04.11 ryoji F_NEXTWINDOW/F_PREVWINDOWが動作しなかったのを修正
 		break;
-	case F_MESSAGEBOX:	// メッセージボックスの表示
-	case F_ERRORMSG:	// メッセージボックス（エラー）の表示
-	case F_WARNMSG:		// メッセージボックス（警告）の表示
-	case F_INFOMSG:		// メッセージボックス（情報）の表示
-	case F_OKCANCELBOX:	// メッセージボックス（確認：OK／キャンセル）の表示
-	case F_YESNOBOX:	// メッセージボックス（確認：はい／いいえ）の表示
-		{
-			VARIANT vArg[2];			// HandleFunctionに渡す引数
-			VARIANT vResult;			// HandleFunctionから返る値
-			if( Argument[0] == nullptr ){
-				break;
-			}
-			SysString S( Argument[0], wcslen(Argument[0]) );
-			Wrap( &vArg[0] )->Receive( S );
-			int nArgSize = 1;
-			//	2つ目の引数が数値。
-			if( F_MESSAGEBOX == LOWORD(Index) ){
-				vArg[1].vt = VT_I4;
-				vArg[1].intVal = (Argument[1] != nullptr ? _wtoi(Argument[1]) : 0 );
-				nArgSize = 2;
-			}
-			return HandleFunction( pcEditView, Index, vArg, nArgSize, vResult );
-		}
 	case F_MOVECURSORLAYOUT:
 	case F_MOVECURSOR:
 		{
@@ -1770,48 +1745,51 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 	case F_OKCANCELBOX:	// メッセージボックス（確認：OK／キャンセル）の表示
 	case F_YESNOBOX:	// メッセージボックス（確認：はい／いいえ）の表示
 		//	2011.03.18 syat メッセージボックスの表示
+		if (ArgSize < 1) return false;
+		try
 		{
-			if( ArgSize < 1 ) return false;
-			WCHAR *Source;
-			int SourceLength;
+			const auto eFunc = static_cast<EFunctionCode>(LOWORD(ID));
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
-			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
-			std::wstring sMessage = Source;	// 表示文字列
-			delete[] Source;
+			_variant_t varMsg{ Arguments[0] };
+			varMsg.ChangeType( VT_BSTR );
+			std::wstring sMessage{ static_cast<_bstr_t>(varMsg) };	// 表示文字列
 
-			UINT uType = 0;		// メッセージボックス種別
-			switch( LOWORD(ID) ) {
-			case F_MESSAGEBOX:
-				if( ArgSize >= 2 ){
-					if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
-					uType = varCopy.Data.uintVal;
-				}else{
-					uType = MB_OK;
-				}
-				break;
-			case F_ERRORMSG:
-				uType |= MB_OK | MB_ICONSTOP;
-				break;
-			case F_WARNMSG:
-				uType |= MB_OK | MB_ICONEXCLAMATION;
-				break;
-			case F_INFOMSG:
-				uType |= MB_OK | MB_ICONINFORMATION;
-				break;
-			case F_OKCANCELBOX:
-				uType |= MB_OKCANCEL | MB_ICONQUESTION;
-				break;
-			case F_YESNOBOX:
-				uType |= MB_YESNO | MB_ICONQUESTION;
-				break;
-			default:
-				break;
+			UINT uType = MB_OK;		// メッセージボックス種別
+			const std::map<EFunctionCode, UINT> types = {
+				{ F_ERRORMSG,		MB_OK | MB_ICONSTOP },
+				{ F_WARNMSG,		MB_OK | MB_ICONEXCLAMATION },
+				{ F_INFOMSG,		MB_OK | MB_ICONINFORMATION },
+				{ F_OKCANCELBOX,	MB_OKCANCEL | MB_ICONQUESTION },
+				{ F_YESNOBOX,		MB_YESNO | MB_ICONQUESTION },
+			};
+			if (auto it = types.find(eFunc);
+				it != types.end())
+			{
+				uType = it->second;
 			}
-			int ret = ::MessageBox( View->GetHwnd(), sMessage.c_str(), L"sakura macro", uType );
+			else if (F_MESSAGEBOX == eFunc &&
+				2 <= ArgSize)
+			{
+				_variant_t varType{ Arguments[1] };
+				varType.ChangeType(VT_UI4);
+				uType = varType;
+			}
+
+			auto ret = MessageBoxS(
+				sMessage,
+				uType,
+				View->GetHwnd(),
+				L"sakura macro"
+			);
+
 			Wrap( &Result )->Receive( ret );
 		}
+		catch (const _com_error&)
+		{
+			return false;
+		}
 		return true;
+
 	case F_COMPAREVERSION:
 		//	2011.03.18 syat バージョン番号の比較
 		{
