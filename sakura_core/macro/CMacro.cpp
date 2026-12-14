@@ -45,6 +45,127 @@
 #include "config/app_constants.h"
 #include "_os/CClipboard.h"
 
+bool isNumericString(
+	std::wstring_view work
+)
+{
+	const auto firstCh = work.front();
+	return
+		WCODE::Is09(firstCh) ||
+		(L'-' == firstCh && 1 < work.length() && WCODE::Is09(work[1]));
+}
+
+bool isQuotedString(
+	std::wstring_view work
+)
+{
+	const auto firstCh = work.front();
+	return
+		L'\'' == firstCh ||
+		L'\"' == firstCh;
+}
+
+/*!
+ * @brief 文字列の先頭の空白を削除する
+ */
+void ltrim(
+	std::wstring_view& work
+)
+{
+	if (const auto p0 = work.find_first_not_of(L"\t ");
+		std::wstring_view::npos != p0 &&
+		p0)
+	{
+		work.remove_prefix(p0);
+	}
+}
+
+/* static */ int CMacroParam::ParseIntParam(
+	std::wstring_view source,
+	size_t& consumed
+)
+{
+	auto work{ source };
+
+	size_t off = L'-' == work.front() ? 1 : 0;
+	consumed = work.find_first_not_of(L"0123456789", off);
+	if (std::wstring_view::npos == consumed) throw std::system_error(std::make_error_code(std::errc::not_supported), "unexpected.");
+
+	const std::wstring numeric{ work.substr(0, consumed) };
+	return std::stoi(numeric);
+}
+
+/* static */ std::wstring CMacroParam::ParseStringParam(
+	std::wstring_view source,
+	size_t& consumed
+)
+{
+	const std::unordered_map<std::wstring_view, wchar_t> map{
+		{ LR"(\\')",		L'\'' },
+		{ LR"(\\")",		L'\"' },
+		{ LR"(\\r)",		L'\r' },
+		{ LR"(\\n)",		L'\n' },
+		{ LR"(\\t)",		L'\t' },
+	};
+
+	auto work{ source };
+
+	const auto& firstCh = work.front();
+
+	const auto found = std::ranges::adjacent_find(
+		work,
+		[firstCh] (wchar_t prev, wchar_t next) {
+		return L'\\' != prev &&
+			firstCh == next;
+	});
+	if (found == work.end()) throw std::system_error(std::make_error_code(std::errc::not_supported), "unexpected.");
+
+	consumed = std::distance(work.begin(), found) + 2;
+
+	work = work.substr(1, consumed - 2);
+
+	std::wstring buffer;
+
+	while (!work.empty()) {
+		// エスケープシーケンス以外はそのまま出力する
+		if (L'\\' != work.front()) {
+			buffer += work.front();
+			work.remove_prefix(1);
+			continue;
+		}
+
+		// "\uXXXX" のような形式のエスケープシーケンスを処理する
+		if (6 <= work.length() &&
+			work.starts_with(L"\\u"))
+		{
+			size_t idx = 0;
+			auto ch = std::stoi(std::wstring{ work.substr(2, 4) }, &idx, 16);
+			buffer += static_cast<wchar_t>(ch);
+			work.remove_prefix(6);
+			continue;
+		}
+
+		// それ以外のエスケープシーケンスは、2文字目までを取り出してマップにあるか確認する
+		if (work.length() < 2) throw std::system_error(std::make_error_code(std::errc::not_supported), "unexpected.");
+
+		// マップにある文字
+		if (const auto escaped = work.substr(0, 2);
+			map.contains(escaped))
+		{
+			buffer += map.at(escaped);
+		}
+		// マップにない文字
+		else
+		{
+			buffer.append(work, 0, 2);
+		}
+
+		work.remove_prefix(2);
+	}
+
+	return buffer;
+}
+
 std::wstring CMacroParam::str() const
 {
 	if (EMacroParamTypeNull == m_eType) return L"";
@@ -78,6 +199,128 @@ std::wstring CMacroParam::str() const
 	}
 
 	return std::format(L"'{:s}'", buffer);
+}
+
+/* static */ std::unique_ptr<CMacro> CMacro::ParseMacro(
+	std::wstring_view source,
+	ptrdiff_t& index,
+	std::span<WCHAR> szFuncName,
+	int& nArgs,
+	WCHAR& quoteChar
+)
+{
+	std::wstring argsBuffer(source.length(), L'\0');
+
+	// 関数名と引数を分ける
+	if (2 != ::swscanf_s(
+		source.data(),
+		L"%[^\t (](%[^\n]",
+		szFuncName.data(), unsigned(std::size(szFuncName)),
+		argsBuffer.data(), unsigned(std::size(argsBuffer))
+	))
+	{
+		// L"Line %d: Column %d: Syntax Error\n"
+		throw std::system_error(STR_ERR_DLGKEYMACMGR7, std::iostream_category(), "failed to parse macro.");
+	}
+
+	StaticString<256, false> szFuncNameJapanese{};
+
+	/* 関数名→機能ID，機能名日本語 */
+	const auto nFuncID = CSMacroMgr::GetFuncInfoByName(nullptr, std::data(szFuncName), szFuncNameJapanese);
+	const auto mInfo = CSMacroMgr::GetFuncInfoByID(nFuncID);
+	if (!mInfo)
+	{
+		// L"Line %d: %lsは存在しない関数です．\n"
+		throw std::system_error(STR_ERR_DLGKEYMACMGR8, std::iostream_category(), "failed to parse macro.");
+	}
+
+	const auto baseOffset = (int)cxx::strnlen(szFuncName.data(), szFuncName.size()) + 1;
+
+	const auto types = mInfo->m_varArguments;
+
+	auto macro = std::make_unique<CMacro>(nFuncID);
+
+	nArgs = 0;
+
+	std::wstring_view work{ argsBuffer };
+
+	while (!work.empty()) {
+		// 先頭の空白を読み飛ばす
+		ltrim(work);
+
+		// 解析位置を更新する
+		index = baseOffset + static_cast<int>(work.data() - argsBuffer.c_str());
+
+		if (std::size(types) <= nArgs){
+			// L"Line %d: Column %d: 引数が多すぎます\n"
+			throw std::system_error(STR_ERR_DLGKEYMACMGR3, std::iostream_category(), "failed to parse macro.");
+		}
+
+		const auto& type = types[nArgs];
+
+		// 引用符で始まるものは文字列
+		if (isQuotedString(work))
+		{
+			quoteChar = work.front();
+
+			if (type != VT_BSTR &&
+				type != VT_EMPTY)
+			{
+				// L"Line %d: Column %d\r\n関数%lsの%d番目の引数に文字列は置けません．"
+				throw std::system_error(STR_ERR_DLGKEYMACMGR4, std::iostream_category(), "failed to parse macro.");
+			}
+
+			try {
+				size_t p1 = 0;
+				macro->AddStringParam(CMacroParam::ParseStringParam(work, p1));	//	引数を文字列として追加
+				work.remove_prefix(p1);
+			}
+			catch (const std::system_error&)
+			{
+				// L"Line %d:\r\n関数%lsの%d番目の引数の終わりに%lcがありません．"
+				throw std::system_error(STR_ERR_DLGKEYMACMGR5, std::iostream_category(), "failed to parse macro.");
+			}
+		}
+		// 数字または-で始まるものは数値
+		else if (isNumericString(work))
+		{
+			if (type != VT_I4 &&
+				type != VT_EMPTY)
+			{
+				// L"Line %d: Column %d\r\n関数%lsの%d番目の引数に数値は置けません．"
+				throw std::system_error(STR_ERR_DLGKEYMACMGR6, std::iostream_category(), "failed to parse macro.");
+			}
+
+			size_t p1 = 0;
+			macro->AddIntParam(CMacroParam::ParseIntParam(work, p1));	//	引数を数字として追加
+			work.remove_prefix(p1);
+		}
+		// 閉じ括弧を検出したら解析終了
+		else if (!work.empty() &&
+			L')' == work.front())
+		{
+			break;
+		}
+		// それ以外なら構文エラー
+		else
+		{
+			// L"Line %d: Column %d: Syntax Error\n"
+			throw std::system_error(STR_ERR_DLGKEYMACMGR7, std::iostream_category(), "failed to parse macro.");
+		}
+ 
+		// 先頭の空白を読み飛ばす
+		ltrim(work);
+
+		if (const auto firstCh = work.front();
+			L',' == firstCh)
+		{
+			++nArgs;
+
+			work.remove_prefix(1);
+		}
+	}
+
+	return macro;
 }
 
 CMacro::CMacro(

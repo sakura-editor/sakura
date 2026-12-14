@@ -39,6 +39,16 @@ enum EMacroParamType{
 };
 
 struct CMacroParam {
+	static int ParseIntParam(
+		std::wstring_view source,
+		size_t& consumed
+	);
+
+	static std::wstring ParseStringParam(
+		std::wstring_view source,
+		size_t& consumed
+	);
+
 	/*!
 	 * @brief 空の引数を構築する
 	 */
@@ -97,11 +107,20 @@ struct CMacroParam {
 class CMacro final
 {
 private:
+	using CMacroHolder = std::unique_ptr<CMacro>;
 	using ParamsList = std::list<CMacroParam>;
 
 	using Me = CMacro;
 
 public:
+	static CMacroHolder ParseMacro(
+		std::wstring_view source,
+		ptrdiff_t& index,
+		std::span<WCHAR> szFuncName,
+		int& nArgs,
+		WCHAR& quoteChar
+	);
+
 	/*
 	||  Constructors
 	*/
