@@ -1512,10 +1512,10 @@ TEST(file, IsRelPath)
 
 /*!
 	@brief _IS_REL_PATH は、/ で区切ったドライブ文字のパス(C:/work)も絶対パスとする
-
-	今は X:\ と \\ だけを見て相対パスとするので DISABLED_ にしている(#2891 の 1)。
 */
-TEST(file, DISABLED_IsRelPathWithSlash)
+TEST(file, IsRelPathWithSlash)
 {
 	EXPECT_THAT(_IS_REL_PATH(L"C:/work"), IsFalse());
+	EXPECT_THAT(_IS_REL_PATH(L"z:/"), IsFalse());
+	EXPECT_THAT(_IS_REL_PATH(L"sub/a.txt"), IsTrue());
 }
