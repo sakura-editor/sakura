@@ -17,6 +17,7 @@
 
 #include "window/EditorTestSuite.hpp"
 
+#include "dlg/MockCDlgOpenFile.hpp"
 #include "plugin/CJackManager.h"
 #include "plugin/CPluginManager.h"
 #include "util/module.h"
@@ -310,6 +311,8 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 	{
 		// 他のテストに影響しないよう、編集内容と選択範囲を初期化する
 		ResetText();
+
+		CDlgOpenFile::resetInstance();
 	}
 };
 
@@ -464,6 +467,9 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 	for (const auto& eFunc : g_RecordableFunctions) {
 		EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, eFunc, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(eFunc);
 	}
+
+	// Grep置換はマクロ記録非対応だが、記録用関数にエントリがある。
+	EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, F_GREP_REPLACE, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(F_GREP_REPLACE);
 }
 
 /*!
@@ -584,6 +590,117 @@ TEST_F(MacroMgrTest, CKeyMacroMgr_LoadKeyMacro106)
 	mgr = nullptr;
 
 	CMacroFactory::getInstance()->Unregister(CKeyMacroMgr::Creator);
+}
+
+/*!
+ * マクロコマンド：ファイルダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FILEOPENDIALOG001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	CDlgOpenFile::setInstance<MockCDlgOpenFile>();
+
+	MockCDlgOpenFile::gm_Files.emplace_back(L"test.txt");
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModal_GetOpenFileName(_, _))
+		.Times(1)
+		.WillOnce(testing::DoDefault());
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"FileOpenDialog('test.txt', '.txt')"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ファイルダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FILEOPENDIALOG002)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	CDlgOpenFile::setInstance<MockCDlgOpenFile>();
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModal_GetOpenFileName(_, _))
+		.Times(1)
+		.WillOnce(Return(false));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"FileOpenDialog('test.txt', '.txt')"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ファイルダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FILESAVEDIALOG001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	CDlgOpenFile::setInstance<MockCDlgOpenFile>();
+
+	MockCDlgOpenFile::gm_Files.emplace_back(L"test.txt");
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModal_GetSaveFileName(_))
+		.Times(1)
+		.WillOnce(testing::DoDefault());
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"FileSaveDialog('test.txt', '.txt')"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：フォルダー選択ダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FOLDERDIALOG101)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto script = std::format(L"FolderDialog('test.txt', '{}');", std::wstring(_MAX_PATH, L'a'));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, script.c_str()));
+	EXPECT_FALSE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -1772,47 +1889,141 @@ TEST(CMacro, MakeGrepInfoExceptFileRegexp)
 	EXPECT_THAT(off.bGrepExceptFileRegexp, IsFalse());
 }
 
-//! Grep の記録: 除外ファイルの正規表現の設定が、第 4 引数のフラグ 0x800000 になる
+//! GrepInfo から作ったフラグを MakeGrepInfo() に渡すと、元の項目に戻る
+TEST(CMacro, MakeGrepFlagRoundTrip)
+{
+	GrepInfo gi;
+	gi.bGrepSubFolder = true;
+	gi.sGrepSearchOption.bLoHiCase = true;
+	gi.sGrepSearchOption.bRegularExp = true;
+	gi.sGrepSearchOption.bWordOnly = true;
+	gi.nGrepCharSet = CODE_UTF8;
+	gi.nGrepOutputLineType = 2;
+	gi.nGrepOutputStyle = 3;
+	gi.bGrepOutputFileOnly = true;
+	gi.bGrepOutputBaseFolder = true;
+	gi.bGrepSeparateFolder = true;
+	gi.bGrepExceptFileRegexp = true;
+	gi.bGrepReplace = true;
+	gi.bGrepPaste = true;
+	gi.bGrepBackup = true;
+
+	const GrepInfo back = CMacro::MakeGrepInfo(L"key", L"rep", L"*", L"C:", CMacro::MakeGrepFlag(gi), gi.nGrepCharSet);
+	EXPECT_THAT(back.bGrepSubFolder, IsTrue());
+	EXPECT_THAT(back.sGrepSearchOption.bLoHiCase, IsTrue());
+	EXPECT_THAT(back.sGrepSearchOption.bRegularExp, IsTrue());
+	EXPECT_THAT(back.sGrepSearchOption.bWordOnly, IsTrue());
+	EXPECT_THAT(back.nGrepOutputLineType, Eq(2));
+	EXPECT_THAT(back.nGrepOutputStyle, Eq(3));
+	EXPECT_THAT(back.bGrepOutputFileOnly, IsTrue());
+	EXPECT_THAT(back.bGrepOutputBaseFolder, IsTrue());
+	EXPECT_THAT(back.bGrepSeparateFolder, IsTrue());
+	EXPECT_THAT(back.bGrepExceptFileRegexp, IsTrue());
+	EXPECT_THAT(back.bGrepPaste, IsTrue());
+	EXPECT_THAT(back.bGrepBackup, IsTrue());
+}
+
+//! フラグの値: 既定値は 0、自動判別は 0x10 と文字コード 99 * 0x100、置換でなければ貼り付け・バックアップを入れない
+TEST(CMacro, MakeGrepFlagValues)
+{
+	const GrepInfo defaults;
+	EXPECT_THAT(CMacro::MakeGrepFlag(defaults), Eq(0x00));
+
+	GrepInfo autodetect;
+	autodetect.nGrepCharSet = CODE_AUTODETECT;
+	EXPECT_THAT(CMacro::MakeGrepFlag(autodetect), Eq(0x10 | (CODE_AUTODETECT << 8)));
+
+	GrepInfo search;
+	search.bGrepPaste = true;
+	search.bGrepBackup = true;
+	EXPECT_THAT(CMacro::MakeGrepFlag(search), Eq(0x00));
+}
+
+namespace {
+
+/*!
+ * Grep を 1 件記録したキーマクロを保存し、Grep の行(関数名から ; まで)を返す
+ */
+std::string RecordGrepLine(CEditView& view)
+{
+	CKeyMacroMgr mgr;
+	const LPARAM lParams[4] = {};
+	mgr.Append(F_GREP, lParams, &view);
+	const auto path = GetTempFilePathWithExt(L"tes", L"mac");
+	EXPECT_THAT(mgr.SaveKeyMacro(nullptr, path.c_str()), IsTrue());
+	std::ifstream fs(path, std::ios::binary);
+	const std::string text((std::istreambuf_iterator<char>(fs)), std::istreambuf_iterator<char>());
+	fs.close();
+	std::error_code ec;
+	std::filesystem::remove(path, ec);
+	std::smatch m;
+	const std::regex re(R"(Grep\(.*\);)");
+	if (!std::regex_search(text, m, re)) {
+		ADD_FAILURE() << "Grep not found: " << text;
+		return {};
+	}
+	return m[0].str();
+}
+
+} // namespace
+
+//! Grep の記録: ダイアログの「除外ファイルを正規表現で指定する」が、第 4 引数のフラグ 0x800000 になる
 TEST_F(MacroMgrTest, RecordGrepExceptFileRegexp)
 {
-	auto& shareData = GetDllShareData();
-	// 記録は履歴の先頭を使うので、空なら入れる
-	if (shareData.m_sSearchKeywords.m_aGrepFiles.size() == 0) {
-		shareData.m_sSearchKeywords.m_aGrepFiles.push_back(L"*.txt");
-	}
-	if (shareData.m_sSearchKeywords.m_aGrepFolders.size() == 0) {
-		shareData.m_sSearchKeywords.m_aGrepFolders.push_back(LR"(C:\work)");
-	}
-	auto& search = shareData.m_Common.m_sSearch;
-	const auto saved = search.m_bGrepExceptFileRegexp;
+	auto& dlg = pcEditWnd->m_cDlgGrep;
 
-	// 記録したキーマクロを保存し、Grep の第 4 引数(フラグ)を取り出す
-	const auto recordFlag = [this, &search](bool exceptFileRegexp) {
-		search.m_bGrepExceptFileRegexp = exceptFileRegexp;
-		CKeyMacroMgr mgr;
-		const LPARAM lParams[4] = {};
-		mgr.Append(F_GREP, lParams, &pcEditWnd->GetActiveView());
-		const auto path = GetTempFilePathWithExt(L"tes", L"mac");
-		EXPECT_THAT(mgr.SaveKeyMacro(nullptr, path.c_str()), IsTrue());
-		std::ifstream fs(path, std::ios::binary);
-		const std::string text((std::istreambuf_iterator<char>(fs)), std::istreambuf_iterator<char>());
-		fs.close();
-		std::error_code ec;
-		std::filesystem::remove(path, ec);
+	// 記録したキーマクロの Grep の第 4 引数(フラグ)を取り出す
+	const auto recordFlag = [this, &dlg](bool exceptFileRegexp) {
+		dlg.m_bGrepExceptFileRegexp = exceptFileRegexp;
+		const std::string line = RecordGrepLine(pcEditWnd->GetActiveView());
 		std::smatch m;
-		const std::regex re(R"(Grep\(.*, (\d+), (-?\d+)\);)");
-		if (!std::regex_search(text, m, re)) {
-			ADD_FAILURE() << "Grep not found: " << text;
+		const std::regex re(R"(, (\d+), -?\d+\);$)");
+		if (!std::regex_search(line, m, re)) {
+			ADD_FAILURE() << "flag not found: " << line;
 			return LPARAM(0);
 		}
 		return LPARAM(std::stoll(m[1].str()));
 	};
 	const LPARAM flagOn = recordFlag(true);
 	const LPARAM flagOff = recordFlag(false);
-	search.m_bGrepExceptFileRegexp = saved;	// 後続のテストのために戻す
 
 	EXPECT_THAT(flagOn & 0x800000, Ne(0));
 	EXPECT_THAT(flagOff & 0x800000, Eq(0));
+}
+
+//! Grep の記録: 共有設定ではなく、実行する Grep と同じダイアログの条件から作り、除外を対象ファイルに詰めて記録する
+TEST_F(MacroMgrTest, RecordGrepFromDialog)
+{
+	// 共有設定はダイアログと違う値にして、記録に使われないことを確かめる
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	const auto savedSubFolder = search.m_bGrepSubFolder;
+	const auto savedCharSet = search.m_nGrepCharSet;
+	search.m_bGrepSubFolder = FALSE;
+	search.m_nGrepCharSet = CODE_SJIS;
+
+	auto& dlg = pcEditWnd->m_cDlgGrep;
+	dlg.m_strText = L"key";
+	dlg.m_szFile = L"*.txt";
+	dlg.m_szFolder = LR"(C:\work)";
+	dlg.m_szExcludeFile = L"*.exe";
+	dlg.m_szExcludeFolder = L".git";
+	dlg.m_bSubFolder = TRUE;
+	dlg.m_sSearchOption = {};
+	dlg.m_nGrepCharSet = CODE_AUTODETECT;
+	dlg.m_nGrepOutputLineType = 1;
+	dlg.m_nGrepOutputStyle = 1;
+	dlg.m_bGrepOutputFileOnly = false;
+	dlg.m_bGrepOutputBaseFolder = false;
+	dlg.m_bGrepSeparateFolder = false;
+	dlg.m_bGrepExceptFileRegexp = false;
+
+	const std::string line = RecordGrepLine(pcEditWnd->GetActiveView());
+
+	search.m_bGrepSubFolder = savedSubFolder;	// 後続のテストのために戻す
+	search.m_nGrepCharSet = savedCharSet;
+
+	// 25393(0x6331) = サブフォルダー 0x01 | 自動判別 0x10 | 結果の出力 0x20 | 文字コード 99 * 0x100
+	EXPECT_THAT(line, StrEq(R"(Grep('key', '*.txt;#.git;!*.exe', 'C:\\work', 25393, 99);)"));
 }
 
 /*!

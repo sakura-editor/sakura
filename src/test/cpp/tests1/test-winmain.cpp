@@ -690,6 +690,34 @@ TEST_P(WinMainTest, runEditorProcess)
 		L"SetFontSize(100, 0, 2);"sv,	// 元に戻す
 		// フォントサイズ設定のテスト(ここまで)
 
+		// 呼ぶだけ
+		L"GetFilename();"sv,
+		L"GetSaveFilename();"sv,
+		L"GetSelectedString();"sv,
+		L"IsTextSelected();"sv,
+		L"GetSelectLineFrom();"sv,
+		L"GetSelectColmFrom();"sv,
+		L"GetSelectColumnFrom();"sv,
+		L"GetSelectLineTo();"sv,
+		L"GetSelectColmTo();"sv,
+		L"GetSelectColumnTo();"sv,
+		L"IsInsMode();"sv,
+		L"GetCharCode();"sv,
+		L"GetLineCode();"sv,
+		L"IsPossibleUndo();"sv,
+		L"IsPossibleRedo();"sv,
+		L"IsCurTypeExt('.txt');"sv,
+		L"IsSameTypeExt('.txt', '.txt');"sv,
+		L"CompareVersion('2.4', '2.3');"sv,
+		L"GetDrawSwitch();"sv,
+		L"IsShownStatus();"sv,
+		L"GetStrWidth('test');"sv,
+		L"GetStrLayoutLength('test');"sv,
+		L"GetDefaultCharLength();"sv,
+		L"GetViewLines();"sv,
+		L"GetViewColumns();"sv,
+		L"GetViewTop();"sv,
+
 		L"Jump(2);"sv,
 
 		L"ExitAll();"sv		//NOTE: このコマンドにより、エディタプロセスは起動された直後に終了する。
