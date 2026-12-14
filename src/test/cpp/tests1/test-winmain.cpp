@@ -642,19 +642,22 @@ TEST_P(WinMainTest, runEditorProcess)
 		L"ChgmodINS();"sv,
 
 		L"GoFileTop();"sv,
-		L"SearchNext('3');"sv,			// 検索(呼ぶだけ)
+		L"SearchNext('3', 0x1000);"sv,			// 検索(呼ぶだけ)
 		L"GoFileEnd();"sv,
-		L"SearchPrev('3');"sv,			// 検索(呼ぶだけ)
+		L"SearchPrev('3', 0x1000);"sv,			// 検索(呼ぶだけ)
 
 		L"GoFileTop();"sv,
 		// ↓コマンドライン経由なので日本語入れると危険！
-		L"Replace('3', 'threeeee');"sv,	// 置換(呼ぶだけ)
+		L"Replace('3', 'threeeee', 0x1000);"sv,	// 置換(呼ぶだけ)
 		L"Undo();"sv,
 		L"Redo();"sv,
 		L"Undo();"sv,
 
 		// ↓コマンドライン経由なので日本語入れると危険！
-		L"ReplaceAll('3', 'threeee');"sv,	// すべて置換(呼ぶだけ)
+		L"ReplaceAll('3', 'threeee', 0x1000);"sv,	// すべて置換(呼ぶだけ)
+		L"Undo();"sv,
+
+		L"InsText('test');"sv,
 		L"Undo();"sv,
 
 		// OLEクリップボード
@@ -686,6 +689,8 @@ TEST_P(WinMainTest, runEditorProcess)
 		L"SetFontSize(0, -1, 2);"sv,	// 相対指定 - これ以上縮小できない
 		L"SetFontSize(100, 0, 2);"sv,	// 元に戻す
 		// フォントサイズ設定のテスト(ここまで)
+
+		L"Jump(2);"sv,
 
 		L"ExitAll();"sv		//NOTE: このコマンドにより、エディタプロセスは起動された直後に終了する。
 	};
