@@ -138,7 +138,7 @@ void CViewCommander::Command_GREP_REPLACE_DLG( void )
 	}
 	if( 0 < GetDllShareData().m_sSearchKeywords.m_aReplaceKeys.size() ){
 		if( cDlgGrepRep.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence ){
-			cDlgGrepRep.m_strText2 = GetDllShareData().m_sSearchKeywords.m_aReplaceKeys[0];
+			cDlgGrepRep.m_strText2 = CRecentReplace().GetItemText(0);
 		}
 	}
 

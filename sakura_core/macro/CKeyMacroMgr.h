@@ -17,11 +17,11 @@
 #define SAKURA_CKEYMACROMGR_998F55D6_230A_4D86_B17C_A9ED9BCAA39C_H_
 #pragma once
 
-#include <Windows.h>
-#include "CMacroManagerBase.h"
+#include "macro/CMacro.h"
+#include "macro/CMacroManagerBase.h"
 #include "Funccode_enum.h"
 
-class CMacro;
+#include <Windows.h>
 
 //#define MAX_STRLEN			70
 //#define MAX_KEYMACRONUM		10000
@@ -32,8 +32,12 @@ class CMacro;
 /*!
 	キーボードマクロクラス
 */
-class CKeyMacroMgr : public CMacroManagerBase
+class CKeyMacroMgr final : public CMacroManagerBase
 {
+private:
+	using CMacroHolder = std::unique_ptr<CMacro>;
+	using MacroList = std::list<CMacroHolder>;
+
 	using Me = CKeyMacroMgr;
 
 public:
@@ -43,17 +47,13 @@ public:
 	CKeyMacroMgr();
 	CKeyMacroMgr(const Me&) = delete;
 	Me& operator = (const Me&) = delete;
-	CKeyMacroMgr(Me&&) noexcept = delete;
-	Me& operator = (Me&&) noexcept = delete;
 	~CKeyMacroMgr() override;
 
 	/*
 	||  Attributes & Operations
 	*/
-	void ClearAll( void );				/* キーマクロのバッファをクリアする */
 	void Append( EFunctionCode nFuncID, const LPARAM* lParams, class CEditView* pcEditView );		/* キーマクロのバッファにデータ追加 */
-	void Append( class CMacro* macro );		/* キーマクロのバッファにデータ追加 */
-	
+
 	/* キーボードマクロをまとめて取り扱う */
 	BOOL SaveKeyMacro( HINSTANCE hInstance, const WCHAR* pszPath) const;	/* CMacroの列を、キーボードマクロに保存 */
 	//@@@2002.2.2 YAZAKI PPA.DLLアリ/ナシ共存のためvirtualに。
@@ -74,8 +74,8 @@ public:
 	static CMacroManagerBase* Creator(const WCHAR* ext);
 	static void declare(void);
 
-protected:
-	CMacro*	m_pTop = nullptr;	//	先頭と終端を保持
-	CMacro*	m_pBot = nullptr;
+private:
+	MacroList	m_Buffer{};
 };
+
 #endif /* SAKURA_CKEYMACROMGR_998F55D6_230A_4D86_B17C_A9ED9BCAA39C_H_ */

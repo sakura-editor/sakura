@@ -545,7 +545,7 @@ void CMainToolBar::AcceptSharedSearchKey()
 			&& m_pOwner->GetActiveView().m_nCurSearchKeySequence < GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence)
 				|| 0 == m_pOwner->GetActiveView().m_strCurSearchKey.size() ){
 			if( 0 < nSize ){
-				pszText = GetDllShareData().m_sSearchKeywords.m_aSearchKeys[0];
+				pszText = CRecentSearch().GetItemText(0);
 			}else{
 				pszText = L"";
 			}
