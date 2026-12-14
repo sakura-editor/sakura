@@ -1283,6 +1283,55 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 	EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsTrue());	// 【現状の制限】
 }
 
+/*!
+	置換: 書き出した .skrnew を元のファイル名に移せないと、結果にメッセージを出す
+
+	.skrnew を、読み書きは共有し、削除(名前の変更)は共有せずに開いておく。
+	置換の書き出しは .skrnew に書けるが、最後に .skrnew を元のファイル名に移せない。
+
+	【現状の制限】元のファイルを先に消すので、元のファイル名のファイルが無くなる(#2901)。
+*/
+TEST_F(GrepCommandLineTest, ReplaceNewFileLocked)
+{
+	AddBasicFiles();
+	folder.AddFile(L"a.txt.skrnew", "");
+	const auto path = folder.Path() / L"a.txt.skrnew";
+	const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
+	Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")");
+	::CloseHandle(hLocked);
+
+	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 移せなかった先は元のファイル名
+	EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());	// 【現状の制限】
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
+}
+
+/*!
+	置換 + O(バックアップ): 書き出した .skrnew を元のファイル名に移せないと、結果にメッセージを出す
+
+	【現状の制限】元のファイルを先に .skrold に移すので、元のファイル名のファイルが無くなる(#2901)。
+	元の内容は .skrold に残る。
+*/
+TEST_F(GrepCommandLineTest, ReplaceNewFileLockedWithBackup)
+{
+	AddBasicFiles();
+	folder.AddFile(L"a.txt.skrnew", "");
+	const auto path = folder.Path() / L"a.txt.skrnew";
+	const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
+	Grep(L"HIT", L"a.txt", L"XO", LR"(-GREPR="REP")");
+	::CloseHandle(hLocked);
+
+	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 移せなかった先は元のファイル名
+	EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());	// 【現状の制限】
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
+}
+
 //! Grep は隠し・読み取り専用・システムのファイルも検索する(除外のオプションはファイルツリーでだけ使われる)
 TEST_F(GrepCommandLineTest, SearchesHiddenReadOnlySystemFiles)
 {
