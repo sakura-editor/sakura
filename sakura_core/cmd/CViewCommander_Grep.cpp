@@ -136,10 +136,12 @@ void CViewCommander::Command_GREP_REPLACE_DLG( void )
 		cDlgGrepRep.m_strText = cmemCurText.GetStringPtr();
 		cDlgGrepRep.m_bSetText = true;
 	}
-	if( !CRecentReplace().empty() ){
-		if( cDlgGrepRep.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence ){
-			cDlgGrepRep.m_strText2 = CRecentReplace().GetItemText(0);
-		}
+
+	if (CRecentSearch replaceKeys{};
+		!replaceKeys.empty() &&
+		cDlgGrepRep.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence)
+	{
+		cDlgGrepRep.m_strText2 = replaceKeys.GetItemText(0);
 	}
 
 	int nRet = cDlgGrepRep.DoModal( G_AppInstance(), m_pCommanderView->GetHwnd(), GetDocument()->m_cDocFile.GetFilePath(), (LPARAM)m_pCommanderView );

@@ -146,21 +146,35 @@ void CControlTray::DoGrep()
 		return;
 	}
 
-	if( !CRecentSearch().empty()
-		&& m_nCurSearchKeySequence < GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence ){
-		m_cDlgGrep.m_strText = m_pShareData->m_sSearchKeywords.m_aSearchKeys[0];
+	if (CRecentSearch searchKeys;
+		!searchKeys.empty() &&
+		m_nCurSearchKeySequence < GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence)
+	{
+		m_cDlgGrep.m_strText = searchKeys.GetItemText(0);
 	}
-	if( !CRecentGrepFile().empty() ){
-		m_cDlgGrep.m_szFile = m_pShareData->m_sSearchKeywords.m_aGrepFiles[0];		/* 検索ファイル */
+
+	if (CRecentGrepFile grepFiles;
+		!grepFiles.empty())
+	{
+		m_cDlgGrep.m_szFile = grepFiles.GetItemText(0);		/* 検索ファイル */
 	}
-	if( !CRecentGrepFolder().empty() ){
-		m_cDlgGrep.m_szFolder = m_pShareData->m_sSearchKeywords.m_aGrepFolders[0];	/* 検索フォルダー */
+
+	if (CRecentGrepFolder grepFolders;
+		!grepFolders.empty())
+	{
+		m_cDlgGrep.m_szFolder = grepFolders.GetItemText(0);	/* 検索フォルダー */
 	}
-	if (!CRecentExcludeFile().empty()) {
-		m_cDlgGrep.m_szExcludeFile = m_pShareData->m_sSearchKeywords.m_aExcludeFiles[0];	/* 除外ファイル */
+
+	if (CRecentExcludeFile excludeFiles;
+		!excludeFiles.empty())
+	{
+		m_cDlgGrep.m_szExcludeFile = excludeFiles.GetItemText(0);	/* 除外ファイル */
 	}
-	if (!CRecentExcludeFolder().empty()) {
-		m_cDlgGrep.m_szExcludeFolder = m_pShareData->m_sSearchKeywords.m_aExcludeFolders[0];	/* 除外フォルダー */
+
+	if (CRecentExcludeFolder excludeFolders;
+		!excludeFolders.empty())
+	{
+		m_cDlgGrep.m_szExcludeFolder = excludeFolders.GetItemText(0);	/* 除外フォルダー */
 	}
 
 	/* Grepダイアログの表示 */
