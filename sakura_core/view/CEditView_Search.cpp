@@ -384,7 +384,7 @@ bool CEditView::GetCurrentTextForSearchDlg( CNativeW& cmemCurText, bool bGetHist
 			bGet = true;
 		}
 		if( bGet ){
-			if( 0 < GetDllShareData().m_sSearchKeywords.m_aSearchKeys.size()
+			if( !CRecentSearch().empty()
 					&& m_nCurSearchKeySequence < GetDllShareData().m_Common.m_sSearch.m_nSearchKeySequence ){
 				cmemCurText.SetString( CRecentSearch().GetItemText(0) );	// 履歴からとってくる
 				return true; // ""でもtrue
