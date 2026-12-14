@@ -17,6 +17,7 @@
 
 #include "window/EditorTestSuite.hpp"
 
+#include "dlg/MockCDlgOpenFile.hpp"
 #include "plugin/CJackManager.h"
 #include "plugin/CPluginManager.h"
 #include "util/module.h"
@@ -310,6 +311,8 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 	{
 		// 他のテストに影響しないよう、編集内容と選択範囲を初期化する
 		ResetText();
+
+		CDlgOpenFile::resetInstance();
 	}
 };
 
@@ -464,6 +467,9 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 	for (const auto& eFunc : g_RecordableFunctions) {
 		EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, eFunc, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(eFunc);
 	}
+
+	// Grep置換はマクロ記録非対応だが、記録用関数にエントリがある。
+	EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, F_GREP_REPLACE, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(F_GREP_REPLACE);
 }
 
 /*!
@@ -584,6 +590,117 @@ TEST_F(MacroMgrTest, CKeyMacroMgr_LoadKeyMacro106)
 	mgr = nullptr;
 
 	CMacroFactory::getInstance()->Unregister(CKeyMacroMgr::Creator);
+}
+
+/*!
+ * マクロコマンド：ファイルダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FILEOPENDIALOG001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	CDlgOpenFile::setInstance<MockCDlgOpenFile>();
+
+	MockCDlgOpenFile::gm_Files.emplace_back(L"test.txt");
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModal_GetOpenFileName(_, _))
+		.Times(1)
+		.WillOnce(testing::DoDefault());
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"FileOpenDialog('test.txt', '.txt')"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ファイルダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FILEOPENDIALOG002)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	CDlgOpenFile::setInstance<MockCDlgOpenFile>();
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModal_GetOpenFileName(_, _))
+		.Times(1)
+		.WillOnce(Return(false));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"FileOpenDialog('test.txt', '.txt')"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ファイルダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FILESAVEDIALOG001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	CDlgOpenFile::setInstance<MockCDlgOpenFile>();
+
+	MockCDlgOpenFile::gm_Files.emplace_back(L"test.txt");
+
+	auto& cDlgOpenFile = static_cast<MockCDlgOpenFile&>(*CDlgOpenFile::getInstance());
+	EXPECT_CALL(cDlgOpenFile, DoModal_GetSaveFileName(_))
+		.Times(1)
+		.WillOnce(testing::DoDefault());
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"FileSaveDialog('test.txt', '.txt')"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：フォルダー選択ダイアログの表示
+ */
+TEST_F(MacroMgrTest, Command_FOLDERDIALOG101)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto script = std::format(L"FolderDialog('test.txt', '{}');", std::wstring(_MAX_PATH, L'a'));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, script.c_str()));
+	EXPECT_FALSE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
