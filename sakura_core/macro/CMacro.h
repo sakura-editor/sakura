@@ -170,6 +170,8 @@ public:
 	static bool HandleFunction( CEditView *View, EFunctionCode ID, VARIANT *Arguments, const int ArgSize, VARIANT &Result);
 	//! Grep・Grep置換マクロの引数から、Grep の入力一式を作る
 	static GrepInfo MakeGrepInfo( const WCHAR* pszKey, const WCHAR* pszRep, const WCHAR* pszFile, const WCHAR* pszFolder, LPARAM lFlag, ECodeType nCharSet );
+	//! Grep の入力一式から、Grep・Grep置換マクロの第 4 引数のフラグを作る(MakeGrepInfo() の逆)
+	static LPARAM MakeGrepFlag( const GrepInfo& gi );
 	//2009.10.29 syat HandleCommandとHandleFunctionの引数を少しそろえた
 
 	/*

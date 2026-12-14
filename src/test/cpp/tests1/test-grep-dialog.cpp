@@ -15,8 +15,12 @@
 
 #include "config/app_constants.h"
 
+#include <fstream>
 #include <initializer_list>
+#include <iterator>
+#include <string>
 #include <tuple>
+#include <vector>
 
 namespace grep_test {
 
@@ -151,6 +155,27 @@ struct GrepDialogTest : public GrepTestSuite {
 			SendDlgCommand(hDlg, IDCANCEL);
 		});
 		FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_DIALOG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+	}
+
+	//! キーマクロの記録を始める(記録中のウィンドウをこの編集ウィンドウにし、記録を空にする)
+	static void StartRecordingKeyMacro()
+	{
+		auto& flags = GetDllShareData().m_sFlags;
+		flags.m_bRecordingKeyMacro = TRUE;
+		flags.m_hwndRecordingKeyMacro = pcEditWnd->GetHwnd();
+		pcSMacroMgr->Clear(STAND_KEYMACRO);
+	}
+
+	//! キーマクロの記録を終え、記録した内容を保存したファイルの中身を返す(何も記録していなければ空)
+	std::string StopRecordingKeyMacro() const
+	{
+		auto& flags = GetDllShareData().m_sFlags;
+		flags.m_bRecordingKeyMacro = FALSE;
+		flags.m_hwndRecordingKeyMacro = nullptr;
+		const auto path = folder.Path() / L"record.mac";
+		EXPECT_THAT(pcSMacroMgr->Save(STAND_KEYMACRO, nullptr, path.c_str()), IsTrue());
+		std::ifstream fs(path, std::ios::binary);
+		return std::string((std::istreambuf_iterator<char>(fs)), std::istreambuf_iterator<char>());
 	}
 };
 
@@ -1271,6 +1296,59 @@ TEST_F(GrepDialogTest, FromThisTextAccepted)
 	EXPECT_THAT(Contains(GetDocumentText(), L"a.txt"), IsFalse());
 	EXPECT_THAT(checkedOnOpen, IsTrue());
 	EXPECT_THAT(fileAfterUncheck, StrEq(L"*.*"));
+}
+
+/*!
+	キーマクロの記録中の Grep は、除外を対象ファイルに詰めて記録する(実行した Grep と同じ条件になる)
+*/
+TEST_F(GrepDialogTest, RecordedWithExcludes)
+{
+	AddBasicFiles();
+	StartRecordingKeyMacro();
+	AcceptGrepDialog([this](HWND hDlg) {
+		SetConditions(hDlg, L"HIT", L"*.txt");
+		SetText(hDlg, IDC_COMBO_EXCLUDE_FOLDER, L"sub");
+	});
+	const std::string recorded = StopRecordingKeyMacro();
+
+	EXPECT_THAT(Contains(GetDocumentText(), L"d.txt"), IsFalse());
+	EXPECT_THAT(recorded, ::testing::HasSubstr("Grep('HIT', '*.txt;#sub', "));
+}
+
+/*!
+	キーマクロの記録中に「編集中のテキストから検索」で Grep すると、記録せず、記録しないことを知らせる
+
+	FromThisTextAccepted と同じく、文書を編集済みにして Grep を新しいウィンドウで実行させ、
+	ウィンドウ数の上限のメッセージで止める。
+*/
+TEST_F(GrepDialogTest, FromThisTextNotRecorded)
+{
+	AddBasicFiles();
+	auto& nodes = GetDllShareData().m_sNodes;
+	const auto savedCount = nodes.m_nEditArrNum;
+
+	std::vector<std::wstring> shown;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).Times(2).WillRepeatedly(Invoke([&shown](HWND, LPCWSTR text, LPCWSTR, UINT, WORD) {
+		shown.emplace_back(text ? text : L"");
+		return IDOK;
+	}));
+	StartRecordingKeyMacro();
+	AcceptGrepDialog([this, &nodes](HWND hDlg) {
+		SetConditions(hDlg, L"HIT", L"*.txt");
+		Check(hDlg, IDC_CHK_FROMTHISTEXT, true);
+		SendDlgCommand(hDlg, IDC_CHK_FROMTHISTEXT);
+		nodes.m_nEditArrNum = MAX_EDITWINDOWS;
+		pcEditDoc->m_cDocEditor.m_bIsDocModified = true;
+	});
+	const std::string recorded = StopRecordingKeyMacro();
+	nodes.m_nEditArrNum = savedCount;	// 後続のテストのために戻す
+	pcEditDoc->m_cDocEditor.m_bIsDocModified = false;
+	pcEditWnd->m_cDlgGrep.m_bFromThisText = FALSE;
+
+	ASSERT_THAT(shown, ::testing::SizeIs(2));
+	EXPECT_THAT(shown[0], StrEq(LS(STR_GREP_THISTEXT_NOT_RECORDED)));
+	EXPECT_THAT(recorded, ::testing::Not(::testing::HasSubstr("Grep(")));
 }
 
 /*!

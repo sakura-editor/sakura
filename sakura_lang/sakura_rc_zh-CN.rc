@@ -3437,6 +3437,7 @@ BEGIN
     STR_GREP_ERR_CHARSET    "字符编码集的指定不正确。(%d)"
     STR_GREP_ERR_EXCLUDE_REGEXP "排除文件的正则表达式无效。"
     STR_GREP_ERR_FILEOPEN   "文件打开错误 [%s]\r\n"
+    STR_GREP_THISTEXT_NOT_RECORDED "在当前文本中执行的 Grep 不会记录到键盘宏中。"
 END
 
 STRINGTABLE

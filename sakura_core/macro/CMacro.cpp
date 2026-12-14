@@ -472,45 +472,18 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	case F_GREP_REPLACE:
 	case F_GREP:
 		{
-			CDlgGrep* pcDlgGrep;
-			CDlgGrepReplace* pcDlgGrepRep;
-			if( F_GREP == m_nFuncID ){
-				pcDlgGrep = &GetEditWnd().m_cDlgGrep;
-				pcDlgGrepRep = nullptr;
-				AddStringParam( pcDlgGrep->m_strText.c_str() );
-			}else{
-				pcDlgGrep = pcDlgGrepRep = &GetEditWnd().m_cDlgGrepReplace;
-				AddStringParam( pcDlgGrep->m_strText.c_str() );
-				AddStringParam( GetEditWnd().m_cDlgGrepReplace.m_strText2.c_str() );
+			// 実行する Grep と同じ入力一式から記録する(除外は対象ファイルに詰めた形になる)
+			// Grep置換は、CDlgGrepReplace::MakeGrepInfo() が置換の項目を足す
+			const CDlgGrep& cDlgGrep = ( F_GREP == m_nFuncID ) ? GetEditWnd().m_cDlgGrep : GetEditWnd().m_cDlgGrepReplace;
+			const GrepInfo gi = cDlgGrep.MakeGrepInfo();
+			AddStringParam( gi.cmGrepKey.GetStringPtr() );
+			if( gi.bGrepReplace ){
+				AddStringParam( gi.cmGrepRep.GetStringPtr() );
 			}
-			AddStringParam( CRecentGrepFile().GetItemText(0) );	//	lParamを追加。
-			AddStringParam( CRecentGrepFolder().GetItemText(0) );	//	lParamを追加。
-
-			LPARAM lFlag = 0x00;
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepSubFolder				? 0x01 : 0x00;
-			//			この編集中のテキストから検索する(0x02.未実装)
-			lFlag |= pcDlgGrep->m_sSearchOption.bLoHiCase		? 0x04 : 0x00;
-			lFlag |= pcDlgGrep->m_sSearchOption.bRegularExp	? 0x08 : 0x00;
-			lFlag |= (GetDllShareData().m_Common.m_sSearch.m_nGrepCharSet == CODE_AUTODETECT) ? 0x10 : 0x00;	//	2002/09/21 Moca 下位互換性のための処理
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_nGrepOutputLineType == 1	? 0x20 : 0x00;
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_nGrepOutputLineType == 2	? 0x400000 : 0x00;	// 2014.09.23 否ヒット行
-			lFlag |= (GetDllShareData().m_Common.m_sSearch.m_nGrepOutputStyle == 2)		? 0x40 : 0x00;	//	CShareDataに入れなくていいの？
-			lFlag |= (GetDllShareData().m_Common.m_sSearch.m_nGrepOutputStyle == 3)		? 0x80 : 0x00;
-			ECodeType code = GetDllShareData().m_Common.m_sSearch.m_nGrepCharSet;
-			if( IsValidCodeType(code) || CODE_AUTODETECT == code ){
-				lFlag |= code << 8;
-			}
-			lFlag |= pcDlgGrep->m_sSearchOption.bWordOnly								? 0x10000 : 0x00;
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepOutputFileOnly			? 0x20000 : 0x00;
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepOutputBaseFolder		? 0x40000 : 0x00;
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepSeparateFolder			? 0x80000 : 0x00;
-			lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepExceptFileRegexp		? 0x800000 : 0x00;
-			if( F_GREP_REPLACE == m_nFuncID ){
-				lFlag |= pcDlgGrepRep->m_bPaste											? 0x100000 : 0x00;
-				lFlag |= GetDllShareData().m_Common.m_sSearch.m_bGrepBackup				? 0x200000 : 0x00;
-			}
-			AddIntParam( lFlag );
-			AddIntParam( code );
+			AddStringParam( gi.cmGrepFile.GetStringPtr() );
+			AddStringParam( gi.cmGrepFolder.GetStringPtr() );
+			AddIntParam( MakeGrepFlag( gi ) );
+			AddIntParam( gi.nGrepCharSet );
 		}
 		break;
 	/*	数値パラメータを追加 */
@@ -706,6 +679,39 @@ GrepInfo CMacro::MakeGrepInfo( const WCHAR* pszKey, const WCHAR* pszRep, const W
 		gi.bGrepBackup = ( lFlag & 0x200000 ) != 0;				// バックアップ作成
 	}
 	return gi;
+}
+
+/*!
+	@brief Grep の入力一式から、Grep・Grep置換マクロの第4引数のフラグを作る(MakeGrepInfo() の逆)
+	@param[in]	gi	Grep の入力一式
+	@return 第4引数のフラグ(HandleCommand() の F_GREP の説明を参照)
+	@note 文字コードセットは第5引数にも記録するが、第5引数の無い古い形のために、フラグにも入れておく
+*/
+LPARAM CMacro::MakeGrepFlag( const GrepInfo& gi )
+{
+	LPARAM lFlag = 0x00;
+	lFlag |= gi.bGrepSubFolder							? 0x01 : 0x00;
+	//			この編集中のテキストから検索する(0x02.未実装)
+	lFlag |= gi.sGrepSearchOption.bLoHiCase				? 0x04 : 0x00;
+	lFlag |= gi.sGrepSearchOption.bRegularExp			? 0x08 : 0x00;
+	lFlag |= ( gi.nGrepCharSet == CODE_AUTODETECT )		? 0x10 : 0x00;	//	2002/09/21 Moca 下位互換性のための処理
+	lFlag |= ( gi.nGrepOutputLineType == 1 )			? 0x20 : 0x00;
+	lFlag |= ( gi.nGrepOutputLineType == 2 )			? 0x400000 : 0x00;	// 2014.09.23 否ヒット行
+	lFlag |= ( gi.nGrepOutputStyle == 2 )				? 0x40 : 0x00;
+	lFlag |= ( gi.nGrepOutputStyle == 3 )				? 0x80 : 0x00;
+	if( IsValidCodeType( gi.nGrepCharSet ) || CODE_AUTODETECT == gi.nGrepCharSet ){
+		lFlag |= gi.nGrepCharSet << 8;
+	}
+	lFlag |= gi.sGrepSearchOption.bWordOnly				? 0x10000 : 0x00;
+	lFlag |= gi.bGrepOutputFileOnly						? 0x20000 : 0x00;
+	lFlag |= gi.bGrepOutputBaseFolder					? 0x40000 : 0x00;
+	lFlag |= gi.bGrepSeparateFolder						? 0x80000 : 0x00;
+	lFlag |= gi.bGrepExceptFileRegexp					? 0x800000 : 0x00;
+	if( gi.bGrepReplace ){
+		lFlag |= gi.bGrepPaste							? 0x100000 : 0x00;
+		lFlag |= gi.bGrepBackup							? 0x200000 : 0x00;
+	}
+	return lFlag;
 }
 
 /**	マクロ引数変換

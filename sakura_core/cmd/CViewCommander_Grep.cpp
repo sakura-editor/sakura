@@ -75,7 +75,15 @@ void CViewCommander::Command_GREP_DIALOG( void )
 	if( !nRet ){
 		return;
 	}
-	HandleCommand(F_GREP, true, 0, 0, 0, 0);	//	GREPコマンドの発行
+	// 編集中のテキストから検索する Grep は、再生のときに同じテキストを指せないので、キーマクロに記録しない
+	EFunctionCode eGrep = F_GREP;
+	if( GetEditWindow()->m_cDlgGrep.m_bFromThisText &&
+		GetDllShareData().m_sFlags.m_bRecordingKeyMacro &&
+		GetDllShareData().m_sFlags.m_hwndRecordingKeyMacro == GetMainWindow() ){
+		InfoMessage( m_pCommanderView->GetHwnd(), LS(STR_GREP_THISTEXT_NOT_RECORDED) );
+		eGrep = static_cast<EFunctionCode>( F_GREP | FA_NONRECORD );
+	}
+	HandleCommand(eGrep, true, 0, 0, 0, 0);	//	GREPコマンドの発行
 }
 
 /*! GREP実行
