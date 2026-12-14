@@ -183,41 +183,46 @@ BOOL CDlgGrep::OnCbnDropDown( HWND hwndCtl, int wID )
 	switch( wID ){
 	case IDC_COMBO_TEXT:
 		if ( ::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aSearchKeys.size();
+			const CRecentSearch searchKeys{};
+			const auto nSize = searchKeys.GetItemCount();
 			for( int i = 0; i < nSize; ++i ){
-				ApiWrap::Combo_AddString( hwndCtl, m_pShareData->m_sSearchKeywords.m_aSearchKeys[i] );
+				ApiWrap::Combo_AddString(hwndCtl, searchKeys.GetItemText(i));
 			}
 		}
 		break;
 	case IDC_COMBO_FILE:
 		if ( ::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aGrepFiles.size();
+			const CRecentGrepFile grepFiles{};
+			const auto nSize = grepFiles.GetItemCount();
 			for( int i = 0; i < nSize; ++i ){
-				ApiWrap::Combo_AddString( hwndCtl, m_pShareData->m_sSearchKeywords.m_aGrepFiles[i] );
+				ApiWrap::Combo_AddString( hwndCtl, grepFiles.GetItemText(i) );
 			}
 		}
 		break;
 	case IDC_COMBO_FOLDER:
 		if ( ::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aGrepFolders.size();
+			const CRecentGrepFolder grepFolders{};
+			const auto nSize = grepFolders.GetItemCount();
 			for( int i = 0; i < nSize; ++i ){
-				ApiWrap::Combo_AddString( hwndCtl, m_pShareData->m_sSearchKeywords.m_aGrepFolders[i] );
+				ApiWrap::Combo_AddString( hwndCtl, grepFolders.GetItemText(i) );
 			}
 		}
 		break;
 	case IDC_COMBO_EXCLUDE_FILE:
 		if (::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aExcludeFiles.size();
+			const CRecentExcludeFile excludeFiles{};
+			const auto nSize = excludeFiles.GetItemCount();
 			for (int i = 0; i < nSize; ++i) {
-				ApiWrap::Combo_AddString(hwndCtl, m_pShareData->m_sSearchKeywords.m_aExcludeFiles[i]);
+				ApiWrap::Combo_AddString(hwndCtl, excludeFiles.GetItemText(i));
 			}
 		}
 		break;
 	case IDC_COMBO_EXCLUDE_FOLDER:
 		if (::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aExcludeFolders.size();
+			const CRecentExcludeFolder excludeFolders{};
+			const auto nSize = excludeFolders.GetItemCount();
 			for (int i = 0; i < nSize; ++i) {
-				ApiWrap::Combo_AddString(hwndCtl, m_pShareData->m_sSearchKeywords.m_aExcludeFolders[i]);
+				ApiWrap::Combo_AddString(hwndCtl, excludeFolders.GetItemText(i));
 			}
 		}
 		break;
@@ -259,45 +264,10 @@ int CDlgGrep::DoModal( HINSTANCE hInstance, HWND hwndParent, const WCHAR* pszCur
 	m_bGrepSeparateFolder = m_pShareData->m_Common.m_sSearch.m_bGrepSeparateFolder;
 	m_bGrepExceptFileRegexp = m_pShareData->m_Common.m_sSearch.m_bGrepExceptFileRegexp;
 
-	// 2013.05.21 コンストラクタからDoModalに移動
 	// m_strText は呼び出し元で設定済み
-	if( m_szFile[0] == L'\0' && m_pShareData->m_sSearchKeywords.m_aGrepFiles.size() ){
-		wcscpy( m_szFile, m_pShareData->m_sSearchKeywords.m_aGrepFiles[0] );		/* 検索ファイル */
-	}
-	if( m_szFolder[0] == L'\0' && m_pShareData->m_sSearchKeywords.m_aGrepFolders.size() ){
-		wcscpy( m_szFolder, m_pShareData->m_sSearchKeywords.m_aGrepFolders[0] );	/* 検索フォルダー */
-	}
-	
-	/* 除外ファイル */
-	if (m_szExcludeFile[0] == L'\0') {
-		if (m_pShareData->m_sSearchKeywords.m_aExcludeFiles.size()) {
-			wcscpy(m_szExcludeFile, m_pShareData->m_sSearchKeywords.m_aExcludeFiles[0]);
-		}
-		else {
-			/* ユーザーの利便性向上のために除外ファイルに対して初期値を設定する */
-			wcscpy(m_szExcludeFile, DEFAULT_EXCLUDE_FILE_PATTERN);	/* 除外ファイル */
-
-			/* 履歴に残して後で選択できるようにする */
-			m_pShareData->m_sSearchKeywords.m_aExcludeFiles.push_back(DEFAULT_EXCLUDE_FILE_PATTERN);
-		}
-	}
-
-	/* 除外フォルダー */
-	if (m_szExcludeFolder[0] == L'\0') {
-		if (m_pShareData->m_sSearchKeywords.m_aExcludeFolders.size()) {
-			wcscpy(m_szExcludeFolder, m_pShareData->m_sSearchKeywords.m_aExcludeFolders[0]);
-		}
-		else {
-			/* ユーザーの利便性向上のために除外フォルダーに対して初期値を設定する */
-			wcscpy(m_szExcludeFolder, DEFAULT_EXCLUDE_FOLDER_PATTERN);	/* 除外フォルダー */
-			
-			/* 履歴に残して後で選択できるようにする */
-			m_pShareData->m_sSearchKeywords.m_aExcludeFolders.push_back(DEFAULT_EXCLUDE_FOLDER_PATTERN);
-		}
-	}
 
 	if( pszCurrentFilePath ){	// 2010.01.10 ryoji
-		wcscpy(m_szCurrentFilePath, pszCurrentFilePath);
+		wcscpy_s(m_szCurrentFilePath, pszCurrentFilePath);
 	}
 
 	return (int)CDialog::DoModal( hInstance, hwndParent, IDD_GREP, (LPARAM)nullptr );
@@ -306,6 +276,49 @@ int CDlgGrep::DoModal( HINSTANCE hInstance, HWND hwndParent, const WCHAR* pszCur
 BOOL CDlgGrep::OnInitDialog( HWND hwndDlg, WPARAM wParam, LPARAM lParam )
 {
 	_SetHwnd( hwndDlg );
+
+	// 2013.05.21 コンストラクタからDoModalに移動
+	// 2026.12.14 DoModalからWM_INITDIALOGに移動
+
+	if (CRecentGrepFile grepFiles;
+		m_szFile.empty()
+		&& !grepFiles.empty())
+	{
+		wcscpy_s( m_szFile, grepFiles.GetItemText(0) );		/* 検索ファイル */
+	}
+
+	if (CRecentGrepFolder grepFolders;
+		m_szFolder.empty() &&
+		!grepFolders.empty())
+	{
+		wcscpy_s( m_szFolder, grepFolders.GetItemText(0) );	/* 検索フォルダー */
+	}
+	
+	/* 除外ファイル */
+	if (CRecentExcludeFile excludeFiles;
+		m_szExcludeFile.empty())
+	{
+		if (excludeFiles.empty())
+		{
+			/* ユーザーの利便性向上のために除外ファイルに対して初期値を設定する */
+			excludeFiles.AppendItemText(DEFAULT_EXCLUDE_FILE_PATTERN);
+		}
+
+		wcscpy_s(m_szExcludeFile, excludeFiles.GetItemText(0));
+	}
+
+	/* 除外フォルダー */
+	if (CRecentExcludeFolder excludeFolders;
+		m_szExcludeFolder.empty())
+	{
+		if (excludeFolders.empty())
+		{
+			/* ユーザーの利便性向上のために除外フォルダーに対して初期値を設定する */
+			excludeFolders.AppendItemText(DEFAULT_EXCLUDE_FOLDER_PATTERN);
+		}
+
+		wcscpy_s(m_szExcludeFolder, excludeFolders.GetItemText(0));
+	}
 
 	/* カレントフォルダーが初期値 */
 	if((m_szFolder[0] == L'\0' || m_pShareData->m_Common.m_sSearch.m_bGrepDefaultFolder) &&
@@ -565,17 +578,27 @@ BOOL CDlgGrep::OnBnClicked( int wID )
 	case IDCANCEL:
 //		::EndDialog( hwndDlg, FALSE );
 		if (m_bSelectOnceThisText) {
-			if (m_pShareData->m_sSearchKeywords.m_aGrepFiles.size()) {
-				wcsncpy_s(m_szFile, std::size(m_szFile), m_pShareData->m_sSearchKeywords.m_aGrepFiles[0], _TRUNCATE);	/* 検索ファイル */
+			if (CRecentGrepFile grepFiles{};
+				!grepFiles.empty())
+			{
+				wcscpy_s(m_szFile, grepFiles.GetItemText(0));	/* 検索ファイル */
 			}
-			if (m_pShareData->m_sSearchKeywords.m_aGrepFolders.size()) {
-				wcsncpy_s(m_szFolder, std::size(m_szFolder), m_pShareData->m_sSearchKeywords.m_aGrepFolders[0], _TRUNCATE);	/* 検索フォルダー */
+			if (CRecentGrepFolder grepFolders{};
+				!grepFolders.empty())
+			{
+				wcscpy_s(m_szFolder, grepFolders.GetItemText(0));	/* 検索フォルダー */
 			}
-			if (m_pShareData->m_sSearchKeywords.m_aExcludeFiles.size()) {
-				wcsncpy_s(m_szExcludeFile, std::size(m_szExcludeFile), m_pShareData->m_sSearchKeywords.m_aExcludeFiles[0], _TRUNCATE);	/* 除外ファイル */
+
+			if (CRecentExcludeFile excludeFiles{};
+				!excludeFiles.empty())
+			{
+				wcscpy_s(m_szExcludeFile, excludeFiles.GetItemText(0));	/* 除外ファイル */
 			}
-			if (m_pShareData->m_sSearchKeywords.m_aExcludeFolders.size()) {
-				wcsncpy_s(m_szExcludeFolder, std::size(m_szExcludeFolder), m_pShareData->m_sSearchKeywords.m_aExcludeFolders[0], _TRUNCATE);	/* 除外フォルダー */
+
+			if (CRecentExcludeFolder excludeFolders{};
+				!excludeFolders.empty())
+			{
+				wcscpy_s(m_szExcludeFolder, excludeFolders.GetItemText(0));	/* 除外フォルダー */
 			}
 		}
 		CloseDialog( FALSE );

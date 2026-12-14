@@ -12,7 +12,7 @@
 /*
 	Copyright (C) 2003, MIK
 	Copyright (C) 2005, MIK
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
 */
@@ -24,7 +24,7 @@
 
 class CRecent{
 public:
-	virtual ~CRecent(){}
+	virtual ~CRecent() = default;
 
 	//インスタンス管理
 	virtual void	Terminate() = 0;
@@ -39,6 +39,8 @@ public:
 	virtual bool			AppendItemText(const WCHAR* pszText) = 0;
 	virtual bool			EditItemText( int nIndex, const WCHAR* pszText) = 0;
 	virtual size_t			GetTextMaxLength() const = 0;
+
+	bool empty() const { return 0 == GetItemCount(); }
 
 	int FindItemByText(const WCHAR* pszText) const
 	{
