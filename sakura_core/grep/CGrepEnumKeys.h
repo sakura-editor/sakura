@@ -272,10 +272,14 @@ private:
 				return 2; // 絶対パス指定は不可
 			}
 			push_back_unique( m_vecSearchFileKeys, token );
-		}else if( keyType == FILTER_EXCEPT_FILE ){
-			push_back_unique( bRelPath ? m_vecExceptFileKeys : m_vecExceptAbsFileKeys, token );
+			return 0;
+		}
+		// 絶対パスの除外は、列挙したファイルのフルパス(\ 区切り)と文字列で比べるので、/ を \ にそろえる
+		const std::wstring key = bRelPath ? std::wstring( token ) : ReplaceSlashToYen( token );
+		if( keyType == FILTER_EXCEPT_FILE ){
+			push_back_unique( bRelPath ? m_vecExceptFileKeys : m_vecExceptAbsFileKeys, key.c_str() );
 		}else{
-			push_back_unique( bRelPath ? m_vecExceptFolderKeys : m_vecExceptAbsFolderKeys, token );
+			push_back_unique( bRelPath ? m_vecExceptFolderKeys : m_vecExceptAbsFolderKeys, key.c_str() );
 		}
 		return 0;
 	}
@@ -302,7 +306,8 @@ private:
 				push_back_unique(exceptionKeys, token);
 			}
 			else {
-				push_back_unique(exceptionAbsoluteKeys, token);
+				// AddFileKey() と同じく、絶対パスの除外は / を \ にそろえる
+				push_back_unique(exceptionAbsoluteKeys, ReplaceSlashToYen(token).c_str());
 			}
 		}
 		return 0;

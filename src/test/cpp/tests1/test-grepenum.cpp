@@ -455,6 +455,31 @@ TEST(CGrepEnumFilterFiles, ExceptAbsolutePathWithWildcard)
 }
 
 /*!
+	@brief / で区切った絶対パスの除外ファイルが除外されること
+*/
+TEST(CGrepEnumFilterFiles, ExceptAbsolutePathWithSlash)
+{
+	TempFolder folder;
+	folder.AddFile(L"a.txt");
+	folder.AddFile(L"b.txt");
+
+	CGrepEnumKeys keys;
+	const auto excludePath = (folder.Path() / L"a.txt").generic_wstring();	// C:/.../a.txt
+	const std::wstring fileKeys = L"*;!\"" + excludePath + L"\"";
+	ASSERT_THAT(keys.SetFileKeys(fileKeys.c_str()), Eq(0));
+	ASSERT_THAT(keys.m_vecExceptAbsFileKeys.size(), Eq(1u));
+
+	CGrepEnumOptions options;
+	CGrepEnumFiles absExcept;
+	absExcept.Enumerates(L"", keys.m_vecExceptAbsFileKeys, options);
+	EXPECT_THAT(absExcept.GetCount(), Eq(1));
+
+	CGrepEnumFilterFiles files;
+	files.Enumerates(folder.Path().c_str(), keys, options, absExcept);
+	EXPECT_THAT(Names(files), Eq(std::vector<std::wstring>{ L"b.txt" }));
+}
+
+/*!
 	@brief 除外フォルダーは名前が一致したものだけ除外され、英大文字小文字を区別しないこと
 */
 TEST(CGrepEnumFilterFolders, ExceptFolder)
@@ -520,6 +545,31 @@ TEST(CGrepEnumFilterFolders, DISABLED_ExceptAbsolutePathIgnoresCase)
 	CGrepEnumFolders absExcept;
 	absExcept.Enumerates(L"", keys.m_vecExceptAbsFolderKeys, options);
 	EXPECT_THAT(absExcept.GetCount(), Eq(1));	// 前提: 大文字にしたパスでもフォルダーは見つかる
+
+	CGrepEnumFilterFolders folders;
+	folders.Enumerates(folder.Path().c_str(), keys, options, absExcept);
+	EXPECT_THAT(Names(folders), Eq(std::vector<std::wstring>{ L"src" }));
+}
+
+/*!
+	@brief / で区切った絶対パスの除外フォルダーが除外されること
+*/
+TEST(CGrepEnumFilterFolders, ExceptAbsolutePathWithSlash)
+{
+	TempFolder folder;
+	folder.AddFolder(L"obj");
+	folder.AddFolder(L"src");
+
+	CGrepEnumKeys keys;
+	const auto excludePath = (folder.Path() / L"obj").generic_wstring();	// C:/.../obj
+	const std::wstring fileKeys = L"*;#\"" + excludePath + L"\"";
+	ASSERT_THAT(keys.SetFileKeys(fileKeys.c_str()), Eq(0));
+	ASSERT_THAT(keys.m_vecExceptAbsFolderKeys.size(), Eq(1u));
+
+	CGrepEnumOptions options;
+	CGrepEnumFolders absExcept;
+	absExcept.Enumerates(L"", keys.m_vecExceptAbsFolderKeys, options);
+	EXPECT_THAT(absExcept.GetCount(), Eq(1));
 
 	CGrepEnumFilterFolders folders;
 	folders.Enumerates(folder.Path().c_str(), keys, options, absExcept);
