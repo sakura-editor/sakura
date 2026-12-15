@@ -1510,4 +1510,55 @@ TEST_F(GrepDialogTest, InitialOptionsAreUsedOnceAndNotSaved)
 	EXPECT_THAT(second, Eq(Shown(false, false, CODE_SJIS, false, false)));
 }
 
+/*!
+	SetInitialOptions() は、-GOPT の F・B・D・E(出力のオプション)も、次に開くダイアログの初期値にする(#2889)。
+	キャンセルしたときは共有設定に書かず、その次に開くダイアログは共有設定の値で始まる
+*/
+TEST_F(GrepDialogTest, InitialOptionsIncludeOutputOptions)
+{
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	const auto savedFileOnly = search.m_bGrepOutputFileOnly;
+	const auto savedBaseFolder = search.m_bGrepOutputBaseFolder;
+	const auto savedSeparateFolder = search.m_bGrepSeparateFolder;
+	const auto savedExceptRegexp = search.m_bGrepExceptFileRegexp;
+	search.m_bGrepOutputFileOnly = false;
+	search.m_bGrepOutputBaseFolder = false;
+	search.m_bGrepSeparateFolder = false;
+	search.m_bGrepExceptFileRegexp = false;
+
+	GrepInfo gi;
+	gi.bGrepOutputFileOnly = true;
+	gi.bGrepOutputBaseFolder = true;
+	gi.bGrepSeparateFolder = true;
+	gi.bGrepExceptFileRegexp = true;
+
+	//! ダイアログの表示と共有設定: ファイル毎最初のみ・ベースフォルダー表示・フォルダー毎に表示・除外ファイルを正規表現
+	using Flags = std::tuple<bool, bool, bool, bool>;
+	const auto shownOf = [](HWND hDlg) {
+		return Flags(IsItemChecked(hDlg, IDC_CHECK_FILE_ONLY), IsItemChecked(hDlg, IDC_CHECK_BASE_PATH),
+			IsItemChecked(hDlg, IDC_CHECK_SEP_FOLDER), IsItemChecked(hDlg, IDC_CHK_EXCLUDE_FILE_REGEXP));
+	};
+	const auto savedOf = [&search]() {
+		return Flags(search.m_bGrepOutputFileOnly, search.m_bGrepOutputBaseFolder,
+			search.m_bGrepSeparateFolder, search.m_bGrepExceptFileRegexp);
+	};
+
+	pcEditWnd->m_cDlgGrep.SetInitialOptions(gi);
+	Flags first;
+	CancelGrepDialog([&](HWND hDlg) { first = shownOf(hDlg); });
+	const Flags afterCancel = savedOf();
+	Flags second;
+	CancelGrepDialog([&](HWND hDlg) { second = shownOf(hDlg); });
+
+	// 後続のテストのために戻す
+	search.m_bGrepOutputFileOnly = savedFileOnly;
+	search.m_bGrepOutputBaseFolder = savedBaseFolder;
+	search.m_bGrepSeparateFolder = savedSeparateFolder;
+	search.m_bGrepExceptFileRegexp = savedExceptRegexp;
+
+	EXPECT_THAT(first, Eq(Flags(true, true, true, true)));
+	EXPECT_THAT(afterCancel, Eq(Flags(false, false, false, false)));
+	EXPECT_THAT(second, Eq(Flags(false, false, false, false)));
+}
+
 } // namespace grep_test

@@ -314,8 +314,13 @@ bool CNormalProcess::InitializeProcess(
 			//	引数の設定がBOXに反映されない
 			pEditWnd->m_cDlgGrep.m_strText = gi.cmGrepKey.GetStringPtr();		/* 検索文字列 */
 			pEditWnd->m_cDlgGrep.m_bSetText = true;
-			pEditWnd->m_cDlgGrep.m_szFile = gi.cmGrepFile.GetStringPtr();	/* 検索ファイル */
-			pEditWnd->m_cDlgGrep.m_szFolder = cmemGrepFolder.GetStringPtr();	/* 検索フォルダー */
+			// ダイアログの欄に入らない長さは入れない(入れると std::overflow_error になる)。その欄は履歴の先頭で始まる
+			if( gi.cmGrepFile.GetStringLength() < int(MAX_GREP_PATH) ){
+				pEditWnd->m_cDlgGrep.m_szFile = gi.cmGrepFile.GetStringPtr();	/* 検索ファイル */
+			}
+			if( cmemGrepFolder.GetStringLength() < int(MAX_GREP_PATH) ){
+				pEditWnd->m_cDlgGrep.m_szFolder = cmemGrepFolder.GetStringPtr();	/* 検索フォルダー */
+			}
 
 			// Feb. 23, 2003 Moca Owner windowが正しく指定されていなかった
 			if (pEditWnd->m_cDlgGrep.DoModal(GetProcessInstance(), hEditWnd,  LPCWSTR(nullptr))) {
