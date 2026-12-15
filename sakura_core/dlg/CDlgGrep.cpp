@@ -233,8 +233,8 @@ BOOL CDlgGrep::OnCbnDropDown( HWND hwndCtl, int wID )
 }
 
 /*!
-	次の DoModal() だけ、検索の条件(サブフォルダー・検索オプション・文字コード・結果の出力・出力形式)を
-	共有設定ではなく gi の値で始める(コマンドラインの -GREPDLG)。
+	次の DoModal() だけ、検索の条件(サブフォルダー・検索オプション・文字コード・結果の出力・出力形式・
+	出力のオプション(-GOPT の F・B・D・E))を、共有設定ではなく gi の値で始める(コマンドラインの -GREPDLG)。
 	共有設定には書かない。共有設定に書くのは、OK で入力の確認がすべて通ったとき(GetData())だけ
 */
 void CDlgGrep::SetInitialOptions( const GrepInfo& gi )
@@ -244,6 +244,10 @@ void CDlgGrep::SetInitialOptions( const GrepInfo& gi )
 	m_nGrepCharSet = gi.nGrepCharSet;
 	m_nGrepOutputLineType = gi.nGrepOutputLineType;
 	m_nGrepOutputStyle = gi.nGrepOutputStyle;
+	m_bGrepOutputFileOnly = gi.bGrepOutputFileOnly;		// -GOPT=F
+	m_bGrepOutputBaseFolder = gi.bGrepOutputBaseFolder;	// -GOPT=B
+	m_bGrepSeparateFolder = gi.bGrepSeparateFolder;		// -GOPT=D
+	m_bGrepExceptFileRegexp = gi.bGrepExceptFileRegexp;	// -GOPT=E
 	m_bSetOptions = true;
 }
 
@@ -257,12 +261,12 @@ int CDlgGrep::DoModal( HINSTANCE hInstance, HWND hwndParent, const WCHAR* pszCur
 		m_nGrepCharSet = m_pShareData->m_Common.m_sSearch.m_nGrepCharSet;			// 文字コードセット
 		m_nGrepOutputLineType = m_pShareData->m_Common.m_sSearch.m_nGrepOutputLineType;	// 行を出力/該当部分/否マッチ行 を出力
 		m_nGrepOutputStyle = m_pShareData->m_Common.m_sSearch.m_nGrepOutputStyle;	// Grep: 出力形式
+		m_bGrepOutputFileOnly = m_pShareData->m_Common.m_sSearch.m_bGrepOutputFileOnly;
+		m_bGrepOutputBaseFolder = m_pShareData->m_Common.m_sSearch.m_bGrepOutputBaseFolder;
+		m_bGrepSeparateFolder = m_pShareData->m_Common.m_sSearch.m_bGrepSeparateFolder;
+		m_bGrepExceptFileRegexp = m_pShareData->m_Common.m_sSearch.m_bGrepExceptFileRegexp;
 	}
 	m_bSetOptions = false;
-	m_bGrepOutputFileOnly = m_pShareData->m_Common.m_sSearch.m_bGrepOutputFileOnly;
-	m_bGrepOutputBaseFolder = m_pShareData->m_Common.m_sSearch.m_bGrepOutputBaseFolder;
-	m_bGrepSeparateFolder = m_pShareData->m_Common.m_sSearch.m_bGrepSeparateFolder;
-	m_bGrepExceptFileRegexp = m_pShareData->m_Common.m_sSearch.m_bGrepExceptFileRegexp;
 
 	// m_strText は呼び出し元で設定済み
 
