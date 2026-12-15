@@ -80,17 +80,19 @@ BOOL CDlgReplace::OnCbnDropDown( HWND hwndCtl, int wID )
 	switch( wID ){
 	case IDC_COMBO_TEXT:
 		if ( ::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aSearchKeys.size();
+			const CRecentSearch searchKeys{};
+			const auto nSize = searchKeys.GetItemCount();
 			for (int i = 0; i < nSize; ++i) {
-				ApiWrap::Combo_AddString( hwndCtl, m_pShareData->m_sSearchKeywords.m_aSearchKeys[i] );
+				ApiWrap::Combo_AddString( hwndCtl, searchKeys.GetItemText(i) );
 			}
 		}
 		break;
 	case IDC_COMBO_TEXT2:
 		if ( ::SendMessage(hwndCtl, CB_GETCOUNT, 0L, 0L) == 0) {
-			int nSize = m_pShareData->m_sSearchKeywords.m_aReplaceKeys.size();
+			const CRecentReplace replaceKeys{};
+			const auto nSize = replaceKeys.GetItemCount();
 			for (int i = 0; i < nSize; ++i) {
-				ApiWrap::Combo_AddString( hwndCtl, m_pShareData->m_sSearchKeywords.m_aReplaceKeys[i] );
+				ApiWrap::Combo_AddString( hwndCtl, replaceKeys.GetItemText(i) );
 			}
 		}
 		break;

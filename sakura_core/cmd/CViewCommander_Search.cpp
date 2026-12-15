@@ -486,6 +486,8 @@ end_of_func:;
 //置換(置換ダイアログ)
 void CViewCommander::Command_REPLACE_DIALOG( void )
 {
+	auto& cDlgReplace = GetEditWindow()->m_cDlgReplace;
+
 	BOOL		bSelected = FALSE;
 
 	/* 現在カーソル位置単語または選択範囲より検索等のキーを取得 */
@@ -496,10 +498,12 @@ void CViewCommander::Command_REPLACE_DIALOG( void )
 	if( 0 < cmemCurText.GetStringLength() ){
 		GetEditWindow()->m_cDlgReplace.m_strText = cmemCurText.GetStringPtr();
 	}
-	if( 0 < GetDllShareData().m_sSearchKeywords.m_aReplaceKeys.size() ){
-		if( GetEditWindow()->m_cDlgReplace.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence ){
-			GetEditWindow()->m_cDlgReplace.m_strText2 = CRecentReplace().GetItemText(0);	// 2006.08.23 ryoji 前回の置換後文字列を引き継ぐ
-		}
+
+	if (CRecentSearch replaceKeys{};
+		!replaceKeys.empty() &&
+		cDlgReplace.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence)
+	{
+		cDlgReplace.m_strText2 = replaceKeys.GetItemText(0);	// 2006.08.23 ryoji 前回の置換後文字列を引き継ぐ
 	}
 	
 	if ( m_pCommanderView->GetSelectionInfo().IsTextSelected() && !GetSelect().IsLineOne() ) {

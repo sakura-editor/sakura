@@ -535,10 +535,11 @@ void CMainToolBar::AcceptSharedSearchKey()
 		while (ApiWrap::Combo_GetCount(m_hwndSearchBox) > 0) {
 			ApiWrap::Combo_DeleteString(m_hwndSearchBox, 0);
 		}
-		int nSize = GetDllShareData().m_sSearchKeywords.m_aSearchKeys.size();
+		const CRecentSearch searchKeys{};
+		const auto nSize = searchKeys.GetItemCount();
 		for( i = 0; i < nSize; i++ )
 		{
-			ApiWrap::Combo_AddString( m_hwndSearchBox, GetDllShareData().m_sSearchKeywords.m_aSearchKeys[i] );
+			ApiWrap::Combo_AddString( m_hwndSearchBox, searchKeys.GetItemText(i) );
 		}
 		const wchar_t* pszText;
 		if( (GetDllShareData().m_Common.m_sSearch.m_bInheritKeyOtherView
