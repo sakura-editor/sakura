@@ -815,6 +815,27 @@ TEST(CCommandLine, ParseFromResponseFile)
 
 /*!
  * @brief パラメータ解析(-@)の仕様
+ * @remark レスポンスファイルの行の間は、空白で区切ったものとして扱う(#2889)
+ */
+TEST(CCommandLine, ParseFromResponseFileLines)
+{
+	// レスポンスファイルを作る(1 行に 1 つずつ)
+	{
+		std::ofstream resp("test.response");
+		resp << "-R" << std::endl;
+		resp << "-GKEY=abc" << std::endl;
+	}
+
+	CCommandLine cCommandLine;
+	cCommandLine.ParseCommandLine(L"-@=test.response", true);
+	EXPECT_THAT(cCommandLine.IsViewMode(), IsTrue());
+	EXPECT_THAT(cCommandLine.GetGrepInfoRef().cmGrepKey.GetStringPtr(), StrEq(L"abc"));
+
+	std::remove("test.response");
+}
+
+/*!
+ * @brief パラメータ解析(-@)の仕様
  * @remark -@に指定されたレスポンスファイルが見付からなかった場合、何もしない
  */
 TEST(CCommandLine, ParseFromResponseFile101)
