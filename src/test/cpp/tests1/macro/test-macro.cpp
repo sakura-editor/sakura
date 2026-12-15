@@ -202,6 +202,7 @@ constexpr std::array g_RecordableFunctions{
 	F_SEARCH_CLEARMARK,
 	F_JUMP_SRCHSTARTPOS,
 	F_GREP,
+	F_GREP_REPLACE,
 	F_JUMP,
 	F_TAGJUMP,
 	F_TAGJUMPBACK,
@@ -467,9 +468,6 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 	for (const auto& eFunc : g_RecordableFunctions) {
 		EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, eFunc, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(eFunc);
 	}
-
-	// Grep置換はマクロ記録非対応だが、記録用関数にエントリがある。
-	EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, F_GREP_REPLACE, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(F_GREP_REPLACE);
 }
 
 /*!
