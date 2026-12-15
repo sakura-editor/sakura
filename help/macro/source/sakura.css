@@ -81,3 +81,14 @@ TD
 {
     BACKGROUND-COLOR:		#fff8ff;
 }
+
+.data-table {
+    width: 85%;
+    border-collapse: collapse;
+}
+
+.data-table TH,
+.data-table TD {
+    border: 1px solid;
+    padding: 3px;
+}
