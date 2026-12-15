@@ -2120,35 +2120,23 @@ public:
 			out->Close();
 			delete out;
 			out = nullptr;
-			if( bOldSave ){
-				std::wstring oldFile = fileName;
-				oldFile += L".skrold";
-				if( fexist(oldFile.c_str()) ){
-					if( FALSE == ::DeleteFile( oldFile.c_str() ) ){
-						memMessage.AppendString( LS(STR_GREP_REP_ERR_DELETE) );
-						memMessage.AppendStringF( L"[%s]\r\n", oldFile.c_str());
-						return;
-					}
-				}
-				if( FALSE == ::MoveFile( fileName, oldFile.c_str() ) ){
-					memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
-					memMessage.AppendStringF( L"[%s]\r\n", oldFile.c_str());
-					return;
-				}
-			}else{
-				if( FALSE == ::DeleteFile( fileName ) ){
-					memMessage.AppendString( LS(STR_GREP_REP_ERR_DELETE) );
-					memMessage.AppendStringF( L"[%s]\r\n", fileName );
-					return;
-				}
-			}
-			if( FALSE == ::MoveFile( name.c_str(), fileName ) ){
-				memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
-				memMessage.AppendStringF( L"[%s]\r\n", fileName );
+			// 元のファイルか書き出したファイルが無ければ、置き換えを呼ばない
+			const std::filesystem::path path{ fileName };
+			if( !fexist( path ) || !fexist( name ) ){
+				AppendReplaceError();
 				return;
 			}
+			// バックアップは元のファイルと同じフォルダーに作る。ラッパーにはファイル名だけを渡す(既にあれば置き換わる)
+			std::optional<std::wstring> backupName;
+			if( bOldSave ){
+				backupName = path.filename().wstring() + L".skrold";
+			}
+			try{
+				cxx::ReplaceFileW( fileName, name, backupName );
+			}catch( const std::system_error& ){
+				AppendReplaceError();	// API が置き換えに失敗した
+			}
 		}
-		return;
 	}
 	~CWriteData()
 	{
@@ -2160,6 +2148,13 @@ public:
 		}
 	}
 private:
+	//! 置き換えに失敗したことを結果に出す
+	void AppendReplaceError()
+	{
+		memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
+		memMessage.AppendStringF( L"[%s]\r\n", fileName );
+	}
+
 	int& nHitCount;
 	LPCWSTR fileName;
 	std::wstring name;
