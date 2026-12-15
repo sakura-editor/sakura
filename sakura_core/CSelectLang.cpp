@@ -392,10 +392,6 @@ void CSelectLang::SSelLangInfo::Unload() noexcept
 	return ret;
 }
 
-// CLoadString::LoadStringSt() が使用するスレッドごとのバッファ
-thread_local std::array<CLoadString::CLoadStrBuffer, 16> CLoadString::gm_Buffers{};
-thread_local size_t CLoadString::gm_LastUsedIndex = std::size(CLoadString::gm_Buffers);
-
 /*!
 	@brief 静的バッファに文字列リソースを読み込む（各国語メッセージリソース対応）
 
@@ -417,14 +413,16 @@ thread_local size_t CLoadString::gm_LastUsedIndex = std::size(CLoadString::gm_Bu
 */
 LPCWSTR CLoadString::LoadStringSt(UINT uid)
 {
-	// 使用するバッファの現在位置を進める
-	++gm_LastUsedIndex;
+	// グローバル領域に置くとメモリリークが検知されてしまうので
+	// あえて関数内staticにして、この関数を呼び出したスレッドにだけ確保されるようにする
+	static thread_local std::array<CLoadStrBuffer, 16> s_Buffers{};
+	static thread_local size_t s_NextIndex = 0;
 
-	if (std::size(gm_Buffers) <= gm_LastUsedIndex) {
-		gm_LastUsedIndex = 0;
-	}
+	// 使用するバッファを取り出す
+	auto& workString = s_Buffers[s_NextIndex];
 
-	auto& workString = gm_Buffers[gm_LastUsedIndex];
+	// 次に使用するバッファの位置を進める
+	s_NextIndex = (s_NextIndex + 1) % s_Buffers.size();
 
 	workString.LoadStringW(uid);
 
