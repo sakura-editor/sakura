@@ -134,24 +134,28 @@ void CDlgExec::SetData( void )
 	*****************************/
 	hwndCombo = GetItemHwnd( IDC_COMBO_m_szCommand );
 	ApiWrap::Combo_ResetContent( hwndCombo );
-	const int nCommandsCount = m_pShareData->m_sHistory.m_aCommands.size();
-	if( 0 < nCommandsCount ){
-		wcscpy( m_szCommand, m_pShareData->m_sHistory.m_aCommands[0] );
+	if (CRecentCmd commands{};
+		!commands.empty())
+	{
+		wcscpy_s( m_szCommand, commands.GetItemText(0) );
 		ApiWrap::DlgItem_SetText( GetHwnd(), IDC_COMBO_TEXT, m_szCommand );
+		const int nCommandsCount = commands.GetItemCount();
 		for( i = 0; i < nCommandsCount; ++i ){
-			ApiWrap::Combo_AddString( hwndCombo, m_pShareData->m_sHistory.m_aCommands[i] );
+			ApiWrap::Combo_AddString( hwndCombo, commands.GetItemText(i) );
 		}
 		ApiWrap::Combo_SetCurSel( hwndCombo, 0 );
 	}
 
 	hwndCombo = GetItemHwnd( IDC_COMBO_CUR_DIR );
 	ApiWrap::Combo_ResetContent( hwndCombo );
-	const int nCurDirsCount = m_pShareData->m_sHistory.m_aCurDirs.size();
-	if( 0 < nCurDirsCount ){
-		wcscpy( m_szCurDir, m_pShareData->m_sHistory.m_aCurDirs[0] );
+	if (CRecentCurDir curDirs{};
+		!curDirs.empty())
+	{
+		wcscpy_s( m_szCurDir, curDirs.GetItemText(0) );
 		ApiWrap::DlgItem_SetText( GetHwnd(), IDC_COMBO_TEXT, m_szCurDir );
+		const auto nCurDirsCount = curDirs.GetItemCount();
 		for( i = 0; i < nCurDirsCount; ++i ){
-			ApiWrap::Combo_AddString( hwndCombo, m_pShareData->m_sHistory.m_aCurDirs[i] );
+			ApiWrap::Combo_AddString( hwndCombo, curDirs.GetItemText(i) );
 		}
 		ApiWrap::Combo_SetCurSel( hwndCombo, 0 );
 	}
