@@ -1116,6 +1116,7 @@ BOOL CSMacroMgr::CanFuncIsKeyMacro( int nFuncID )
 	case F_SEARCH_CLEARMARK			://検索マークのクリア
 	case F_JUMP_SRCHSTARTPOS		://検索開始位置へ戻る		// 02/06/26 ai
 	case F_GREP						://Grep
+	case F_GREP_REPLACE				://Grep置換
 //	case F_JUMP_DIALOG				://指定行ヘジャンプ
 	case F_JUMP						://指定行へジャンプ @@@ 2002.2.2 YAZAKI
 //	case F_OUTLINE					://アウトライン解析
