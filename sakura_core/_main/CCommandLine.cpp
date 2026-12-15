@@ -611,6 +611,10 @@ void CCommandLine::ParseCommandLine( LPCWSTR pszCmdLineSrc, bool bResponse )
 		}
 		std::wstring responseData;
 		while(input){
+			// 行の間は空白で区切る(1 行に 1 つずつ書いたオプションが、つながって別のものにならないように)
+			if( !responseData.empty() ){
+				responseData += L' ';
+			}
 			responseData += input.ReadLineW();
 		}
 		ParseCommandLine( responseData.c_str(), false );
