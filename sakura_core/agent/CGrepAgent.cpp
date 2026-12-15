@@ -2120,35 +2120,19 @@ public:
 			out->Close();
 			delete out;
 			out = nullptr;
+			// バックアップは元のファイルと同じフォルダーに作る。ラッパーにはファイル名だけを渡す(既にあれば置き換わる)
+			std::optional<std::wstring> backupName;
 			if( bOldSave ){
-				std::wstring oldFile = fileName;
-				oldFile += L".skrold";
-				if( fexist(oldFile.c_str()) ){
-					if( FALSE == ::DeleteFile( oldFile.c_str() ) ){
-						memMessage.AppendString( LS(STR_GREP_REP_ERR_DELETE) );
-						memMessage.AppendStringF( L"[%s]\r\n", oldFile.c_str());
-						return;
-					}
-				}
-				if( FALSE == ::MoveFile( fileName, oldFile.c_str() ) ){
-					memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
-					memMessage.AppendStringF( L"[%s]\r\n", oldFile.c_str());
-					return;
-				}
-			}else{
-				if( FALSE == ::DeleteFile( fileName ) ){
-					memMessage.AppendString( LS(STR_GREP_REP_ERR_DELETE) );
-					memMessage.AppendStringF( L"[%s]\r\n", fileName );
-					return;
-				}
+				backupName = std::filesystem::path( fileName ).filename().wstring() + L".skrold";
 			}
-			if( FALSE == ::MoveFile( name.c_str(), fileName ) ){
-				memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
-				memMessage.AppendStringF( L"[%s]\r\n", fileName );
-				return;
+			try{
+				cxx::ReplaceFileW( std::wstring_view( fileName ), std::wstring_view( name ), backupName );
+			}catch( const std::system_error& ){
+				AppendReplaceError();	// API が置き換えに失敗した
+			}catch( const std::invalid_argument& ){
+				AppendReplaceError();	// 元のファイルか書き出したファイルが無い
 			}
 		}
-		return;
 	}
 	~CWriteData()
 	{
@@ -2160,6 +2144,13 @@ public:
 		}
 	}
 private:
+	//! 置き換えに失敗したことを結果に出す
+	void AppendReplaceError()
+	{
+		memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
+		memMessage.AppendStringF( L"[%s]\r\n", fileName );
+	}
+
 	int& nHitCount;
 	LPCWSTR fileName;
 	std::wstring name;

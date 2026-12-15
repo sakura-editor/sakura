@@ -554,21 +554,23 @@ TEST_F(GrepCommandLineTest, ReplaceWithBackup)
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 }
 
-//! 置換 + O: 既存の .skrold を消せないと、結果にメッセージを出す
+//! 置換 + O: 既存の .skrold を置き換えられないと、結果にメッセージを出し、元のファイルと .skrold は変わらない
 TEST_F(GrepCommandLineTest, ReplaceBackupDeleteError)
 {
 	AddBasicFiles();
 	folder.AddFile(L"a.txt.skrold", "old backup\r\n", FILE_ATTRIBUTE_READONLY);
 	Grep(L"HIT", L"a.txt", L"XO", LR"(-GREPR="REP")");
-	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_DELETE)), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("old backup\r\n"));
 }
 
-//! 置換: 読み取り専用のファイルは消せないので、結果にメッセージを出す
+//! 置換: 読み取り専用のファイルは置き換えられないので、結果にメッセージを出す
 TEST_F(GrepCommandLineTest, ReplaceReadOnlyFile)
 {
 	folder.AddFile(L"ro.txt", "HIT\r\n", FILE_ATTRIBUTE_READONLY);
 	Grep(L"HIT", L"ro.txt", L"X", LR"(-GREPR="REP")");
-	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_DELETE)), IsTrue());
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_REPLACE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"ro.txt"), Eq("HIT\r\n"));
 }
 
@@ -1244,7 +1246,7 @@ TEST_F(GrepCommandLineTest, ReplaceFileOpenError)
 }
 
 /*!
-	置換: 元のファイルが共有読み取りで開かれていると消せないので、結果にメッセージを出し、元のファイルは変わらない
+	置換: 元のファイルが共有読み取りで開かれていると置き換えられないので、結果にメッセージを出し、元のファイルは変わらない
 
 	【現状の制限】書き出した .skrnew は消されずに残る。
 */
@@ -1257,7 +1259,8 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFile)
 	Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")");
 	::CloseHandle(hLocked);
 
-	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_DELETE)), IsTrue());
+	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
+	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
 }
@@ -1284,12 +1287,12 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 }
 
 /*!
-	置換: 書き出した .skrnew を元のファイル名に移せないと、結果にメッセージを出す
+	置換: 書き出した .skrnew で元のファイルを置き換えられないと、結果にメッセージを出し、元のファイルは変わらない
 
 	.skrnew を、読み書きは共有し、削除(名前の変更)は共有せずに開いておく。
-	置換の書き出しは .skrnew に書けるが、最後に .skrnew を元のファイル名に移せない。
+	置換の書き出しは .skrnew に書けるが、.skrnew で元のファイルを置き換えられない。
 
-	【現状の制限】元のファイルを先に消すので、元のファイル名のファイルが無くなる(#2901)。
+	【現状の制限】書き出した .skrnew は消されずに残る。
 */
 TEST_F(GrepCommandLineTest, ReplaceNewFileLocked)
 {
@@ -1303,16 +1306,16 @@ TEST_F(GrepCommandLineTest, ReplaceNewFileLocked)
 
 	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
-	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 移せなかった先は元のファイル名
-	EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());	// 【現状の制限】
-	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 置き換えられなかったのは元のファイル
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
 }
 
 /*!
-	置換 + O(バックアップ): 書き出した .skrnew を元のファイル名に移せないと、結果にメッセージを出す
+	置換 + O(バックアップ): 書き出した .skrnew で元のファイルを置き換えられないと、結果にメッセージを出し、元のファイルは変わらない
 
-	【現状の制限】元のファイルを先に .skrold に移すので、元のファイル名のファイルが無くなる(#2901)。
-	元の内容は .skrold に残る。
+	置き換えに失敗したときは .skrold を作らない。
+	【現状の制限】書き出した .skrnew は消されずに残る。
 */
 TEST_F(GrepCommandLineTest, ReplaceNewFileLockedWithBackup)
 {
@@ -1326,10 +1329,10 @@ TEST_F(GrepCommandLineTest, ReplaceNewFileLockedWithBackup)
 
 	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
-	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 移せなかった先は元のファイル名
-	EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());	// 【現状の制限】
-	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
-	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
+	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 置き換えられなかったのは元のファイル
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
 }
 
 //! Grep は隠し・読み取り専用・システムのファイルも検索する(除外のオプションはファイルツリーでだけ使われる)
@@ -2034,16 +2037,18 @@ TEST_F(GrepReplaceDetailTest, DISABLED_FailedReplaceIsNotCounted)
 }
 
 /*!
-	O(バックアップ): 読み取り専用のファイルも、元のファイルを .skrold に移せるので置換できる
+	O(バックアップ): 読み取り専用のファイルは、O があっても置き換えられないので、結果にメッセージを出し、元のファイルは変わらない
 
-	O が無いと消せずに失敗する(ReplaceReadOnlyFile)。
+	O が無いときと同じ(ReplaceReadOnlyFile)。
+	置き換えに失敗したファイルも、今は置換した数に数える(DISABLED_FailedReplaceIsNotCounted)。
  */
 TEST_F(GrepReplaceDetailTest, ReadOnlyFileWithBackup)
 {
 	folder.AddFile(L"ro.txt", "HIT\r\n", FILE_ATTRIBUTE_READONLY);
 	EXPECT_THAT(Grep(L"HIT", L"ro.txt", L"XO", LR"(-GREPR="REP")"), Eq(1u));
-	EXPECT_THAT(folder.ReadFile(L"ro.txt"), Eq("REP\r\n"));
-	EXPECT_THAT(folder.ReadFile(L"ro.txt.skrold"), Eq("HIT\r\n"));
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+	EXPECT_THAT(folder.ReadFile(L"ro.txt"), Eq("HIT\r\n"));
+	EXPECT_THAT(folder.Exists(L"ro.txt.skrold"), IsFalse());
 }
 
 // ---------------------------------------------------------------------------
