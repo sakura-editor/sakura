@@ -20,6 +20,7 @@
     - [ビルドで使用する環境変数](#ビルドで使用する環境変数)
     - [ビルドに使用されるバッチファイル](#ビルドに使用されるバッチファイル)
     - [デバッグ方法](#デバッグ方法)
+    - [アセンブラリストの出力](#アセンブラリストの出力)
     - [githash.h の更新をスキップ](#githashh-の更新をスキップ)
     - [PowerShellによるZIPファイル処理の強制](#powershellによるzipファイル処理の強制)
     - [CIビルドのスキップ](#ciビルドのスキップ)
@@ -224,6 +225,19 @@ build-all.bat Win32 Release
 
 - [タスクトレイのメニュー項目をデバッグする方法](./debug-tasktray-menu.md)
 - [大きなファイルの作成方法](./create-big-file.md)
+
+### アセンブラリストの出力
+
+ローカルビルドでは、既定でアセンブラリスト（`.asm`）を出力しません。
+MSBuildで`OutputAsm=true`を指定すると、ソース付き・UTF-8形式のリストを中間ディレクトリに出力します。
+
+```cmd
+msbuild sakura.sln /p:Platform=x64 /p:Configuration=Debug /p:OutputAsm=true
+```
+
+`build-sln.bat`やVisual Studioからのビルドでは、環境変数`OutputAsm=true`でも有効にできます。
+CIのMSBuildジョブではこの環境変数を設定し、従来どおり出力します。
+CMakeを直接使うMSVCビルドでは、構成時に`-DOUTPUT_ASM=ON`を指定してください（既定は`OFF`）。
 
 ### githash.h の更新をスキップ
 
