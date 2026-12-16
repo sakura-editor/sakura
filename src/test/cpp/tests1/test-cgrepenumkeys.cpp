@@ -267,3 +267,12 @@ TEST(CGrepEnumKeys, AddExceptWithSlash)
 	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFileKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\*.log" })));
 	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFolderKeys), Eq(std::vector<std::wstring>({ L"C:\\work\\bin" })));
 }
+
+/*!
+	@brief 除外ファイルのフォルダー部分にワイルドカードがあるとエラーになること
+*/
+TEST(CGrepEnumKeys, AddExceptFile_WildcardInFolderIsError)
+{
+	CGrepEnumKeys keys;
+	EXPECT_THAT(keys.AddExceptFile(L"*\\file.exe"), Eq(1));
+}
