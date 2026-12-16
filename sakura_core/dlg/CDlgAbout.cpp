@@ -13,7 +13,7 @@
 	Copyright (C) 2004, Moca
 	Copyright (C) 2005, genta
 	Copyright (C) 2006, Moca
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	This source code is designed for sakura editor.
 	Please contact the copyright holder to use this code for other purpose.
@@ -21,6 +21,7 @@
 
 #include "StdAfx.h"
 #include "dlg/CDlgAbout.h"
+
 #include "uiparts/HandCursor.h"
 #include "util/file.h"
 #include "util/module.h"
@@ -346,14 +347,9 @@ BOOL CUrlWnd::SetSubclassWindow( HWND hWnd )
 		return FALSE;
 
 	// サブクラス化を実行する
-	LONG_PTR lptr;
-	SetLastError( 0 );
-	lptr = SetWindowLongPtr( hWnd, GWLP_USERDATA, (LONG_PTR)this );
-	if( lptr == 0 && GetLastError() != 0 )
+	if (!AttachWnd(hWnd))
 		return FALSE;
-	m_pOldProc = (WNDPROC)SetWindowLongPtr( hWnd, GWLP_WNDPROC, (LONG_PTR)UrlWndProc );
-	if( m_pOldProc == nullptr )
-		return FALSE;
+
 	m_hWnd = hWnd;
 
 	// 下線付きフォントに変更する
@@ -377,9 +373,10 @@ BOOL CUrlWnd::SetSubclassWindow( HWND hWnd )
 	return FALSE;
 }
 
-LRESULT CALLBACK CUrlWnd::UrlWndProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam )
+LRESULT CUrlWnd::DispatchEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
-	CUrlWnd* pUrlWnd = (CUrlWnd*)GetWindowLongPtr( hWnd, GWLP_USERDATA );
+	const auto msg = uMsg;
+	auto pUrlWnd = this;
 
 	HDC hdc;
 	POINT pt;
@@ -482,13 +479,11 @@ LRESULT CALLBACK CUrlWnd::UrlWndProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM
 	case WM_DESTROY:
 		// 後始末
 		KillTimer( hWnd, 1 );
-		SetWindowLongPtr( hWnd, GWLP_WNDPROC, (LONG_PTR)pUrlWnd->m_pOldProc );
 		if( pUrlWnd->m_hFont != nullptr )
 			DeleteObject( pUrlWnd->m_hFont );
 		pUrlWnd->m_hWnd = nullptr;
 		pUrlWnd->m_hFont = nullptr;
 		pUrlWnd->m_bHilighted = FALSE;
-		pUrlWnd->m_pOldProc = nullptr;
 		return (LRESULT)0;
 	case WM_SETTEXT:
 		return pUrlWnd->OnSetText( (LPCWSTR)lParam ) ? TRUE : FALSE;
@@ -496,7 +491,7 @@ LRESULT CALLBACK CUrlWnd::UrlWndProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM
 		break;
 	}
 
-	return CallWindowProc( pUrlWnd->m_pOldProc, hWnd, msg, wParam, lParam );
+	return Base::DispatchEvent(hWnd, uMsg, wParam, lParam);
 }
 //@@@ 2002.01.18 add end
 
@@ -504,8 +499,10 @@ LRESULT CALLBACK CUrlWnd::UrlWndProc( HWND hWnd, UINT msg, WPARAM wParam, LPARAM
 //https://docs.microsoft.com/en-us/windows/desktop/winmsg/wm-settext
 bool CUrlWnd::OnSetText( _In_opt_z_ LPCWSTR pchText, _In_opt_ size_t cchText ) const
 {
+	const auto hWnd = GetHwnd();
+
 	// 標準のメッセージハンドラに処理させる
-	auto retSetText = ::CallWindowProc( m_pOldProc, GetHwnd(), WM_SETTEXT, 0, (LPARAM)pchText );
+	auto retSetText = ::DefSubclassProc(hWnd, WM_SETTEXT, 0L, LPARAM(pchText));
 	if ( retSetText == FALSE ) {
 		return false;
 	}
