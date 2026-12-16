@@ -3408,6 +3408,32 @@ TEST_F(EditWndTest, Command_DELETE005)
 }
 
 /*!
+ * コマンド：Diff差分表示
+ */
+TEST_F(EditWndTest, Command_Diff001)
+{
+	{
+		std::wofstream fos(dummyPath);
+		fos << L"ダミーファイルです" << std::endl;
+		fos << L"ダミーファイルです" << std::endl;
+		fos << L"ダミーファイルです" << std::endl;
+	}
+
+	{
+		std::wofstream fos(backupPath);
+		fos << L"ダミーファイルです" << std::endl;
+		fos << L"コピーファイルです" << std::endl;
+		fos << L"ダミーファイルです" << std::endl;
+	}
+
+	// ファイルを開く
+	GetActiveView().GetCommander().Command_FILEOPEN(dummyPath.c_str());
+
+	// Diff差分表示
+	GetActiveView().GetCommander().Command_Diff(backupPath.c_str(), 0);
+}
+
+/*!
  * コマンド：カーソル下移動
  *
  * 下方向に行がある、キャレット位置の桁が同じ位置に移動する
@@ -5421,6 +5447,27 @@ TEST_F(EditWndTest, CHelpManager001)
 	GetDllShareData().m_Common.m_sHelper.m_szExtHelp = szExtHelp_Old;
 	GetDllShareData().m_Common.m_sHelper.m_szExtHtmlHelp = szExtHtmlHelp_Old;
 	GetDllShareData().m_Common.m_sHelper.m_bHtmlHelpIsSingle = bHtmlHelpIsSingle_Old;
+}
+
+TEST_F(EditWndTest, COutputAdapter_IsActiveDebugWindow001)
+{
+	struct CDummyOutputAdapter : public COutputAdapter
+	{
+		explicit CDummyOutputAdapter(
+			CEditView* view,
+			bool bToEditWindow = true,
+			bool bRunningDlg = false
+		)
+			: COutputAdapter{ view, bToEditWindow, bRunningDlg }
+		{
+		}
+
+		bool OutputW( const WCHAR* pBuf, int size ) override { return false; }
+		bool OutputA( const ACHAR* pBuf, int size ) override { return false; }
+	};
+
+	const auto target = CDummyOutputAdapter(&GetActiveView(), false);
+	EXPECT_TRUE(target.IsActiveDebugWindow());
 }
 
 /*!

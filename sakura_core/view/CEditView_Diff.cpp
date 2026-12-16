@@ -42,35 +42,33 @@
 #include "sakura_rc.h"
 #include "config/system_constants.h"
 
+#include <string>
+
 #define	SAKURA_DIFF_TEMP_PREFIX	L"sakura_diff_"
 
 class COutputAdapterDiff final : public COutputAdapter
 {
 public:
-	COutputAdapterDiff(CEditView* view, int nFlgFile12_){
-		m_view = view;
-		bLineHead = true;
-		bDiffInfo = false;
-		nDiffLen = 0;
-		bFirst = true;
-		nFlgFile12 = nFlgFile12_;
-		szDiffData[0] = 0;
+	COutputAdapterDiff(CEditView* view, int nFlgFile12_)
+		: COutputAdapter(view, false, false)
+		, nFlgFile12{ nFlgFile12_ }
+	{
 	}
-	~COutputAdapterDiff(){};
+
+	~COutputAdapterDiff() override = default;
 
 	bool OutputW([[maybe_unused]] const WCHAR* pBuf, [[maybe_unused]] int size = -1) override { return true; };
 	bool OutputA(const ACHAR* pBuf, int size = -1) override;
-	bool IsEnableRunningDlg() override{ return false; }
-	bool IsActiveDebugWindow() override{ return false; }
 
-public:
-	bool	bDiffInfo;	//DIFF情報か
-	int		nDiffLen;		//DIFF情報長
-	char	szDiffData[100];	//DIFF情報
-protected:
-	CEditView* m_view;
-	bool	bLineHead;	//行頭か
-	bool	bFirst;	//先頭か？	//@@@ 2003.05.31 MIK
+	bool	bLineHead = true;		//行頭か
+	bool	bFirst = true;			//先頭か？	//@@@ 2003.05.31 MIK
+	bool	bDiffInfo = false;		//DIFF情報か
+
+	std::string DiffData{ size_t(100), '\0' };
+
+	LPSTR	szDiffData = DiffData.data();	//DIFF情報
+	int		nDiffLen = 0;			//DIFF情報長
+
 	int		nFlgFile12;
 };
 
