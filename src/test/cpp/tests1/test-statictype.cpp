@@ -523,6 +523,7 @@ TEST(NullTerminatedString, test007)
 	EXPECT_THAT(value, StrEq(L""));
 	EXPECT_THAT(value.uses_buffer(), IsFalse());
 	EXPECT_THAT(value.c_str(), IsNull());
+	EXPECT_THAT(value.optStr() , Eq(std::nullopt));
 }
 
 //! @brief 文字列として扱える型で初期化
