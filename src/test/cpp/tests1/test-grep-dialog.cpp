@@ -1451,6 +1451,54 @@ TEST_F(GrepDialogTest, ReplaceRejectedOkKeepsBackupSetting)
 }
 
 /*!
+	Grep 置換ダイアログは、出力のオプション 3 つ(ファイル毎最初のみ・ベースフォルダー表示・フォルダー毎に表示)を
+	共有メモリの値で始める。3 つを変えずに OK しても、共有メモリの値は変わらない(#2941)
+*/
+TEST_F(GrepDialogTest, ReplaceStartsWithSavedOutputOptions)
+{
+	AddBasicFiles();
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	//! ファイル毎最初のみ・ベースフォルダー表示・フォルダー毎に表示
+	using Flags = std::tuple<bool, bool, bool>;
+	const auto savedOf = [&search]() {
+		return Flags(search.m_bGrepOutputFileOnly, search.m_bGrepOutputBaseFolder, search.m_bGrepSeparateFolder);
+	};
+	const auto save = [&search](const Flags& flags) {
+		std::tie(search.m_bGrepOutputFileOnly, search.m_bGrepOutputBaseFolder, search.m_bGrepSeparateFolder) = flags;
+	};
+	const Flags original = savedOf();
+
+	// 2 回目は 1 回目と逆の値にする(前に開いたときの値が残っていれば失敗する)
+	for (const auto& expected : { Flags(true, false, true), Flags(false, true, false) }) {
+		ResetDocument();
+		save(expected);
+		Flags shown;
+		{
+			dialog::ModalDialogCloser closer(L"Grep置換", [this, &shown](HWND hDlg) {
+				shown = Flags(IsItemChecked(hDlg, IDC_CHECK_FILE_ONLY), IsItemChecked(hDlg, IDC_CHECK_BASE_PATH),
+					IsItemChecked(hDlg, IDC_CHECK_SEP_FOLDER));
+				SetConditions(hDlg, L"HIT", L"a.txt");
+				// SetConditions() が外した 3 つを、開いたときの表示に戻す
+				Check(hDlg, IDC_CHECK_FILE_ONLY, std::get<0>(shown));
+				Check(hDlg, IDC_CHECK_BASE_PATH, std::get<1>(shown));
+				Check(hDlg, IDC_CHECK_SEP_FOLDER, std::get<2>(shown));
+				SetText(hDlg, IDC_COMBO_TEXT2, L"REP");
+				Check(hDlg, IDC_CHK_PASTE, false);
+				Check(hDlg, IDC_CHK_BACKUP, false);
+				SendDlgCommand(hDlg, IDOK);
+			});
+			FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+		}
+		EXPECT_THAT(shown, Eq(expected));
+		EXPECT_THAT(savedOf(), Eq(expected));
+	}
+	save(original);	// 後続のテストのために戻す
+
+	// 「ファイル毎最初のみ」がオンでも、置換はファイルの中のすべての一致に行う(結果の行だけが減る)
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), StrEq("REP x REP\r\nnone\r\nREP\r\n"));
+}
+
+/*!
 	SetInitialOptions() の検索の条件(コマンドラインの -GREPDLG)は、次に開くダイアログの初期値にだけ使う。
 	キャンセルしたときは共有設定に書かず、その次に開くダイアログは共有設定の値で始まる
 */
