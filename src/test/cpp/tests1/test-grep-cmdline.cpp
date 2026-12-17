@@ -1224,6 +1224,37 @@ TEST_F(GrepCommandLineTest, ReplaceWriteOpenError)
 }
 
 /*!
+	置換: .skrnew への書き込みに失敗すると、結果にメッセージを出し、元のファイルは変わらない
+
+	.skrnew を先に作り、別のハンドルで中身の範囲をロックしておく。ファイルは開けるが、書き込みだけが失敗する。
+	短いファイルは閉じる前の書き出しで、長いファイルは書いている途中で失敗する。
+	置換した数には数えず、.skrnew も残さない。
+*/
+TEST_F(GrepCommandLineTest, ReplaceWriteError)
+{
+	for (const size_t length : { size_t{ 0 }, size_t{ 100000 } }) {
+		SCOPED_TRACE(length);
+		ResetDocument();
+		const std::string original = "HIT" + std::string(length, 'x') + "\r\n";
+		folder.AddFile(L"w.txt", original);
+		folder.AddFile(L"w.txt.skrnew", "");
+		const auto path = folder.Path() / L"w.txt.skrnew";
+		const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
+		OVERLAPPED overlapped{};
+		const BOOL locked = ::LockFileEx(hLocked, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, MAXDWORD, 0, &overlapped);
+		const DWORD hitCount = Grep(L"HIT", L"w.txt", L"X", LR"(-GREPR="REP")");
+		::CloseHandle(hLocked);	// ロックも外れる
+
+		EXPECT_THAT(locked, Ne(FALSE));	// 前提
+		EXPECT_THAT(hitCount, Eq(0u));
+		EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEWRITE)), IsTrue());
+		EXPECT_THAT(folder.ReadFile(L"w.txt") == original, IsTrue());	// 失敗したときに長い内容を出さないよう、比べた結果だけを見る
+		EXPECT_THAT(folder.Exists(L"w.txt.skrnew"), IsFalse());
+	}
+}
+
+/*!
 	置換: 開けないファイル(共有なしで開かれている)は、検索と同じく、開けなかった理由(共有違反)を付けたメッセージを結果に出し、ファイルは変わらない
 
 	ファイルを開く前に失敗するので、書き込み用の .skrnew も作らない。
