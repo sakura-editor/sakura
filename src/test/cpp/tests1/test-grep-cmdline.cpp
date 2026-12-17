@@ -1317,6 +1317,22 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 	EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsTrue());	// 【現状の制限】
 }
 
+//! 置換 + O(バックアップ): 元のファイルを置き換えられないときは、前に作った .skrold が残る
+TEST_F(GrepCommandLineTest, ReplaceLockedFileKeepsOldBackup)
+{
+	AddBasicFiles();
+	folder.AddFile(L"a.txt.skrold", "old backup\r\n");
+	const auto path = folder.Path() / L"a.txt";
+	const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
+	Grep(L"HIT", L"a.txt", L"XO", LR"(-GREPR="REP")");
+	::CloseHandle(hLocked);
+
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("old backup\r\n"));
+}
+
 /*!
 	置換: 書き出した .skrnew で元のファイルを置き換えられないと、結果にメッセージを出し、元のファイルは変わらない
 
