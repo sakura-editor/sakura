@@ -782,6 +782,26 @@ int GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WC
 }
 
 
+/*!
+	@brief 編集中のテキスト(:HWND:)の Grep を始められないときの、エラーの文言を返す
+
+	@param[in]	nHwndRet		GetHwndTitle() の戻り値
+	@param[in]	bGrepReplace	Grep 置換か
+	@return エラーの文言(改行は付かない)。始められるとき・:HWND: の指定でないときは nullptr
+*/
+static const wchar_t* GetHwndTargetError( int nHwndRet, bool bGrepReplace )
+{
+	if( -1 == nHwndRet ){
+		return L"HWND handle error.";
+	}
+	// Grep 置換ダイアログと同じく、編集中のテキストの Grep 置換は受け付けない。
+	// 編集中のテキストは書き換えないので、検索だけをして「置換しました」と出すことになるため
+	if( 1 == nHwndRet && bGrepReplace ){
+		return LS(STR_DLGGREP_THISDOC_ERROR);
+	}
+	return nullptr;
+}
+
 /*! Grep実行
 
   @param[in] pcViewDst Grep結果の文書のビュー。出力先を指定しても、アンドゥ・カーソル・描画はこのビューで行う
@@ -1036,8 +1056,9 @@ DWORD CGrepAgent::DoGrep(
 	WCHAR szWindowPath[_MAX_PATH];
 	{
 		int nHwndRet = GetHwndTitle(hWndTarget, &cmemWork, szWindowName, szWindowPath, gi.cmGrepFile.GetStringPtr());
-		if( -1 == nHwndRet ){
-			cmemMessage.AppendString(L"HWND handle error.\r\n");
+		if( const wchar_t* pszHwndError = GetHwndTargetError( nHwndRet, gi.bGrepReplace ) ){
+			cmemMessage.AppendString( pszHwndError );
+			cmemMessage.AppendString( L"\r\n" );
 			// Grep は始まらないので、エラーの行を足しても、文書の変更の有無は足す前のままにする
 			const bool bModified = pcViewDst->m_pcEditDoc->m_cDocEditor.IsModified();
 			if( sGrepOption.bGrepHeader ){
@@ -1443,7 +1464,13 @@ int CGrepAgent::DoGrepTargetFile(
 	/* ファイル内の検索 */
 	const SGrepFilePath path{ lpFileName, currentFile.c_str(), folder.pszBasePath, folder.pszFolder, pszRelPath };
 	if( sGrepOption.bGrepReplace ){
-		return DoGrepReplaceFile( cond, pRegexp, out, path );
+		const int nHitCountBefore = *out.pnHitCount;
+		const int nRet = DoGrepReplaceFile( cond, pRegexp, out, path );
+		if( nRet <= 0 ){
+			// 書き換えなかったファイル(中断・失敗)の一致は、置換した数に入れない
+			*out.pnHitCount = nHitCountBefore;
+		}
+		return nRet;
 	}
 	return DoGrepFile( cond, pRegexp, out, nullptr, path );
 }
@@ -2114,7 +2141,12 @@ public:
 		// 場合によっては改行ごとではないので、JIS/UTF-7での出力が一定でない可能性あり
 		out->Write(dest.GetRawPtr(), dest.GetRawLength());
 	}
-	void Close()
+	/*!
+		@brief 一時ファイルを閉じ、元のファイルと置き換える
+		@retval true	置き換えた(一致が無く、置き換えなくてよいときも)
+		@retval false	置き換えられなかった(メッセージを足した)
+	*/
+	bool Close()
 	{
 		if( nHitCount && out ){
 			out->Close();
@@ -2124,7 +2156,7 @@ public:
 			const std::filesystem::path path{ fileName };
 			if( !fexist( path ) || !fexist( name ) ){
 				AppendReplaceError();
-				return;
+				return false;
 			}
 			// バックアップは元のファイルと同じフォルダーに作る。ラッパーにはファイル名だけを渡す(既にあれば置き換わる)
 			std::optional<std::wstring> backupName;
@@ -2135,8 +2167,10 @@ public:
 				cxx::ReplaceFileW( fileName, name, backupName );
 			}catch( const std::system_error& ){
 				AppendReplaceError();	// API が置き換えに失敗した
+				return false;
 			}
 		}
+		return true;
 	}
 	~CWriteData()
 	{
@@ -2169,6 +2203,11 @@ private:
 
 /*!
 	Grep置換実行
+
+	@retval -1	中断した(ファイルは書き換えていない)
+	@retval 0	書き換えなかった(一致が無い・開けない・書き込めない・置き換えられない)
+	@return 上のほかは、書き換えたファイルの中で置換した数
+
 	@date 2013.06.12 Moca 新規作成
 */
 int CGrepAgent::DoGrepReplaceFile(
@@ -2248,7 +2287,12 @@ int CGrepAgent::DoGrepReplaceFile(
 				// 2002/08/30 Moca 進行状態を表示する(5MB以上)
 				if( 5000000 < cfl.GetFileSize() ){
 					grep::ShowReadPercent( pProgress, pszFile, cfl.GetPercent(), nOldPercent );
+				}else{
+					pProgress->SetFileName( pszFile );
 				}
+				// Grep(DoGrepFile())と同じく、ヒット数とフォルダーも表示する
+				pProgress->SetHitCount( *pnHitCount );
+				pProgress->SetFolder( pszFolder );
 			}
 			cOutBuffer.SetString( L"", 0 );
 			bool bOutput = true;
@@ -2322,7 +2366,9 @@ int CGrepAgent::DoGrepReplaceFile(
 
 		// ファイルを明示的に閉じるが、ここで閉じないときはデストラクタで閉じている
 		cfl.FileClose();
-		output.Close();
+		if( !output.Close() ){
+			return 0;
+		}
 	} // try
 	catch( const CError_FileOpen& ex ){
 		const std::wstring strLine = grep::FormatFileOpenError( pszFullPath, ex.ErrorCode() );
@@ -2333,6 +2379,7 @@ int CGrepAgent::DoGrepReplaceFile(
 		CNativeW str(LS(STR_GREP_ERR_FILEREAD));
 		str.Replace(L"%s", pszFullPath);
 		cmemMessage.AppendNativeData( str );
+		return 0;
 	}
 	catch( const CError_WriteFileOpen& ){
 		std::wstring file = pszFullPath;
@@ -2340,6 +2387,7 @@ int CGrepAgent::DoGrepReplaceFile(
 		CNativeW str(LS(STR_GREP_ERR_FILEWRITE));
 		str.Replace(L"%s", file.c_str());
 		cmemMessage.AppendNativeData( str );
+		return 0;
 	} // 例外処理終わり
 
 	return nHitCount;
