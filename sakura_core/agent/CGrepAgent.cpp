@@ -2149,6 +2149,11 @@ public:
 	bool Close()
 	{
 		if( nHitCount && out ){
+			// 閉じるときに書き出す残りが書けないと、途中までの内容で元のファイルを置き換えてしまうので、先に書き出して確かめる。
+			// 例外で抜けると、デストラクターが一時ファイルを消す
+			if( 0 != ::fflush( out->GetFp() ) ){
+				throw CError_FileWrite();
+			}
 			out->Close();
 			delete out;
 			out = nullptr;
@@ -2200,6 +2205,15 @@ private:
 	std::unique_ptr<CCodeBase> pcCodeBase;
 	CNativeW&	memMessage;
 };
+
+//! 一時ファイル(.skrnew)に書き込めなかったことを結果に足す
+static void AppendFileWriteError( CNativeW& cmemMessage, const std::wstring& strFullPath )
+{
+	const std::wstring file = strFullPath + L".skrnew";
+	CNativeW str(LS(STR_GREP_ERR_FILEWRITE));
+	str.Replace(L"%s", file.c_str());
+	cmemMessage.AppendNativeData( str );
+}
 
 /*!
 	Grep置換実行
@@ -2382,11 +2396,11 @@ int CGrepAgent::DoGrepReplaceFile(
 		return 0;
 	}
 	catch( const CError_WriteFileOpen& ){
-		std::wstring file = pszFullPath;
-		file += L".skrnew";
-		CNativeW str(LS(STR_GREP_ERR_FILEWRITE));
-		str.Replace(L"%s", file.c_str());
-		cmemMessage.AppendNativeData( str );
+		AppendFileWriteError( cmemMessage, pszFullPath );
+		return 0;
+	}
+	catch( const CError_FileWrite& ){
+		AppendFileWriteError( cmemMessage, pszFullPath );
 		return 0;
 	} // 例外処理終わり
 
