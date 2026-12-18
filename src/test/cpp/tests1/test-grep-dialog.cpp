@@ -1450,6 +1450,40 @@ TEST_F(GrepDialogTest, ReplaceRejectedOkKeepsBackupSetting)
 	EXPECT_THAT(after, IsTrue());
 }
 
+//! Grep 置換: 検索キーが空なら OK を受け付けない(Grep と違い、ファイル名の一覧にはしない)。ファイルも共有の設定も変えない
+TEST_F(GrepDialogTest, ReplaceRejectsEmptyKey)
+{
+	AddBasicFiles();
+	auto& search = GetDllShareData().m_Common.m_sSearch;
+	const bool saved = search.m_bGrepBackup;
+	search.m_bGrepBackup = false;
+
+	std::wstring shown;
+	auto pUser32 = static_cast<MockUser32*>(User32::getInstance());
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Invoke([&shown](HWND, LPCWSTR text, LPCWSTR, UINT, WORD) {
+		shown = text ? text : L"";
+		return IDOK;
+	}));
+	{
+		dialog::ModalDialogCloser closer(L"Grep置換", [this](HWND hDlg) {
+			SetConditions(hDlg, L"", L"a.txt");
+			SetText(hDlg, IDC_COMBO_TEXT2, L"REP");
+			Check(hDlg, IDC_CHK_PASTE, false);
+			Check(hDlg, IDC_CHK_BACKUP, true);
+			SendDlgCommand(hDlg, IDOK);
+			SendDlgCommand(hDlg, IDCANCEL);
+		});
+		FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+	}
+	const bool after = search.m_bGrepBackup;
+	search.m_bGrepBackup = saved;	// 後続のテストのために戻す
+
+	EXPECT_THAT(shown, Eq(std::wstring(LS(STR_DLGREPLC_REPSTR))));
+	EXPECT_THAT(after, IsFalse());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+	EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+}
+
 /*!
 	Grep 置換ダイアログは、出力のオプション 3 つ(ファイル毎最初のみ・ベースフォルダー表示・フォルダー毎に表示)を
 	共有メモリの値で始める。3 つを変えずに OK しても、共有メモリの値は変わらない(#2941)
