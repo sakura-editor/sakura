@@ -6,16 +6,27 @@
 */
 #include "pch.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <vector>
+
+#include "window/FakeEditWindow.hpp"
 
 #include "cmd/CViewCommander.h"
+#include "config/maxdata.h"
+#include "config/system_constants.h"
 #include "doc/logic/CDocLineMgr.h"
+#include "env/CTagJumpManager.h"
 #include "grep/GrepMessageFormat.h"
+#include "util/file.h"
+#include "util/os/MockKernel32.hpp"
+#include "util/sync/HandleHolder.hpp"
 
 namespace {
 
@@ -364,3 +375,328 @@ TEST_F(TagJumpTargetTest, NotFound)
 		EXPECT_THAT(static_cast<bool>(cmd::tagjump::GetTagJumpTarget(cDocLineMgr, CLogicInt(nLineY), false)), IsFalse());
 	}
 }
+
+namespace tagjump_test {
+
+using grep_test::Contains;
+using window_test::EditWindowTest;
+using window_test::FakeWindow;
+using window_test::LongPath;
+using window_test::OwnWindow;
+
+// ---------------------------------------------------------------------------
+// Grep の結果からのタグジャンプ
+// ---------------------------------------------------------------------------
+
+/*!
+	@brief タグジャンプのテスト
+
+	ジャンプ先のウィンドウは FakeWindow に代わりをさせる。
+	新しいウィンドウで開くときも、プロセスは起動しない。CreateProcessW をモックにして、起動を終えたことにする。
+*/
+struct GrepTagJumpTest : public EditWindowTest {
+	SShare_TagJump& history = GetDllShareData().m_sTagJump;
+	const int savedHistoryNum = history.m_TagJumpNum;
+	const int savedHistoryTop = history.m_TagJumpTop;
+
+	std::unique_ptr<FakeWindow> newWindow;	//!< 新しいプロセスが開いたウィンドウ
+	cxx::HandleHolder process;				//!< プロセスのハンドルの代わり
+	cxx::HandleHolder initEvent;			//!< 起動完了イベント
+	std::wstring commandLine;
+	DWORD creationFlags = 0;
+
+	void SetUp() override
+	{
+		EditWindowTest::SetUp();
+		history.m_TagJumpNum = 0;
+		history.m_TagJumpTop = 0;
+	}
+
+	void TearDown() override
+	{
+		newWindow.reset();
+		Kernel32::resetInstance();
+		history.m_TagJumpNum = savedHistoryNum;
+		history.m_TagJumpTop = savedHistoryTop;
+		EditWindowTest::TearDown();
+	}
+
+	//! 2 行 3 桁に一致が 1 つあるファイルを作り、そのパスを返す
+	std::wstring AddTarget() const
+	{
+		folder.AddFile(L"a.txt", "none\r\n  HIT\r\n");
+		return LongPath(folder.Path() / L"a.txt");
+	}
+
+	//! Grep を実行し、結果の行にカーソルを置いて、その位置を返す
+	CLogicPoint GrepAndSelectResult(std::wstring_view opt, int column = 0) const
+	{
+		const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" -GFOLDER="{}" -GOPT={})", folder.Path().native(), opt);
+		EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+
+		// 見出しを出さないので、検索キーを含むのは結果の行だけ
+		int resultLine = -1;
+		int y = 0;
+		for (auto pLine = pcEditDoc->m_cDocLineMgr.GetDocLineTop(); pLine; pLine = pLine->GetNextLine(), ++y) {
+			if (Contains(std::wstring_view(pLine->GetPtr(), size_t(int(pLine->GetLengthWithEOL()))), L"HIT")) {
+				resultLine = y;
+			}
+		}
+		EXPECT_THAT(resultLine, Ge(0));
+
+		const CLogicPoint pos(column, resultLine);
+		SetCaretPos(pos);
+		return pos;
+	}
+
+	//! カーソルの行からタグジャンプする
+	static bool Jump(bool bClose = false)
+	{
+		return pcEditWnd->GetActiveView().GetCommander().Command_TAGJUMP(bClose);
+	}
+
+	/*!
+		新しいウィンドウのプロセスの起動を代わる
+
+		呼び出し元は、起動した後に起動完了イベントを作って待つ。同じ名前のイベントを先にシグナルの状態で作っておくと、
+		呼び出し元はそれを開いて、すぐに「起動を終えた」とみなす。スレッドも待ち時間も要らない。
+
+		@param path 起動したウィンドウが開くファイル。空なら、ウィンドウを開かない
+	*/
+	void ExpectProcessStart(const std::wstring& path)
+	{
+		InstallKernel32([this, path](LPWSTR lpCommandLine, DWORD dwCreationFlags, LPPROCESS_INFORMATION pi) {
+			commandLine = lpCommandLine;
+			creationFlags = dwCreationFlags;
+
+			const auto threadId = ::GetCurrentThreadId();
+			const auto eventName = std::format(GSTR_EVENT_SAKURA_EP_INITIALIZED, threadId);
+			initEvent = ::CreateEventW(nullptr, TRUE, TRUE, eventName.c_str());
+			process = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+			if (!path.empty()) {
+				newWindow = std::make_unique<FakeWindow>(path);
+			}
+
+			// ハンドルは呼び出し元が閉じるので、複製を渡す
+			const auto hSelf = ::GetCurrentProcess();
+			pi->dwProcessId = ::GetCurrentProcessId();
+			pi->dwThreadId = threadId;
+			return ::DuplicateHandle(hSelf, process.get(), hSelf, &pi->hProcess, 0, FALSE, DUPLICATE_SAME_ACCESS)
+				&& ::DuplicateHandle(hSelf, process.get(), hSelf, &pi->hThread, 0, FALSE, DUPLICATE_SAME_ACCESS);
+		});
+	}
+
+	//! プロセスの起動が失敗するようにする
+	void ExpectProcessFailure()
+	{
+		InstallKernel32([](LPWSTR, DWORD, LPPROCESS_INFORMATION) { return false; });
+	}
+
+	//! ウィンドウを閉じる要求が出ていたら取り出す(pcEditWnd のビューは親が無いので、スレッドのメッセージになる)
+	static bool TakeCloseRequest()
+	{
+		MSG msg{};
+		const auto threadMessage = reinterpret_cast<HWND>(LONG_PTR(-1));
+		return ::PeekMessageW(&msg, threadMessage, MYWM_CLOSE, MYWM_CLOSE, PM_REMOVE) != FALSE;
+	}
+
+private:
+	//! CreateProcessW を 1 回だけ start に代わらせる。Grep には本物の API を使わせたいので、Grep の後に呼ぶ
+	template<class TStart>
+	static void InstallKernel32(TStart start)
+	{
+		Kernel32::setInstance<MockKernel32>();
+		auto& kernel32 = static_cast<MockKernel32&>(*Kernel32::getInstance());
+		EXPECT_CALL(kernel32, GetModuleFileNameW(_, _, _)).WillRepeatedly(::testing::DoDefault());
+		EXPECT_CALL(kernel32, FindResourceG(_, _, _)).WillRepeatedly(::testing::DoDefault());
+		EXPECT_CALL(kernel32, LoadResource(_, _)).WillRepeatedly(::testing::DoDefault());
+		EXPECT_CALL(kernel32, SizeofResource(_, _)).WillRepeatedly(::testing::DoDefault());
+		EXPECT_CALL(kernel32, LockResource(_)).WillRepeatedly(::testing::DoDefault());
+		EXPECT_CALL(kernel32, CreateProcessW(_, _, _, _, _, _, _, _, _, _))
+			.WillOnce([start](LPCWSTR, LPWSTR lpCommandLine, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD dwCreationFlags, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION pi) -> BOOL {
+				return start(lpCommandLine, dwCreationFlags, pi) ? TRUE : FALSE;
+			});
+	}
+};
+
+//! 開いているファイルなら、そのウィンドウのカーソルを一致の位置に移す(ノーマル・ファイル毎・ベースフォルダー表示)
+TEST_F(GrepTagJumpTest, JumpsToOpenedWindow)
+{
+	FakeWindow target(AddTarget());
+	for (const auto opt : { L"XH1", L"XH2", L"XH1B" }) {
+		ResetDocument();
+		target.ClearCaretPositions();
+		GrepAndSelectResult(opt);
+		EXPECT_THAT(Jump(), IsTrue()) << opt;
+		EXPECT_THAT(target.CaretPositions(), ::testing::ElementsAre(CLogicPoint(2, 1))) << opt;
+	}
+	EXPECT_THAT(TakeCloseRequest(), IsFalse());
+}
+
+//! 無題のウィンドウの結果の行(:HWND: のタグ)なら、ファイル名ではなく、ハンドルのウィンドウに移る
+TEST_F(GrepTagJumpTest, JumpsToWindowOfHwndTag)
+{
+	FakeWindow target(L"");
+	AddString(std::format(L":HWND:[{:08x}]無題1(3,2): x\r\n", reinterpret_cast<std::uintptr_t>(target.GetHwnd())));
+	SetCaretPos(CLogicPoint(0, 0));
+
+	EXPECT_THAT(Jump(), IsTrue());
+	EXPECT_THAT(target.CaretPositions(), ::testing::ElementsAre(CLogicPoint(1, 2)));
+}
+
+//! タグジャンプした後に「タグジャンプバック」をすると、結果のウィンドウの元の位置に戻る
+TEST_F(GrepTagJumpTest, JumpBackReturnsToOriginalPosition)
+{
+	FakeWindow target(AddTarget());
+	const auto resultPos = GrepAndSelectResult(L"XH1", 3);
+	OwnWindow own;
+
+	ASSERT_THAT(Jump(), IsTrue());
+	SetCaretPos(CLogicPoint(0, 0));
+	ASSERT_THAT(GetCaretPos(), Eq(CLogicPoint(0, 0)));
+
+	ExecEditorCommand(F_TAGJUMPBACK);
+	EXPECT_THAT(GetCaretPos(), Eq(resultPos));
+	EXPECT_THAT(history.m_TagJumpNum, Eq(0));
+}
+
+//! 自分のウィンドウが開いているファイルなら、自分のカーソルを移し、自分に移ったことを返す
+TEST_F(GrepTagJumpTest, JumpToSelf)
+{
+	const auto path = AddTarget();
+	AddString(L"111\r\n222\r\n333\r\n");
+	SetCaretPos(CLogicPoint(0, 0));
+	pcEditDoc->m_cDocFile.SetFilePath(path.c_str());
+	OwnWindow own;
+
+	bool jumpedToSelf = false;
+	EXPECT_THAT(pcEditWnd->GetActiveView().TagJumpSub(path.c_str(), CMyPoint(2, 3), false, false, &jumpedToSelf), IsTrue());
+	EXPECT_THAT(jumpedToSelf, IsTrue());
+	EXPECT_THAT(GetCaretPos(), Eq(CLogicPoint(1, 2)));
+}
+
+//! 行の指定が無ければカーソルを移さない。桁の指定だけが無ければ行の先頭に移す
+TEST_F(GrepTagJumpTest, PositionIsOptional)
+{
+	const auto path = AddTarget();
+	FakeWindow target(path);
+	auto& view = pcEditWnd->GetActiveView();
+
+	bool jumpedToSelf = true;
+	EXPECT_THAT(view.TagJumpSub(path.c_str(), CMyPoint(5, 0), false, false, &jumpedToSelf), IsTrue());
+	EXPECT_THAT(jumpedToSelf, IsFalse());
+	EXPECT_THAT(target.CaretPositions(), IsEmpty());
+
+	EXPECT_THAT(view.TagJumpSub(path.c_str(), CMyPoint(0, 3)), IsTrue());
+	EXPECT_THAT(target.CaretPositions(), ::testing::ElementsAre(CLogicPoint(0, 2)));
+}
+
+//! 設定ファイルからの相対パス(キーワードヘルプからのジャンプ)は、設定ファイルのフォルダーのファイルとして開く
+TEST_F(GrepTagJumpTest, RelativePathFromIniFolder)
+{
+	constexpr auto fileName = L"sakura_test_tagjump_relative.txt";
+	FakeWindow target(LongPath(GetIniFileName().replace_filename(fileName)));
+
+	EXPECT_THAT(pcEditWnd->GetActiveView().TagJumpSub(fileName, CMyPoint(1, 1), false, true), IsTrue());
+	EXPECT_THAT(target.CaretPositions(), ::testing::ElementsAre(CLogicPoint(0, 0)));
+}
+
+//! 開いていないファイルなら、一致の位置を渡して新しいウィンドウで開き、起動を待つ
+TEST_F(GrepTagJumpTest, OpensFileInNewWindow)
+{
+	const auto path = AddTarget();
+	GrepAndSelectResult(L"XH1");
+	ExpectProcessStart(path);
+
+	EXPECT_THAT(Jump(), IsTrue());
+	EXPECT_THAT(commandLine, ::testing::HasSubstr(path));
+	EXPECT_THAT(commandLine, ::testing::HasSubstr(L" -X=3"));
+	EXPECT_THAT(commandLine, ::testing::HasSubstr(L" -Y=2"));
+	// 止めた状態で起動するのは、起動を待つときだけ
+	EXPECT_THAT(creationFlags & CREATE_SUSPENDED, Ne(0u));
+	// 位置はコマンドラインで渡したので、メッセージでは移さない
+	ASSERT_THAT(newWindow, NotNull());
+	EXPECT_THAT(newWindow->CaretPositions(), IsEmpty());
+}
+
+//! 新しいウィンドウのプロセスを起動できなければ、メッセージを出して失敗にする
+TEST_F(GrepTagJumpTest, FailsWhenProcessDoesNotStart)
+{
+	AddTarget();
+	GrepAndSelectResult(L"XH1");
+	ExpectProcessFailure();
+	EXPECT_CALL(*user32, MessageBoxExW(_, _, _, _, _)).WillOnce(Return(IDOK));
+
+	EXPECT_THAT(Jump(true), IsFalse());
+	EXPECT_THAT(TakeCloseRequest(), IsFalse());
+}
+
+//! プロセスは起動したが、ファイルを開いたウィンドウが無ければ失敗にし、元のウィンドウは閉じない
+TEST_F(GrepTagJumpTest, FailsWhenFileIsNotOpened)
+{
+	AddTarget();
+	GrepAndSelectResult(L"XH1");
+	ExpectProcessStart(L"");
+
+	EXPECT_THAT(Jump(true), IsFalse());
+	EXPECT_THAT(TakeCloseRequest(), IsFalse());
+}
+
+//! 「閉じてタグジャンプ」は、移った後に元のウィンドウを閉じる要求を出す
+TEST_F(GrepTagJumpTest, CloseAfterJump)
+{
+	FakeWindow target(AddTarget());
+	GrepAndSelectResult(L"XH1");
+
+	EXPECT_THAT(Jump(true), IsTrue());
+	EXPECT_THAT(target.CaretPositions(), ::testing::ElementsAre(CLogicPoint(2, 1)));
+	EXPECT_THAT(TakeCloseRequest(), IsTrue());
+}
+
+//! タグジャンプをしていなければ、「タグジャンプバック」は何もしない
+TEST_F(GrepTagJumpTest, JumpBackWithoutHistory)
+{
+	AddString(L"111\r\n222\r\n");
+	OwnWindow own;
+	SetCaretPos(CLogicPoint(1, 1));
+
+	ExecEditorCommand(F_TAGJUMPBACK);
+	EXPECT_THAT(GetCaretPos(), Eq(CLogicPoint(1, 1)));
+	EXPECT_THAT(history.m_TagJumpNum, Eq(0));
+}
+
+//! 元のウィンドウが閉じられていたら、どこにも移らない。その記録は使い終わる
+TEST_F(GrepTagJumpTest, JumpBackToClosedWindow)
+{
+	FakeWindow other(L"");
+	TagJump tagJump{};
+	{
+		const FakeWindow closed(L"");
+		tagJump.hwndReferer = closed.GetHwnd();
+	}
+	CTagJumpManager().PushTagJump(&tagJump);
+
+	ExecEditorCommand(F_TAGJUMPBACK);
+	EXPECT_THAT(other.CaretPositions(), IsEmpty());
+	EXPECT_THAT(history.m_TagJumpNum, Eq(0));
+}
+
+//! 記録が上限を超えたら、古いものから捨てる。取り出す順は新しいものから
+TEST_F(GrepTagJumpTest, HistoryKeepsLatest)
+{
+	CTagJumpManager manager;
+	TagJump tagJump{};
+	for (int i = 0; i <= MAX_TAGJUMPNUM; ++i) {
+		tagJump.point = CLogicPoint(i, 0);
+		manager.PushTagJump(&tagJump);
+	}
+	EXPECT_THAT(history.m_TagJumpNum, Eq(int(MAX_TAGJUMPNUM)));
+
+	for (int i = MAX_TAGJUMPNUM; 0 < i; --i) {
+		ASSERT_THAT(manager.PopTagJump(&tagJump), IsTrue()) << i;
+		ASSERT_THAT(tagJump.point, Eq(CLogicPoint(i, 0))) << i;
+	}
+	EXPECT_THAT(manager.PopTagJump(&tagJump), IsFalse());
+}
+
+} // namespace tagjump_test
