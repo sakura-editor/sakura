@@ -1065,7 +1065,7 @@ bool CControlTray::OpenNewEditor(
 	HWND				hWndParent,			//!< [in] 親ウィンドウハンドル．エラーメッセージ表示用
 	const SLoadInfo&	sLoadInfo,			//!< [in]
 	const WCHAR*		szCmdLineOption,	//!< [in] 追加のコマンドラインオプション
-	bool				sync,				//!< [in] trueなら新規エディタの起動まで待機する
+	bool				sync,				//!< [in] trueなら新規エディタの起動まで待機する。Grepなら、Grepが終わるまで待機する
 	const WCHAR*		pszCurDir,			//!< [in] 新規エディタのカレントディレクトリ(NULL可)
 	bool				bNewWindow			//!< [in] 新規エディタを新しいウインドウで開く
 )
@@ -1081,6 +1081,10 @@ bool CControlTray::OpenNewEditor(
 		OkMessage( nullptr, LS(STR_MAXWINDOW), MAX_EDITWINDOWS );
 		return false;
 	}
+
+	// 呼び出し元が同期を求めたときだけ、Grep が終わるまで待つ。
+	// (タブまとめとレスポンスファイルで同期にするのは、起動を待つため。Grep の終わりは待たない)
+	const bool waitGrepCompleted = sync;
 
 	// タブまとめモードかどうか
 	const auto isTabMatome =
@@ -1207,7 +1211,9 @@ bool CControlTray::OpenNewEditor(
 		const auto ep = cxx::ProcessHolder::CreateEditorProcess(
 			commandArgs,
 			pszCurDir ? std::make_optional<std::filesystem::path>(pszCurDir) : std::nullopt,
-			sync
+			sync,
+			std::nullopt,
+			waitGrepCompleted
 		);
 
 		bRet = true;

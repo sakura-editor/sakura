@@ -309,12 +309,11 @@ TEST_P(GrepNewWindowCommandTest, MacroReturnsAtOnceWhenNotGrouped)
 }
 
 /*!
-	【現状の制限】グループ化オン: 起動の完了に加えて、Grep の終わりまで待つ(#3028)
+	グループ化オン: 起動の完了は待つ。Grep の終わりは、グループ化オフと同じく待たない(#3028)
 
-	グループ化オフと同じく、Grep の終わりは待たないのが正しい。起動の完了を待つのは変えない。
-	#3028 を直したら、ReturnedBeforeGrepEnd() の期待値を IsTrue() に変える。
+	起動の完了を待つのは、起動したプロセスが立ち上がるまで、タイトルバーをアクティブに保つため。
 */
-TEST_P(GrepNewWindowCommandTest, MacroWaitsForGrepEndWhenGrouped)
+TEST_P(GrepNewWindowCommandTest, MacroWaitsOnlyForStartupWhenGrouped)
 {
 	SetGrouping(true);
 
@@ -322,7 +321,7 @@ TEST_P(GrepNewWindowCommandTest, MacroWaitsForGrepEndWhenGrouped)
 	EXPECT_THAT(RunWith(ep, [this] { return RunMacro(GetParam()); }), IsTrue());
 
 	EXPECT_THAT(ep.WaitedForStartup(), IsTrue());
-	EXPECT_THAT(ep.ReturnedBeforeGrepEnd(), IsFalse());
+	EXPECT_THAT(ep.ReturnedBeforeGrepEnd(), IsTrue());
 	ExpectGrepConditions(ep.CommandLine(), GetParam());
 }
 
@@ -370,12 +369,11 @@ TEST_P(GrepNewWindowCommandTest, CommandOpensNewWindowWhenModified)
 }
 
 /*!
-	【現状の制限】グループ化オン: マクロと同じく、Grep の終わりまで待つ(#3028)
+	グループ化オン: マクロと同じく、起動の完了は待ち、Grep の終わりは待たない(#3028)
 
 	「新しいウィンドウで開く」もオンにして、新しいグループの番号が渡ることも確かめる。
-	#3028 を直したら、ReturnedBeforeGrepEnd() の期待値を IsTrue() に変える。
 */
-TEST_P(GrepNewWindowCommandTest, CommandWaitsForGrepEndWhenGrouped)
+TEST_P(GrepNewWindowCommandTest, CommandWaitsOnlyForStartupWhenGrouped)
 {
 	SetGrouping(true);
 	GetDllShareData().m_Common.m_sTabBar.m_bNewWindow = TRUE;
@@ -384,7 +382,7 @@ TEST_P(GrepNewWindowCommandTest, CommandWaitsForGrepEndWhenGrouped)
 	RunWith(ep, [this] { return RunCommand(GetParam()); });
 
 	EXPECT_THAT(ep.WaitedForStartup(), IsTrue());
-	EXPECT_THAT(ep.ReturnedBeforeGrepEnd(), IsFalse());
+	EXPECT_THAT(ep.ReturnedBeforeGrepEnd(), IsTrue());
 	EXPECT_THAT(ep.CommandLine(), ::testing::HasSubstr(L" -GROUP="));
 }
 

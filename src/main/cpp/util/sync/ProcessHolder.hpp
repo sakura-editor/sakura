@@ -36,7 +36,8 @@ public:
 		std::vector<std::wstring>& args,
 		const std::optional<std::filesystem::path>& optWorkingDir = std::nullopt,
 		bool sync = true,
-		const std::optional<std::wstring_view>& optProfileName = std::nullopt
+		const std::optional<std::wstring_view>& optProfileName = std::nullopt,
+		bool waitGrepCompleted = true
 	);
 
 	static Me CreateProcessW(
