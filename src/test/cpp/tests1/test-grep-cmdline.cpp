@@ -2028,6 +2028,42 @@ TEST_F(GrepReplaceDetailTest, SubFoldersWithBackup)
 	EXPECT_THAT(folder.Exists(LR"(sub\deep\c.txt.skrold)"), IsFalse());
 }
 
+//! 同じフォルダーを 2 回指定しても、ファイルは 1 回だけ置換し、バックアップに置換前の内容が残る。作ったバックアップも置換しない
+TEST_F(GrepReplaceDetailTest, SameFolderTwiceReplacesOnce)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	const auto path = folder.Path().native();
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.*" -GFOLDER="{}\;{}" -GOPT=XO -GREPR="HIT!")", path, path);
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT\r\n"));
+	EXPECT_THAT(folder.Exists(L"a.txt.skrold.skrold"), IsFalse());
+}
+
+//! フォルダーとそのサブフォルダーを指定しても(S: サブフォルダーも検索)、サブフォルダーのファイルは 1 回だけ置換する
+TEST_F(GrepReplaceDetailTest, NestedFoldersReplaceOnce)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	folder.AddFile(LR"(sub\b.txt)", "HIT\r\n");
+	const auto path = folder.Path().native();
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" -GFOLDER="{};{}\sub" -GOPT=XSO -GREPR="HIT!")", path, path);
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(2u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(LR"(sub\b.txt)"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(LR"(sub\b.txt.skrold)"), Eq("HIT\r\n"));
+}
+
+//! 同じファイルが違う書き方のパス(sub1\..\a.txt と sub2\..\a.txt)で見つかっても、1 回だけ置換する
+TEST_F(GrepReplaceDetailTest, ParentFolderKeyReplacesOnce)
+{
+	folder.AddFile(LR"(top\a.txt)", "HIT\r\n");
+	folder.AddFolder(LR"(top\sub1)");
+	folder.AddFolder(LR"(top\sub2)");
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="..\a.txt" -GFOLDER="{}\top" -GOPT=XS -GREPR="HIT!")", folder.Path().native());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(LR"(top\a.txt)"), Eq("HIT!\r\n"));
+}
+
 //! 文字コード固定の UTF-16LE(BOM なし): BOM を付けずに書き戻す
 TEST_F(GrepReplaceDetailTest, Utf16WithoutBom)
 {

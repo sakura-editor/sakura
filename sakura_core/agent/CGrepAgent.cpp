@@ -836,6 +836,7 @@ DWORD CGrepAgent::DoGrep(
 	}
 
 	this->m_bGrepRunning = true;
+	m_replacedFiles.clear();
 
 	int			nHitCount = 0;
 	//	Jun. 27, 2001 genta	正規表現ライブラリの差し替え
@@ -1464,11 +1465,22 @@ int CGrepAgent::DoGrepTargetFile(
 	/* ファイル内の検索 */
 	const SGrepFilePath path{ lpFileName, currentFile.c_str(), folder.pszBasePath, folder.pszFolder, pszRelPath };
 	if( sGrepOption.bGrepReplace ){
+		// フォルダーを重ねて指定したときなどは、同じファイルが何度も見つかる。
+		// もう一度置換すると、置換後の内容を置換し、バックアップの置換前の内容も失うので、1 回の Grep で 1 回だけ置換する
+		const std::wstring strNormalPath = std::filesystem::path( currentFile ).lexically_normal().wstring();
+		if( m_replacedFiles.contains( strNormalPath ) ){
+			return 0;
+		}
 		const int nHitCountBefore = *out.pnHitCount;
 		const int nRet = DoGrepReplaceFile( cond, pRegexp, out, path );
 		if( nRet <= 0 ){
 			// 書き換えなかったファイル(中断・失敗)の一致は、置換した数に入れない
 			*out.pnHitCount = nHitCountBefore;
+			return nRet;
+		}
+		m_replacedFiles.insert( strNormalPath );
+		if( sGrepOption.bGrepBackup ){
+			m_replacedFiles.insert( strNormalPath + L".skrold" );	// 今作ったバックアップ
 		}
 		return nRet;
 	}

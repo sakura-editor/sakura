@@ -17,7 +17,9 @@
 #include <mutex>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <thread>
 #include "doc/CDocListener.h"
@@ -409,6 +411,16 @@ private:
 	);
 
 	ULONGLONG m_lastAddTailTime = 0;	// AppendResult() を呼び出した時間
+
+	//! パスを、大文字・小文字を区別せずに比べる
+	struct SPathLess {
+		using is_transparent = void;
+		bool operator()( std::wstring_view lhs, std::wstring_view rhs ) const noexcept
+		{
+			return CSTR_LESS_THAN == ::CompareStringOrdinal( lhs.data(), int( lhs.length() ), rhs.data(), int( rhs.length() ), TRUE );
+		}
+	};
+	std::set<std::wstring, SPathLess>	m_replacedFiles;	//!< 今の Grep 置換で書き換えたファイルと、作ったバックアップのフルパス
 
 public: //$$ 仮
 	bool	m_bGrepMode = false;		//!< Grepモードか
