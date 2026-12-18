@@ -49,13 +49,15 @@ BOOL CALLBACK EnumEditorWindowProc(
  * @param[in] optProfileName プロファイル名
  * @param[in] args コマンドライン引数
  * @param[in] sync 同期起動するかどうか
+ * @param[in] waitGrepCompleted 同期起動で Grep のとき、Grep が終わるまで待つかどうか
  * @return 起動したプロセスオブジェクト
  */
 /* static */ EditorProcessHolder ProcessHolder::CreateEditorProcess(
 	std::vector<std::wstring>& args,
 	const std::optional<std::filesystem::path>& optWorkingDir,
 	bool sync,
-	const std::optional<std::wstring_view>& optProfileName
+	const std::optional<std::wstring_view>& optProfileName,
+	bool waitGrepCompleted
 )
 {
 	// スタートアップ情報（入力用構造体なので値を入れる）
@@ -77,7 +79,8 @@ BOOL CALLBACK EnumEditorWindowProc(
 
 	if (!sync) return EditorProcessHolder{ ep.release(), ep.dwProcessId, ep.dwThreadId, HWND(nullptr) };
 
-	const bool isGrepMode = std::ranges::any_of(args, [] (std::wstring_view opt) {
+	// Grep の終わりを待たないときは、Grep 完了イベントを作らない(起動の完了だけを待つ)
+	const bool isGrepMode = waitGrepCompleted && std::ranges::any_of(args, [] (std::wstring_view opt) {
 		return cxx::iequals(opt, L"-GREPMODE")
 			|| cxx::iequals(opt, L"-GREPDLG");
 	});
