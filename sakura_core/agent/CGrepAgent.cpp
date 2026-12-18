@@ -886,19 +886,11 @@ DWORD CGrepAgent::DoGrep(
 	CNativeW cmemReplace;
 	if( gi.bGrepReplace ){
 		if( gi.bGrepPaste ){
-			// 矩形・ラインモード貼り付けは未サポート
-			bool bColmnSelect;
-			bool bLineSelect = false;
-			if( !pcViewDst->MyGetClipboardData( cmemReplace, &bColmnSelect, GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste? &bLineSelect: nullptr ) ){
+			// 行データ(行コピー)・矩形選択のデータには対応しない。どちらも普通のテキストとして置換する
+			if( !pcViewDst->MyGetClipboardData( cmemReplace ) ){
 				cRestorer.Restore();
 				ErrorMessage( pcViewDst->m_hwndParent, LS(STR_DLGREPLC_CLIPBOARD) );
 				return 0;
-			}
-			if( bLineSelect ){
-				int len = cmemReplace.GetStringLength();
-				if( cmemReplace[len - 1] != WCODE::CR && cmemReplace[len - 1] != WCODE::LF ){
-					cmemReplace.AppendString(pcViewDst->GetDocument()->m_cDocEditor.GetNewLineCode().GetValue2());
-				}
 			}
 			if( GetDllShareData().m_Common.m_sEdit.m_bConvertEOLPaste ){
 				CLogicInt len = cmemReplace.GetStringLength();
