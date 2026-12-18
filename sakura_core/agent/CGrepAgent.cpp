@@ -726,17 +726,24 @@ static bool AllFoldersExist( const std::vector<std::wstring>& vPaths )
 	} );
 }
 
-int GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WCHAR* pszWindowPath, const WCHAR* pszFile)
+//! Grep の対象ファイルの指定を、編集中のテキスト(:HWND:)の指定として読んだ結果
+enum class EGrepHwndTarget {
+	NotHwnd,	//!< :HWND: の指定ではない(ファイルを検索する)
+	Invalid,	//!< :HWND: の指定だが、対象のウィンドウが無い
+	Valid,		//!< :HWND: の指定で、対象のウィンドウがある
+};
+
+EGrepHwndTarget GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WCHAR* pszWindowPath, const WCHAR* pszFile)
 {
 	hWndTarget = nullptr;	//out引数をクリアする
 
 	constexpr auto& szTargetPrefix = L":HWND:";
 	constexpr auto cchTargetPrefix = int(std::size(szTargetPrefix)) - 1;
 	if( 0 != wcsncmp(pszFile, szTargetPrefix, cchTargetPrefix) ){
-		return 0; // ハンドルGrepではない
+		return EGrepHwndTarget::NotHwnd; // ハンドルGrepではない
 	}
 	if( 0 >= ::swscanf_s(pszFile + cchTargetPrefix, L"%zx", (size_t*)&hWndTarget) || !IsSakuraMainWindow(hWndTarget) ){
-		return -1; // ハンドルを読み取れなかった、または、対象ウインドウハンドルが存在しない
+		return EGrepHwndTarget::Invalid; // ハンドルを読み取れなかった、または、対象ウインドウハンドルが存在しない
 	}
 	if( pmemTitle ){
 		const wchar_t* p = L"Window:[";
@@ -751,7 +758,7 @@ int GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WC
 		editInfo->m_bIsModified = false;
 		const EditNode* node = CAppNodeManager::getInstance()->GetEditNode(hWndTarget);
 		if( nullptr == node ){
-			return -1; // 編集ウィンドウの一覧に無い(起動中・終了中のウィンドウなど)
+			return EGrepHwndTarget::Invalid; // 編集ウィンドウの一覧に無い(起動中・終了中のウィンドウなど)
 		}
 		WCHAR* pszTagName = szTitle;
 		if( editInfo->m_bIsGrep ){
@@ -778,26 +785,26 @@ int GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WC
 	if( pmemTitle ){
 		pmemTitle->AppendString(L"]");
 	}
-	return 1;
+	return EGrepHwndTarget::Valid;
 }
 
 
 /*!
 	@brief 編集中のテキスト(:HWND:)の Grep を始められないときの、エラーの文言を返す
 
-	@param[in]	nHwndRet		GetHwndTitle() の戻り値
+	@param[in]	eHwndTarget		GetHwndTitle() の戻り値
 	@param[in]	bGrepReplace	Grep 置換か
 	@return エラーの文言(改行は付かない)。始められるとき・:HWND: の指定でないときは nullptr
 */
-static const wchar_t* GetHwndTargetError( int nHwndRet, bool bGrepReplace )
+static const wchar_t* GetHwndTargetError( EGrepHwndTarget eHwndTarget, bool bGrepReplace )
 {
-	if( -1 == nHwndRet ){
+	if( EGrepHwndTarget::Invalid == eHwndTarget ){
 		return L"HWND handle error.";
 	}
 	// Grep 置換ダイアログと同じく、編集中のテキストの Grep 置換は受け付けない。
 	// 編集中のテキストは書き換えないので、検索だけをして「置換しました」と出すことになるため
-	if( 1 == nHwndRet && bGrepReplace ){
-		return LS(STR_DLGGREP_THISDOC_ERROR);
+	if( EGrepHwndTarget::Valid == eHwndTarget && bGrepReplace ){
+		return LS(STR_DLGGREP_THISDOC_ERROR);	//L"対象ファイルに:HWND:は入力できません"
 	}
 	return nullptr;
 }
@@ -1056,8 +1063,8 @@ DWORD CGrepAgent::DoGrep(
 	WCHAR szWindowName[_MAX_PATH];
 	WCHAR szWindowPath[_MAX_PATH];
 	{
-		int nHwndRet = GetHwndTitle(hWndTarget, &cmemWork, szWindowName, szWindowPath, gi.cmGrepFile.GetStringPtr());
-		if( const wchar_t* pszHwndError = GetHwndTargetError( nHwndRet, gi.bGrepReplace ) ){
+		const auto eHwndTarget = GetHwndTitle(hWndTarget, &cmemWork, szWindowName, szWindowPath, gi.cmGrepFile.GetStringPtr());
+		if( const wchar_t* pszHwndError = GetHwndTargetError( eHwndTarget, gi.bGrepReplace ) ){
 			cmemMessage.AppendString( pszHwndError );
 			cmemMessage.AppendString( L"\r\n" );
 			// Grep は始まらないので、エラーの行を足しても、文書の変更の有無は足す前のままにする
@@ -1068,7 +1075,7 @@ DWORD CGrepAgent::DoGrep(
 			cRestorer.Restore();
 			pcViewDst->m_pcEditDoc->m_cDocEditor.SetModified( bModified, true );
 			return 0;
-		}else if( 0 == nHwndRet ){
+		}else if( EGrepHwndTarget::NotHwnd == eHwndTarget ){
 			{
 				// 解析済みのファイルパターン配列を取得する
 				const auto& vecSearchFileKeys = cGrepEnumKeys.m_vecSearchFileKeys;
