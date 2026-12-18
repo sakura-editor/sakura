@@ -182,3 +182,8 @@ pre.code {
 	border:inset #c0c0c0;
 	padding:0.5em;
 }
+
+table.f tr > td:first-child {
+	text-align: right;
+	width: 30px;
+}

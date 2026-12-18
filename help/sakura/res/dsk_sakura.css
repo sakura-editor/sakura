@@ -62,6 +62,16 @@ TH {
 TD {
 	BORDER-RIGHT: #666 1px solid; PADDING-RIGHT: 0.5em; BORDER-TOP: #666 1px solid; PADDING-LEFT: 0.5em; PADDING-BOTTOM: 0.1em; BORDER-LEFT: #666 1px solid; PADDING-TOP: 0.1em; BORDER-BOTTOM: #666 1px solid
 }
+.compact-table {
+	border: 1px solid #111;
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+.compact-table TH,
+.compact-table TD {
+	border: 1px solid #111;
+	padding: 0;
+}
 P {
 	LINE-HEIGHT: 1.4
 }
