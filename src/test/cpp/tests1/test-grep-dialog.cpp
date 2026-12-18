@@ -9,12 +9,14 @@
 
 #include "dlg/CDlgGrep.h"
 #include "dlg/CDlgGrepReplace.h"
+#include "util/os/MockOle32.hpp"	// 行コピーを OleGetClipboard() のモックで渡す
 #include "func/Funccode.h"
 #include "env/DLLSHAREDATA.h"
 #include "util/os/MockUser32.hpp"
 
 #include "config/app_constants.h"
 
+#include <algorithm>
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
@@ -749,6 +751,102 @@ TEST_F(GrepDialogTest, ReplacePasteWithEmptyClipboard)
 
 	EXPECT_THAT(shown, Eq(std::wstring(LS(STR_DLGREPLC_CLIPBOARD))));
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+}
+
+/*!
+	@brief Grep 置換ダイアログの「クリップボードから貼り付け」で、行コピーを受け付けるかのテスト
+
+	行コピーは、OleGetClipboard() をモックにして、行コピーの印(MSDEVLineSelect など)を付けたデータで渡す。
+	貼り付けられるかの判定(CClipboard::HasValidData())は実際のクリップボードを見るので、実際のクリップボードには同じ中身を普通のテキストで置く。
+	共通設定の「ラインモード貼り付けを可能にする」は、テストごとに決めて、終わったら戻す。
+*/
+struct GrepDialogLineCopyTest : public GrepDialogTest {
+	CommonSetting_Edit& edit = GetDllShareData().m_Common.m_sEdit;
+	const bool savedLineModePaste = edit.m_bEnableLineModePaste;
+
+	void TearDown() override
+	{
+		Ole32::resetInstance();
+		edit.m_bEnableLineModePaste = savedLineModePaste;
+		GrepDialogTest::TearDown();
+	}
+
+	//! クリップボードに、行コピーの印を付けた text を置く
+	static void SetLineCopy(std::wstring_view text)
+	{
+		// 実際のクリップボードには、普通のテキストを置く
+		ASSERT_THAT(::OpenClipboard(pcEditWnd->GetHwnd()), IsTrue());
+		::EmptyClipboard();
+		HGLOBAL hGlobal = ::GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t));
+		auto p = static_cast<wchar_t*>(::GlobalLock(hGlobal));
+		std::copy_n(text.data(), text.size(), p);
+		p[text.size()] = L'\0';
+		::GlobalUnlock(hGlobal);
+		::SetClipboardData(CF_UNICODETEXT, hGlobal);
+		::CloseClipboard();
+
+		// 中身を読む所(ダイアログの判定と Grep 置換)には、行コピーの印を付けたデータを渡す
+		Ole32::setInstance<MockOle32>();
+		auto pOle32 = static_cast<MockOle32*>(Ole32::getInstance());
+		EXPECT_CALL(*pOle32, OleGetClipboard(_))
+			.WillRepeatedly([clip = std::wstring(text)](LPDATAOBJECT* ppDataObject) {
+				const auto data = CDataObject::make_instance(clip, false, true);
+				*ppDataObject = data;
+				data->AddRef();	// 受け取った側が Release する
+				return S_OK;
+			});
+	}
+};
+
+//! ラインモード貼り付けが可能なら、行コピーでは OK を受け付けず、「クリップボードから貼り付け」を外す。ファイルは変えない
+TEST_F(GrepDialogLineCopyTest, RejectsLineCopy)
+{
+	AddBasicFiles();
+	edit.m_bEnableLineModePaste = true;
+	SetLineCopy(L"Z");
+
+	std::wstring shown;
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Invoke([&shown](HWND, LPCWSTR text, LPCWSTR, UINT, WORD) {
+		shown = text ? text : L"";
+		return IDOK;
+	}));
+
+	// 行コピーだと OK は受け付けられない(ダイアログは閉じない)ので、キャンセルで閉じる
+	bool pasteChecked = true;
+	dialog::ModalDialogCloser closer(L"Grep置換", [this, &pasteChecked](HWND hDlg) {
+		SetConditions(hDlg, L"HIT", L"a.txt");
+		SetText(hDlg, IDC_COMBO_TEXT2, L"unused");
+		Check(hDlg, IDC_CHK_PASTE, true);
+		Check(hDlg, IDC_CHK_BACKUP, false);
+		SendDlgCommand(hDlg, IDOK);
+		pasteChecked = ::IsDlgButtonChecked(hDlg, IDC_CHK_PASTE) == BST_CHECKED;
+		SendDlgCommand(hDlg, IDCANCEL);
+	});
+	FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+
+	EXPECT_THAT(shown, Eq(std::wstring(LS(STR_GREP_PASTE_LINECOPY))));
+	EXPECT_THAT(pasteChecked, IsFalse());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+}
+
+//! ラインモード貼り付けが可能でなければ、行コピーも普通のテキストとして置換する
+TEST_F(GrepDialogLineCopyTest, AcceptsLineCopyWhenLineModeDisabled)
+{
+	AddBasicFiles();
+	edit.m_bEnableLineModePaste = false;
+	SetLineCopy(L"Z");
+
+	dialog::ModalDialogCloser closer(L"Grep置換", [this](HWND hDlg) {
+		SetConditions(hDlg, L"HIT", L"a.txt");
+		SetText(hDlg, IDC_COMBO_TEXT2, L"unused");
+		Check(hDlg, IDC_CHK_PASTE, true);
+		Check(hDlg, IDC_CHK_BACKUP, false);
+		SendDlgCommand(hDlg, IDOK);
+	});
+	FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("Z x Z\r\nnone\r\nZ\r\n"));
 }
 
 //! Grep 置換: 自動判別で UTF-16(BOM 付き)のファイルを置換しても文字コードが保たれる

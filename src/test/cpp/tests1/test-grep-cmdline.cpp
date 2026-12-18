@@ -1892,7 +1892,7 @@ TEST_F(GrepReplaceDetailTest, PasteRegexLineEndKeepsEol)
 	クリップボードは OleGetClipboard() をモックにして、行コピーの印の有無を選んで渡す。
 	共通設定の 2 つ(ラインモード貼り付けを可能にする・改行コードを変換して貼り付ける)は、テストごとに決めて、終わったら戻す。
 	文書の改行コードは既定の CRLF。
-	ラインモード貼り付けが可能なときの行コピーの扱いは、置換の「すべて置換」と違うので、決まってからテストを足す。
+	Grep置換は行データに対応しないので、ラインモード貼り付けが可能でも、行コピーは普通のテキストとして置換する。
 */
 struct GrepReplacePasteModeTest : public GrepReplaceDetailTest {
 	CommonSetting_Edit& edit = GetDllShareData().m_Common.m_sEdit;
@@ -1945,12 +1945,36 @@ TEST_F(GrepReplacePasteModeTest, LineModeDisabled)
 	EXPECT_THAT(ReplaceByClipboard(), Eq("aZb\r\n"));
 }
 
+//! ラインモード貼り付けが可能でも、行コピーは普通のテキストとして置換する(改行コードを足さない)
+TEST_F(GrepReplacePasteModeTest, LineModeEnabledPastesAsText)
+{
+	SetPasteMode(true, false);
+	SetClipboardData(L"Z", true);
+	EXPECT_THAT(ReplaceByClipboard(), Eq("aZb\r\n"));
+}
+
+//! 行コピーの中身が改行で終わっていれば、その改行もそのまま置換する
+TEST_F(GrepReplacePasteModeTest, LineModeKeepsTrailingEol)
+{
+	SetPasteMode(true, false);
+	SetClipboardData(L"Z\n", true);
+	EXPECT_THAT(ReplaceByClipboard(), Eq("aZ\nb\r\n"));
+}
+
 //! 改行コードを変換して貼り付けるなら、中身の改行コード(LF・CR)を文書の改行コードにする
 TEST_F(GrepReplacePasteModeTest, ConvertsEol)
 {
 	SetPasteMode(false, true);
 	SetClipboardData(L"Y\nZ\rW", false);
 	EXPECT_THAT(ReplaceByClipboard(), Eq("aY\r\nZ\r\nWb\r\n"));
+}
+
+//! 両方がオンでも、行コピーには改行コードを足さず、中身の改行コードだけを変換する
+TEST_F(GrepReplacePasteModeTest, LineModeAndConvertEol)
+{
+	SetPasteMode(true, true);
+	SetClipboardData(L"Y\nZ", true);
+	EXPECT_THAT(ReplaceByClipboard(), Eq("aY\r\nZb\r\n"));
 }
 
 //! F(ファイル毎最初のみ): 結果に出すのは最初の 1 件だけで、置換はすべて行い、置換した数を返す

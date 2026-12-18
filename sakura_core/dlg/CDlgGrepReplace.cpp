@@ -157,6 +157,26 @@ BOOL CDlgGrepReplace::OnDestroy()
 	return CDlgGrep::OnDestroy();
 }
 
+namespace {
+
+/*!
+	クリップボードの中身が、ラインモードで貼り付ける行コピーかを返す
+
+	Grep置換の貼り付けは行データに対応しないので、ダイアログで受け付けない。
+	ラインモード貼り付けを可能にしていなければ、行コピーも普通のテキストとして貼り付けるので false を返す。
+*/
+bool IsLineModeClipboard( const CEditView& cEditView )
+{
+	if( !GetDllShareData().m_Common.m_sEdit.m_bEnableLineModePaste ){
+		return false;
+	}
+	CNativeW cmemClip;
+	bool bLineSelect = false;
+	return cEditView.MyGetClipboardData( cmemClip, nullptr, &bLineSelect ) && bLineSelect;
+}
+
+} // namespace
+
 BOOL CDlgGrepReplace::OnBnClicked( int wID )
 {
 	switch( wID ){
@@ -168,11 +188,17 @@ BOOL CDlgGrepReplace::OnBnClicked( int wID )
 		{
 			bool bStop = false;
 			CEditView* pcEditView = (CEditView*)m_lParam;
-			if( ::IsDlgButtonChecked( GetHwnd(), IDC_CHK_PASTE ) &&
-				!pcEditView->m_pcEditDoc->m_cDocEditor.IsEnablePaste() ){
-				OkMessage( GetHwnd(), LS(STR_DLGREPLC_CLIPBOARD) );
-				::CheckDlgButton( GetHwnd(), IDC_CHK_PASTE, FALSE );
-				bStop = true;
+			if( ::IsDlgButtonChecked( GetHwnd(), IDC_CHK_PASTE ) ){
+				if( !pcEditView->m_pcEditDoc->m_cDocEditor.IsEnablePaste() ){
+					OkMessage( GetHwnd(), LS(STR_DLGREPLC_CLIPBOARD) );
+					bStop = true;
+				}else if( IsLineModeClipboard( *pcEditView ) ){
+					OkMessage( GetHwnd(), LS(STR_GREP_PASTE_LINECOPY) );
+					bStop = true;
+				}
+				if( bStop ){
+					::CheckDlgButton( GetHwnd(), IDC_CHK_PASTE, FALSE );
+				}
 			}
 			::DlgItem_Enable( GetHwnd(), IDC_COMBO_TEXT2, !IsDlgButtonCheckedBool( GetHwnd(), IDC_CHK_PASTE ) );
 			if( wID == IDOK && bStop ){
