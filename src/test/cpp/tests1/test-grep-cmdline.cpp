@@ -22,6 +22,8 @@
 #include "config/system_constants.h"
 #include "util/os/MockOle32.hpp"
 #include "util/os/MockUser32.hpp"
+#include "extmodule/CBregexp.h"
+#include "TExtModule.hpp"	// 正規表現ライブラリを読み込めない CBregexp を作る
 
 #include <algorithm>
 #include <cstdint>
@@ -1884,6 +1886,73 @@ TEST_F(GrepReplaceDetailTest, PasteRegexLineEndKeepsEol)
 	EXPECT_THAT(folder.ReadFile(L"p.txt"), Eq("HITZ\r\nxZ\r\n"));
 }
 
+/*!
+	@brief C(クリップボードから貼り付け)の、ラインモード貼り付けと改行コードの変換のテスト
+
+	クリップボードは OleGetClipboard() をモックにして、行コピーの印の有無を選んで渡す。
+	共通設定の 2 つ(ラインモード貼り付けを可能にする・改行コードを変換して貼り付ける)は、テストごとに決めて、終わったら戻す。
+	文書の改行コードは既定の CRLF。
+	ラインモード貼り付けが可能なときの行コピーの扱いは、置換の「すべて置換」と違うので、決まってからテストを足す。
+*/
+struct GrepReplacePasteModeTest : public GrepReplaceDetailTest {
+	CommonSetting_Edit& edit = GetDllShareData().m_Common.m_sEdit;
+	const bool savedLineModePaste = edit.m_bEnableLineModePaste;
+	const bool savedConvertEol = edit.m_bConvertEOLPaste;
+
+	void TearDown() override
+	{
+		Ole32::resetInstance();
+		edit.m_bEnableLineModePaste = savedLineModePaste;
+		edit.m_bConvertEOLPaste = savedConvertEol;
+		GrepReplaceDetailTest::TearDown();
+	}
+
+	//! 共通設定を決める
+	void SetPasteMode(bool bLineModePaste, bool bConvertEol) const
+	{
+		edit.m_bEnableLineModePaste = bLineModePaste;
+		edit.m_bConvertEOLPaste = bConvertEol;
+	}
+
+	//! クリップボードの中身を text にする。bLineSelect なら行コピーの印(MSDEVLineSelect など)を付ける
+	static void SetClipboardData(std::wstring_view text, bool bLineSelect)
+	{
+		Ole32::setInstance<MockOle32>();
+		auto pOle32 = static_cast<MockOle32*>(Ole32::getInstance());
+		EXPECT_CALL(*pOle32, OleGetClipboard(_))
+			.WillOnce([clip = std::wstring(text), bLineSelect](LPDATAOBJECT* ppDataObject) {
+				const auto data = CDataObject::make_instance(clip, false, bLineSelect);
+				*ppDataObject = data;
+				data->AddRef();	// 受け取った側が Release する
+				return S_OK;
+			});
+	}
+
+	//! p.txt の HIT を、クリップボードの中身で置換して、置換後のファイルを返す
+	std::string ReplaceByClipboard() const
+	{
+		folder.AddFile(L"p.txt", "aHITb\r\n");
+		EXPECT_THAT(Grep(L"HIT", L"p.txt", L"XC", LR"(-GREPR="unused")"), Eq(1u));
+		return folder.ReadFile(L"p.txt");
+	}
+};
+
+//! ラインモード貼り付けが可能でなければ、行コピーでも改行コードを足さない
+TEST_F(GrepReplacePasteModeTest, LineModeDisabled)
+{
+	SetPasteMode(false, false);
+	SetClipboardData(L"Z", true);
+	EXPECT_THAT(ReplaceByClipboard(), Eq("aZb\r\n"));
+}
+
+//! 改行コードを変換して貼り付けるなら、中身の改行コード(LF・CR)を文書の改行コードにする
+TEST_F(GrepReplacePasteModeTest, ConvertsEol)
+{
+	SetPasteMode(false, true);
+	SetClipboardData(L"Y\nZ\rW", false);
+	EXPECT_THAT(ReplaceByClipboard(), Eq("aY\r\nZ\r\nWb\r\n"));
+}
+
 //! F(ファイル毎最初のみ): 結果に出すのは最初の 1 件だけで、置換はすべて行い、置換した数を返す
 TEST_F(GrepReplaceDetailTest, FileOnlyReplacesAll)
 {
@@ -2191,6 +2260,91 @@ TEST_F(GrepCommandLineTest, ExceptFileRegexpInvalid)
 }
 
 // ---------------------------------------------------------------------------
+// 正規表現ライブラリを読み込めないとき
+// ---------------------------------------------------------------------------
+
+/*!
+	@brief bregonig.dll は読み込めるが、初期化に失敗する CBregexp
+
+	DLL 名の候補を読み込めたかどうかは DLL の置き場所で変わるので、読み込みは製品のとおり(実行ファイルのフォルダーの bregonig.dll)にし、
+	初期化(関数のアドレスの取得)だけを失敗させる。
+*/
+class UninitializableRegexp : public CBregexp {
+protected:
+	bool InitDllImp() override { return false; }
+};
+
+/*!
+	@brief 正規表現ライブラリの初期化(InitRegexp())に失敗するときのテスト
+
+	DLL 名の候補は、共通設定の DLL 名、クラスが定義している DLL 名(bregonig.dll)の順なので、
+	製品の CBregexp では bregonig.dll を読み込めてしまう。
+	読み込めないときは DLL 名を差し替えた CBregexp(TExtModule.hpp)を、初期化できないときは UninitializableRegexp を渡す。
+	共通設定の DLL 名は空にする(空でないと、先にその名前で読み込む)。
+*/
+struct RegexpDllTest : public GrepCommandLineTest {
+	SFilePath& regexpLib = GetDllShareData().m_Common.m_sSearch.m_szRegexpLib;
+	const std::wstring savedRegexpLib{ regexpLib.c_str() };
+	std::wstring shownText;
+	std::wstring shownCaption;
+
+	void SetUp() override
+	{
+		GrepCommandLineTest::SetUp();
+		regexpLib.Assign(L"");
+	}
+
+	void TearDown() override
+	{
+		regexpLib.Assign(savedRegexpLib.c_str());
+		GrepCommandLineTest::TearDown();
+	}
+
+	//! メッセージが 1 回だけ出るとして、本文と題を受け取る
+	void ExpectMessage()
+	{
+		auto pUser32 = static_cast<MockUser32*>(User32::getInstance());
+		EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).WillOnce(Invoke([this](HWND, LPCWSTR text, LPCWSTR caption, UINT, WORD) {
+			shownText = text ? text : L"";
+			shownCaption = caption ? caption : L"";
+			return IDOK;
+		}));
+	}
+};
+
+//! DLL が見つからなければ、「読み込めない」のメッセージを出して失敗する
+TEST_F(RegexpDllTest, LoadFailure)
+{
+	TUnresolvedExtModule<CBregexp> regexp;
+	ExpectMessage();
+
+	EXPECT_THAT(InitRegexp(nullptr, regexp, true), IsFalse());
+	EXPECT_THAT(shownText, Eq(std::wstring(LS(STR_BREGONIG_LOAD))));
+	EXPECT_THAT(shownCaption, Eq(std::wstring(LS(STR_BREGONIG_TITLE))));
+}
+
+//! DLL は読み込めたが初期化に失敗すれば、「初期化できない」のメッセージを出して失敗する
+TEST_F(RegexpDllTest, InitFailure)
+{
+	UninitializableRegexp regexp;
+	ExpectMessage();
+
+	EXPECT_THAT(InitRegexp(nullptr, regexp, true), IsFalse());
+	EXPECT_THAT(shownText, Eq(std::wstring(LS(STR_BREGONIG_INIT))));
+	EXPECT_THAT(shownCaption, Eq(std::wstring(LS(STR_BREGONIG_TITLE))));
+}
+
+//! メッセージを出さない指定なら、失敗するだけ
+TEST_F(RegexpDllTest, FailureWithoutMessage)
+{
+	TUnresolvedExtModule<CBregexp> regexp;
+	auto pUser32 = static_cast<MockUser32*>(User32::getInstance());
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _)).Times(0);
+
+	EXPECT_THAT(InitRegexp(nullptr, regexp, false), IsFalse());
+}
+
+// ---------------------------------------------------------------------------
 // 編集中のテキストから検索(-GFILE=":HWND:<ウィンドウハンドル>")
 // ---------------------------------------------------------------------------
 
@@ -2239,6 +2393,7 @@ public:
 
 	void Destroy()
 	{
+		RemoveFromEditNodes();
 		if (m_hWnd) {
 			::DestroyWindow(m_hWnd);
 			m_hWnd = nullptr;
@@ -2250,6 +2405,26 @@ public:
 
 	//! 文書の情報(MYWM_GETFILEINFO)を返した後に、ウィンドウを閉じる(Grep の途中で文書のウィンドウが閉じられたとき)
 	void SetDestroyOnFileInfo() noexcept { m_bDestroyOnFileInfo = true; }
+
+	//! Grep の結果のウィンドウにする(パスは空で作っておく)
+	void SetGrep(std::wstring key)
+	{
+		m_bGrep = true;
+		m_grepKey = std::move(key);
+	}
+
+	//! 編集ウィンドウの一覧に、無題の番号 nId で載せる。ウィンドウを閉じるときに一覧から外す
+	void AddToEditNodes(int nId)
+	{
+		auto& nodes = GetDllShareData().m_sNodes;
+		EditNode node{};
+		node.m_nGroup = 1;
+		node.m_hWnd = m_hWnd;
+		node.m_nId = nId;
+		nodes.m_pEditArr[nodes.m_nEditArrNum] = node;
+		++nodes.m_nEditArrNum;
+		m_bInEditNodes = true;
+	}
 
 private:
 	static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
@@ -2283,6 +2458,21 @@ private:
 		info = EditInfo();
 		info.m_szPath.Assign(m_path.c_str());
 		info.m_nCharCode = m_charCode;
+		info.m_bIsGrep = m_bGrep;
+		info.m_szGrepKey.Assign(m_grepKey.c_str());
+	}
+
+	//! 編集ウィンドウの一覧から外す
+	void RemoveFromEditNodes()
+	{
+		if (!m_bInEditNodes) {
+			return;
+		}
+		m_bInEditNodes = false;
+		auto& nodes = GetDllShareData().m_sNodes;
+		const auto first = nodes.m_pEditArr;
+		const auto last = std::remove_if(first, first + nodes.m_nEditArrNum, [this](const EditNode& node) { return node.m_hWnd == m_hWnd; });
+		nodes.m_nEditArrNum = int(last - first);
 	}
 
 	//! CEditWnd と同じ約束: 0 以上はオフセットより後ろの長さ(0 は EOF)、負はエラー。共有のワークバッファーに入るだけ写す
@@ -2310,6 +2500,9 @@ private:
 	ECodeType m_charCode;
 	size_t m_nErrorLine = SIZE_MAX;
 	bool m_bDestroyOnFileInfo = false;
+	bool m_bGrep = false;
+	std::wstring m_grepKey;
+	bool m_bInEditNodes = false;
 	bool m_bRegistered = false;
 	HWND m_hWnd = nullptr;
 };
@@ -2322,6 +2515,12 @@ private:
 */
 struct GrepHwndTargetTest : public GrepOutputSnapshotTest {
 	std::wstring DocPath() const { return (folder.Path() / L"doc.txt").native(); }
+
+	//! パスが空の文書の、結果のファイル名(ハンドルは、ポインターの幅まで 0 を詰めた 16 進)
+	static std::wstring UntitledName(HWND hWnd, std::wstring_view tag)
+	{
+		return std::format(L":HWND:[{:0{}x}]{}", reinterpret_cast<std::uintptr_t>(hWnd), sizeof(HWND) * 2, tag);
+	}
 };
 
 //! 文書の各行を検索する。結果のパスは文書のファイル名
@@ -2361,6 +2560,40 @@ TEST_F(GrepHwndTargetTest, UntitledWindowNotInListIsHandleError)
 
 	EXPECT_THAT(Grep(L"HIT", window.Target(), L"X"), Eq(0u));
 	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error."), IsTrue());
+}
+
+/*!
+	パスが空の文書(無題)で、編集ウィンドウの一覧にあるウィンドウは、ハンドルと無題の番号を結果のファイル名にする
+
+	見出しの検索対象は「Window:[無題<番号>]」になる。
+	文字コードセットを SJIS にして、名前に文字コードセットが付かないようにする。
+*/
+TEST_F(GrepHwndTargetTest, UntitledWindowInList)
+{
+	FakeEditWindow window(L"", { L"alpha HIT one\r\n" }, CODE_SJIS);
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(7);
+	const auto title = std::format(L"{}7", LS(STR_NO_TITLE1));
+
+	const auto expected = UntitledName(window.GetHwnd(), title) + L"(1,7): HIT\r\n";
+	EXPECT_THAT(GrepStdout(L"HIT", window.Target(), L"1"), StrEq(expected));
+
+	ResetDocument();
+	EXPECT_THAT(Grep(L"HIT", window.Target(), L"X"), Eq(1u));
+	const auto header = std::format(L"{}Window:[{}]", LS(STR_GREP_SEARCH_TARGET), title);
+	EXPECT_THAT(Contains(GetDocumentText(), header), IsTrue()) << header;
+}
+
+//! Grep の結果のウィンドウは、検索キーではなく「(Grep)」を結果のファイル名にする(検索キーがタグとぶつかることがあるため)
+TEST_F(GrepHwndTargetTest, GrepWindowIsNamedGrep)
+{
+	FakeEditWindow window(L"", { L"alpha HIT one\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.SetGrep(L"(1,1)");
+	window.AddToEditNodes(3);
+
+	const auto expected = UntitledName(window.GetHwnd(), L"(Grep)") + L"(1,7): HIT\r\n";
+	EXPECT_THAT(GrepStdout(L"HIT", window.Target(), L"1"), StrEq(expected));
 }
 
 //! 該当行(P): CRLF・LF・CR・改行なし(最後の行)のどれでも、改行コードを除いて出力する
