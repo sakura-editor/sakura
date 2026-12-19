@@ -9,6 +9,9 @@
 #include "util/std_macro.h"
 
 // -- -- 必要な文字群を手動で定義 -- -- //
+
+#if 0 //定義されているものはほとんどが不要
+
 //アルファベット
 DEFINE_T2('A')
 DEFINE_T2('B')
@@ -114,3 +117,11 @@ DEFINE_T2(' ')
 DEFINE_T2('\r')
 DEFINE_T2('\n')
 DEFINE_T2('\t')
+
+#else
+
+// 使っているのは2つのみ
+DEFINE_T2('\r')
+DEFINE_T2('\n')
+
+#endif

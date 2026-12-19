@@ -46,38 +46,44 @@
 class COutputAdapterDefault : public COutputAdapter
 {
 public:
-	COutputAdapterDefault(CEditView* view, BOOL bToEditWindow) : m_bWindow(bToEditWindow), m_view(view)
+	COutputAdapterDefault(
+		CEditView* view,
+		bool bToEditWindow
+	)
+		: COutputAdapter(view, bToEditWindow, true)
+		, m_pCommander{ &view->GetCommander() }
 	{
-		m_pCShareData = CShareData::getInstance();
-		m_pCommander  = &(view->GetCommander());
 	}
-	~COutputAdapterDefault(){};
+
+	~COutputAdapterDefault() override = default;
 
 	bool OutputW(const WCHAR* pBuf, int size = -1) override;
 	bool OutputA(const ACHAR* pBuf, int size = -1) override;
-	bool IsActiveDebugWindow() override { return FALSE == m_bWindow; }
 
-protected:
 	void OutputBuf(const WCHAR* pBuf, int size);
 
-	BOOL m_bWindow;
-	CEditView* m_view;
-	CShareData* m_pCShareData;
+	CShareData* m_pCShareData = CShareData::getInstance();
 	CViewCommander* m_pCommander;
 };
 
 class COutputAdapterUTF8 final : public COutputAdapterDefault
 {
+private:
+	using Base = COutputAdapterDefault;
+	using Me = COutputAdapterUTF8;
+
 public:
-	COutputAdapterUTF8(CEditView* view, BOOL bToEditWindow) : COutputAdapterDefault(view, bToEditWindow)
-		,pcCodeBase(CCodeFactory::CreateCodeBase(CODE_UTF8,0))
-	{}
-	~COutputAdapterUTF8(){};
+	/*
+	 * コンストラクターは流用する
+	 */
+	using Base::Base;
+
+	~COutputAdapterUTF8() override = default;
 
 	bool OutputA(const ACHAR* pBuf, int size = -1) override;
 
-protected:
-	std::unique_ptr<CCodeBase> pcCodeBase;
+private:
+	std::unique_ptr<CCodeBase> pcCodeBase = CCodeFactory::CreateCodeBase(CODE_UTF8);
 };
 
 /*!	@brief	外部コマンドの実行

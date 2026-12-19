@@ -168,7 +168,6 @@ public:
 	BOOL CreateCaret(HBITMAP hBitmap, int nWidth, int nHeight) { return ::CreateCaret(m_hWnd, hBitmap, nWidth, nHeight); }
 	BOOL ClientToScreen(LPPOINT lpPoint) const { return ::ClientToScreen(m_hWnd, lpPoint); }
 	BOOL UpdateWindow() { return ::UpdateWindow(m_hWnd); }
-	HWND SetFocus() { return ::SetFocus(m_hWnd); }
 	BOOL GetClientRect(LPRECT lpRect) const { return ::GetClientRect(m_hWnd, lpRect); }
 
 	// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
@@ -813,14 +812,29 @@ public:
 
 class COutputAdapter
 {
+protected:
+	explicit COutputAdapter(
+		CEditView* view,
+		bool bToEditWindow = true,
+		bool bRunningDlg = false
+	)
+		: m_view{ view }
+		, m_bWindow{ bToEditWindow }
+		, m_bRunningDlg{ bRunningDlg }
+	{
+	}
+
 public:
-	COutputAdapter(){};
-	virtual  ~COutputAdapter(){};
+	virtual ~COutputAdapter() = default;
 
 	virtual bool OutputW(const WCHAR* pBuf, int size = -1) = 0;
 	virtual bool OutputA(const ACHAR* pBuf, int size = -1) = 0;
-	virtual bool IsEnableRunningDlg(){ return true; }
-	virtual bool IsActiveDebugWindow(){ return true; }
+	virtual bool IsActiveDebugWindow() const noexcept { return !m_bWindow; }
+	virtual bool IsEnableRunningDlg() const noexcept { return m_bRunningDlg; }
+
+	CEditView* m_view;
+	bool m_bWindow;
+	bool m_bRunningDlg;
 };
 
 CEditView& GetActiveView();

@@ -493,6 +493,15 @@ TEST(CRecentImp, TextToDataType002)
 	EXPECT_FALSE(recent.TextToDataType(nullptr, L"text"));
 }
 
+TEST(CAppExitException, test101)
+{
+	EXPECT_THAT(([] {
+			throw CAppExitException();
+		}),
+		ThrowsMessage<CAppExitException>(Eq("CAppExitException"))
+	);
+}
+
 /*!
  * Kernel32のAPI呼出テスト
  */

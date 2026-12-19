@@ -52,8 +52,8 @@ void CMainToolBar::ProcSearchBox( MSG *msg )
 				//検索ボックスを更新	// 2010/6/6 Uchi
 				AcceptSharedSearchKey();
 
-				//::SetFocus( m_hWnd );	//先にフォーカスを移動しておかないとキャレットが消える
-				m_pOwner->GetActiveView().SetFocus();
+				//先にフォーカスを移動しておかないとキャレットが消える
+				SetFocus(GetActiveView().GetHwnd());
 
 				// 検索開始時のカーソル位置登録条件を変更 02/07/28 ai start
 				m_pOwner->GetActiveView().m_ptSrchStartPos_PHY = m_pOwner->GetActiveView().GetCaret().GetCaretLogicPos();
