@@ -175,7 +175,7 @@ find_package(Python3 3.14 REQUIRED COMPONENTS Interpreter Development)
 list(GET Python3_INCLUDE_DIRS 0 Python3_INCLUDE_DIR)
 get_filename_component(Python3_EXECUTABLE_DIR "${Python3_EXECUTABLE}" DIRECTORY)
 find_file(Python3_STABLE_ABI_DLL
-  NAMES python3.dll
+  NAMES "${CMAKE_SHARED_LIBRARY_PREFIX}python3.dll"
   HINTS
     "${Python3_EXECUTABLE_DIR}"
     ${Python3_RUNTIME_LIBRARY_DIRS}
