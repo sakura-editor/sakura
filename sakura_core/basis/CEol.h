@@ -31,7 +31,7 @@
 	@date 2002/09/22 Moca EOL_CRLF_UNICODEを廃止
 	@date 2021/03/27 berryzplus 定数に意味のある名前を付ける
  */
-enum class EEolType : char {
+enum class EEolType : uint8_t {
 	none,					//!< 行終端子なし（改行コード変換では「変換しない」）
 	cr_and_lf,				//!< \x0d\x0a 復帰改行
 	line_feed,				//!< \x0a 改行
@@ -75,6 +75,10 @@ constexpr auto EOL_TYPE_NUM = static_cast<size_t>(EEolType::code_max); // 8
 */
 class CEol {
 public:
+	static EEolType FromFuctionCode(int nFuncCode) noexcept;
+	static EEolType FromIndex(int index) noexcept;
+	static int ToIndex(EEolType eEolType) noexcept;
+
 	static constexpr bool IsNone(EEolType t) noexcept
 	{
 		return t == EEolType::none;

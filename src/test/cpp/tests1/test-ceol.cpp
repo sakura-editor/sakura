@@ -38,6 +38,36 @@ TEST(CEol, CEol)
 	EXPECT_THAT(cEol.GetType(), Eq(EEolType::cr_and_lf));
 }
 
+//! 対象外ならnoneを返す
+TEST(CEol, FromFuctionCode101)
+{
+	EXPECT_THAT(CEol::FromFuctionCode(F_CHGMOD_EOL), Eq(EEolType::none));
+}
+
+TEST(CEol, FromIndex001)
+{
+	EXPECT_THAT(CEol::FromIndex(0), Eq(EEolType::none));
+	EXPECT_THAT(CEol::FromIndex(1), Eq(EEolType::cr_and_lf));
+	EXPECT_THAT(CEol::FromIndex(3), Eq(EEolType::line_feed));
+	EXPECT_THAT(CEol::FromIndex(4), Eq(EEolType::carriage_return));
+	EXPECT_THAT(CEol::FromIndex(5), Eq(EEolType::next_line));
+	EXPECT_THAT(CEol::FromIndex(6), Eq(EEolType::line_separator));
+	EXPECT_THAT(CEol::FromIndex(7), Eq(EEolType::paragraph_separator));
+	EXPECT_THAT(CEol::FromIndex(8), Eq(EEolType::none));
+}
+
+TEST(CEol, ToIndex001)
+{
+	EXPECT_THAT(CEol::ToIndex(EEolType::none), Eq(0));
+	EXPECT_THAT(CEol::ToIndex(EEolType::cr_and_lf), Eq(1));
+	EXPECT_THAT(CEol::ToIndex(EEolType::line_feed), Eq(3));
+	EXPECT_THAT(CEol::ToIndex(EEolType::carriage_return), Eq(4));
+	EXPECT_THAT(CEol::ToIndex(EEolType::next_line), Eq(5));
+	EXPECT_THAT(CEol::ToIndex(EEolType::line_separator), Eq(6));
+	EXPECT_THAT(CEol::ToIndex(EEolType::paragraph_separator), Eq(7));
+	EXPECT_THAT(CEol::ToIndex(EEolType::code_max), Eq(0));
+}
+
 //! EOLテストのためのパラメータ型
 using CEolTestParam = std::tuple<EEolType, bool, std::wstring, std::wstring>;
 
