@@ -97,11 +97,8 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 
 	// Apr. 03, 2003 genta 固定文字列をまとめる
 	const std::wstring	PRINT_PREVIEW_ONLY		= LS( STR_PREVIEW_ONLY );	//L"(印刷プレビューでのみ使用できます)";
-	const auto			PRINT_PREVIEW_ONLY_LEN	= int(PRINT_PREVIEW_ONLY.length());
 	const std::wstring	NO_TITLE				= LS( STR_NO_TITLE1 );	//L"(無題)";
-	const auto			NO_TITLE_LEN			= int(NO_TITLE.length());
 	const std::wstring	NOT_SAVED				= LS( STR_NOT_SAVED );	//L"(保存されていません)";
-	const auto			NOT_SAVED_LEN			= int(NOT_SAVED.length());
 
 	const wchar_t *p, *r;	//	p：目的のバッファ。r：作業用のポインタ。
 	wchar_t *q, *q_max;
@@ -116,17 +113,17 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			*q++ = *p++;
 			break;
 		case L'A':	//アプリ名
-			q = wcs_pushW( q, q_max - q, GSTR_APPNAME_W, wcslen(GSTR_APPNAME_W) );
+			q = wcs_pushW( q, q_max - q, GSTR_APPNAME_W );
 			++p;
 			break;
 		case L'F':	//	開いているファイルの名前（フルパス）
 			if ( !pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 				++p;
 			} 
 			else {
 				r = pcDoc->m_cDocFile.GetFilePath();
-				q = wcs_pushW( q, q_max - q, r, wcslen( r ));
+				q = wcs_pushW( q, q_max - q, r );
 				++p;
 			}
 			break;
@@ -135,7 +132,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			//	ファイル名のみを渡すバージョン
 			//	ポインタを末尾に
 			if ( ! pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 				++p;
 			} 
 			else {
@@ -148,7 +145,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 		case L'g':	//	開いているファイルの名前（拡張子を除くファイル名のみ）
 			//	From Here Sep. 16, 2002 genta
 			if ( ! pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 				++p;
 			} 
 			else {
@@ -173,7 +170,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 		case L'/':	//	開いているファイルの名前（フルパス。パスの区切りが/）
 			// Oct. 28, 2001 genta
 			if ( !pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 				++p;
 			} 
 			else {
@@ -190,7 +187,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 		//	From Here 2003/06/21 Moca
 		case L'N':	//	開いているファイルの名前(簡易表示)
 			if( !pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 				++p;
 			}
 			else {
@@ -222,7 +219,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			break;
 		case L'E':	// 開いているファイルのあるフォルダーの名前(簡易表示)	2012/12/2 Uchi
 			if( !pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 			}
 			else {
 				WCHAR	buff[_MAX_PATH];		// \の処理をする為WCHAR
@@ -254,7 +251,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			break;
 		case L'e':	// 開いているファイルのあるフォルダーの名前		2012/12/2 Uchi
 			if( !pcDoc->m_cDocFile.GetFilePathClass().IsValidPath() ){
-				q = wcs_pushW( q, q_max - q, NO_TITLE.c_str(), NO_TITLE_LEN );
+				q = wcs_pushW( q, q_max - q, NO_TITLE );
 			}
 			else {
 				const WCHAR*	pStr;
@@ -359,11 +356,11 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 				if (pcEditWnd->m_pPrintPreview){
 					wchar_t szText[1024];
 					_itow(pcEditWnd->m_pPrintPreview->GetCurPageNum() + 1, szText, 10);
-					q = wcs_pushW( q, q_max - q, szText, wcslen(szText));
+					q = wcs_pushW( q, q_max - q, szText );
 					++p;
 				}
 				else {
-					q = wcs_pushW( q, q_max - q, PRINT_PREVIEW_ONLY.c_str(), PRINT_PREVIEW_ONLY_LEN );
+					q = wcs_pushW( q, q_max - q, PRINT_PREVIEW_ONLY );
 					++p;
 				}
 			}
@@ -378,7 +375,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 					++p;
 				}
 				else {
-					q = wcs_pushW( q, q_max - q, PRINT_PREVIEW_ONLY.c_str(), PRINT_PREVIEW_ONLY_LEN );
+					q = wcs_pushW( q, q_max - q, PRINT_PREVIEW_ONLY );
 					++p;
 				}
 			}
@@ -395,7 +392,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 				++p;
 			}
 			else {
-				q = wcs_pushW( q, q_max - q, NOT_SAVED.c_str(), NOT_SAVED_LEN );
+				q = wcs_pushW( q, q_max - q, NOT_SAVED );
 				++p;
 			}
 			break;
@@ -411,7 +408,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 				++p;
 			}
 			else {
-				q = wcs_pushW( q, q_max - q, NOT_SAVED.c_str(), NOT_SAVED_LEN );
+				q = wcs_pushW( q, q_max - q, NOT_SAVED );
 				++p;
 			}
 			break;
@@ -450,7 +447,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			//	サクラエディタのフルパス
 			{
 				auto exePath = GetExeFileName();
-				q = wcs_pushW( q, q_max - q, exePath.c_str() );
+				q = wcs_pushW( q, q_max - q, exePath );
 				++p;
 			}
 			break;
@@ -458,7 +455,7 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			//	iniファイルのフルパス
 			{
 				auto privateIniPath = GetIniFileName();
-				q = wcs_pushW( q, q_max - q, privateIniPath.c_str() );
+				q = wcs_pushW( q, q_max - q, privateIniPath );
 				++p;
 			}
 			break;
