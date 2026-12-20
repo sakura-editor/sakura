@@ -1,26 +1,68 @@
 ﻿/*! @file */
 /*
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
 */
 #include "StdAfx.h"
-#include "string_ex2.h"
-#include "charset/charcode.h"
-#include "basis/CEol.h"
-#include "mem/CNativeW.h"
+#include "util/string_ex2.h"
 
-wchar_t *wcs_pushW(wchar_t *dst, size_t dst_count, const wchar_t* src, size_t src_count)
+#include "basis/CEol.h"
+#include "charset/charcode.h"
+#include "mem/CNativeW.h"
+#include "util/string_ex.h"
+
+/*!
+ * @brief 文字列バッファに値を詰める
+ *
+ * 処理内容は wcscpy_s の独自拡張と似た感じ。
+ * ・コピー元データを指定した長さだけコピーする。
+ * ・出力先末尾は必ずNUL終端する。
+ * ・入り切らないときは切り詰める。
+ *
+ * @param[in,out] dst 文字列バッファのポインター。
+ * @param[in] dst_size 文字列バッファの要素数。NUL終端の分を含んだ値を指定する。
+ * @param[in] src 設定する文字列。NUL文字を含んでいてもよい。
+ * @return 文字列バッファの末尾を指すポインター。
+ */
+wchar_t* wcs_pushW(
+	wchar_t* dst,
+	size_t dst_size,
+	std::wstring_view src
+)
 {
-	if( src_count >= dst_count ){
-		src_count = dst_count - 1;
-	}
-	wmemcpy( dst, src, src_count );
-	return dst + src_count;
+	// 出力先を固定長バッファとして扱う
+	auto buffer = std::span{ dst, dst_size };
+
+	// 出力先にコピーする
+	wcscpy_s(buffer, src);
+
+	// 出力先の末尾を指すポインターを返す
+	const auto addLength = std::min(src.length(), dst_size - 1);
+	return &buffer[addLength];
 }
-wchar_t *wcs_pushW(wchar_t *dst, size_t dst_count, const wchar_t* src)
+
+/*!
+ * @brief 文字列バッファに値を詰める
+ *
+ * @param[in,out] dst 文字列バッファのポインター。
+ * @param[in] dst_size 文字列バッファの要素数。NUL終端の分を含んだ値を指定する。
+ * @param[in] src 設定する文字列。NUL文字を含んでいてもよい。
+ * @param[in] src_length 設定する文字列の長さ。NUL終端の分は含まない値を指定する。
+ * @return 文字列バッファの末尾を指すポインター。
+ */
+wchar_t* wcs_pushW(
+	wchar_t* dst,
+	size_t dst_size,
+	const wchar_t* src,
+	size_t src_length
+)
 {
-	return wcs_pushW(dst,dst_count,src,wcslen(src));
+	return wcs_pushW(
+		dst,
+		dst_size,
+		std::wstring_view{ src, src_length }
+	);
 }
 
 /*! 文字のエスケープ
