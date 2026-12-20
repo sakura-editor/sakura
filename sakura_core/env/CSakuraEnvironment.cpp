@@ -315,17 +315,17 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 		//	From Here 2002/12/04 Moca
 		case L'x':	//	現在の物理桁位置(先頭からのバイト数1開始)
 			{
-				wchar_t szText[11];
-				_itow( GetMainWindow()->GetActiveView().GetCaret().GetCaretLogicPos().x + 1, szText, 10 );
-				q = wcs_pushW( q, q_max - q, szText);
+				const auto caretLogicPos = GetCaret().GetCaretLogicPos();
+				const auto caretLogicPosX = std::to_wstring(int(caretLogicPos.x) + 1);
+				q = wcs_pushW( q, q_max - q, caretLogicPosX );
 				++p;
 			}
 			break;
 		case L'y':	//	現在の物理行位置(1開始)
 			{
-				wchar_t szText[11];
-				_itow( GetMainWindow()->GetActiveView().GetCaret().GetCaretLogicPos().y + 1, szText, 10 );
-				q = wcs_pushW( q, q_max - q, szText);
+				const auto caretLogicPos = GetCaret().GetCaretLogicPos();
+				const auto caretLogicPosY = std::to_wstring(int(caretLogicPos.y) + 1);
+				q = wcs_pushW( q, q_max - q, caretLogicPosY );
 				++p;
 			}
 			break;
@@ -352,11 +352,12 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			break;
 		case L'p':	//	現在のページ
 			{
-				CEditWnd*	pcEditWnd = GetMainWindow();	//	Sep. 10, 2002 genta
-				if (pcEditWnd->m_pPrintPreview){
-					wchar_t szText[1024];
-					_itow(pcEditWnd->m_pPrintPreview->GetCurPageNum() + 1, szText, 10);
-					q = wcs_pushW( q, q_max - q, szText );
+				if (const auto pcEditWnd = GetEditWndPtr();
+					pcEditWnd &&
+					pcEditWnd->IsInPreviewMode())
+				{
+					auto curPageNum = std::to_wstring(pcEditWnd->m_pPrintPreview->GetCurPageNum() + 1);
+					q = wcs_pushW( q, q_max - q, curPageNum );
 					++p;
 				}
 				else {
@@ -367,11 +368,12 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 			break;
 		case L'P':	//	総ページ
 			{
-				CEditWnd*	pcEditWnd = GetMainWindow();	//	Sep. 10, 2002 genta
-				if (pcEditWnd->m_pPrintPreview){
-					wchar_t szText[1024];
-					_itow(pcEditWnd->m_pPrintPreview->GetAllPageNum(), szText, 10);
-					q = wcs_pushW( q, q_max - q, szText);
+				if (const auto pcEditWnd = GetEditWndPtr();
+					pcEditWnd &&
+					pcEditWnd->IsInPreviewMode())
+				{
+					auto allPageNum = std::to_wstring(pcEditWnd->m_pPrintPreview->GetAllPageNum() + 1);
+					q = wcs_pushW( q, q_max - q, allPageNum );
 					++p;
 				}
 				else {
@@ -415,17 +417,18 @@ void CSakuraEnvironment::ExpandParameter(const wchar_t* pszSource, wchar_t* pszB
 		case L'V':	// Apr. 4, 2003 genta
 			// Version number
 			{
-				wchar_t buf[28]; // 6(符号含むWORDの最大長) * 4 + 4(固定部分)
 				//	2004.05.13 Moca バージョン番号は、プロセスごとに取得する
-				DWORD dwVersionMS, dwVersionLS;
+				DWORD dwVersionMS;
+				DWORD dwVersionLS;
 				GetAppVersionInfo( nullptr, VS_VERSION_INFO, &dwVersionMS, &dwVersionLS );
-				int len = auto_sprintf( buf, L"%d.%d.%d.%d",
+				const auto appVersion = strprintf(
+					L"%d.%d.%d.%d",
 					HIWORD( dwVersionMS ),
 					LOWORD( dwVersionMS ),
 					HIWORD( dwVersionLS ),
 					LOWORD( dwVersionLS )
 				);
-				q = wcs_pushW( q, q_max - q, buf, len );
+				q = wcs_pushW( q, q_max - q, appVersion );
 				++p;
 			}
 			break;
