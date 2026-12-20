@@ -1,13 +1,14 @@
 get_filename_component(REPO_ROOT "${CURRENT_PORT_DIR}/../../../.." ABSOLUTE)
 set(PPA_STUB_SOURCE_DIR "${REPO_ROOT}/tools/ppa_stub")
 
+vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
+
 if(NOT EXISTS "${PPA_STUB_SOURCE_DIR}/ppa_stub.cpp")
   message(FATAL_ERROR "ppa_stub source not found: ${PPA_STUB_SOURCE_DIR}")
 endif()
 
 # Release-only: ppa_stub is a test stub and debug build is not needed
 set(VCPKG_BUILD_TYPE release)
-set(VCPKG_POLICY_DLLS_IN_STATIC_LIBRARY enabled)
 set(VCPKG_POLICY_DLLS_WITHOUT_LIBS enabled)
 set(VCPKG_POLICY_EMPTY_INCLUDE_FOLDER enabled)
 set(VCPKG_POLICY_MISMATCHED_NUMBER_OF_BINARIES enabled)

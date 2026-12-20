@@ -87,7 +87,7 @@ file(INSTALL
   "${ONIGMO_SOURCE_DIR}/onigmo.h"
   "${ONIGMO_SOURCE_DIR}/onigmognu.h"
   "${ONIGMO_SOURCE_DIR}/onigmoposix.h"
-  DESTINATION "${CURRENT_PACKAGES_DIR}/include"
+  DESTINATION "${CURRENT_PACKAGES_DIR}/include/onigmo"
 )
 
 # ---- Install libraries ----

@@ -1,13 +1,14 @@
 get_filename_component(REPO_ROOT "${CURRENT_PORT_DIR}/../../../.." ABSOLUTE)
 set(DLL_PLUGIN1_SOURCE_DIR "${REPO_ROOT}/tools/dll_plugin1")
 
+vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
+
 if(NOT EXISTS "${DLL_PLUGIN1_SOURCE_DIR}/dll_plugin1.cpp")
   message(FATAL_ERROR "dll_plugin1 source not found: ${DLL_PLUGIN1_SOURCE_DIR}")
 endif()
 
 # Release-only: dll_plugin1 is a test helper and debug build is not needed
 set(VCPKG_BUILD_TYPE release)
-set(VCPKG_POLICY_DLLS_IN_STATIC_LIBRARY enabled)
 set(VCPKG_POLICY_DLLS_WITHOUT_LIBS enabled)
 set(VCPKG_POLICY_EMPTY_INCLUDE_FOLDER enabled)
 set(VCPKG_POLICY_MISMATCHED_NUMBER_OF_BINARIES enabled)

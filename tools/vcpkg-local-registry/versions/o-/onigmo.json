@@ -2,7 +2,7 @@
     "versions": [
         {
           "version": "6.2.0",
-          "port-version": 0,
+          "port-version": 1,
           "path": "$/ports/onigmo"
         }
     ]

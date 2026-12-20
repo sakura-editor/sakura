@@ -1,4 +1,4 @@
-ppa_stub provides a CMake package target:
+The package ppa_stub provides a CMake target:
 
   find_package(ppa_stub CONFIG REQUIRED)
 

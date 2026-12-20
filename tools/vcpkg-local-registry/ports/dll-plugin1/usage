@@ -1,4 +1,4 @@
-dll-plugin1 provides a CMake package target:
+The package dll-plugin1 provides a CMake target:
 
   find_package(dll-plugin1 CONFIG REQUIRED)
 

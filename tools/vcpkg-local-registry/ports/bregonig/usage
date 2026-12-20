@@ -1,4 +1,4 @@
-﻿bregonig provides CMake targets:
+﻿The package bregonig provides a CMake target:
 
   find_package(bregonig CONFIG REQUIRED)
   target_link_libraries(main PRIVATE bregonig::bregonig)
