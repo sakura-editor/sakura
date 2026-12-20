@@ -494,16 +494,7 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	case F_CHGMOD_EOL:
 		{
 			// EOLタイプ値をマクロ引数値に変換する	// 2009.08.18 ryoji
-			int nFlag;
-			switch( static_cast<EEolType>(lParam) ){
-			case EEolType::cr_and_lf:			nFlag = 1; break;
-			case EEolType::line_feed:			nFlag = 3; break;
-			case EEolType::carriage_return:		nFlag = 4; break;
-			case EEolType::next_line:			nFlag = 5; break;
-			case EEolType::line_separator:		nFlag = 6; break;
-			case EEolType::paragraph_separator:	nFlag = 7; break;
-			default:							nFlag = 0; break;
-			}
+			const auto nFlag = CEol::ToIndex(EEolType(lParam));
 			AddIntParam( nFlag );
 		}
 		break;
@@ -827,17 +818,10 @@ bool CMacro::HandleCommand(
 		}
 		{
 			// マクロ引数値をEOLタイプ値に変換する	// 2009.08.18 ryoji
-			EEolType nEol;
-			switch( Argument[0] != nullptr ? _wtoi(Argument[0]) : 0 ){
-			case 1:		nEol = EEolType::cr_and_lf; break;
-			case 3:		nEol = EEolType::line_feed; break;
-			case 4:		nEol = EEolType::carriage_return; break;
-			case 5:		nEol = EEolType::next_line; break;
-			case 6:		nEol = EEolType::line_separator; break;
-			case 7:		nEol = EEolType::paragraph_separator; break;
-			default:	nEol = EEolType::none; break;
-			}
-			if( !CEol::IsNone( nEol ) ){
+			const auto index = Argument[0] != nullptr ? _wtoi(Argument[0]) : 0;
+			if (const auto nEol = CEol::FromIndex(index);
+				!CEol::IsNone(nEol))
+			{
 				pcEditView->GetCommander().HandleCommand( Index, true, static_cast<LPARAM>(nEol), 0, 0, 0 );
 			}
 		}
@@ -1779,16 +1763,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 	case F_GETLINECODE:
 		//	2005.08.04 maru マクロ追加
 		{
-			int n;
-			switch( View->m_pcEditDoc->m_cDocEditor.GetNewLineCode().GetType() ){
-			case EEolType::cr_and_lf:			n = 0; break;
-			case EEolType::carriage_return:		n = 1; break;
-			case EEolType::line_feed:			n = 2; break;
-			case EEolType::next_line:			n = 3; break;
-			case EEolType::line_separator:		n = 4; break;
-			case EEolType::paragraph_separator:	n = 5; break;
-			default:							n = 0; break;
-			}
+			const auto n = CEol::ToIndex(GetDocEditor().GetNewLineCode().GetType());
 			Wrap( &Result )->Receive( n );
 		}
 		return true;

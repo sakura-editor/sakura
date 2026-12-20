@@ -591,6 +591,32 @@ TEST_F(MacroMgrTest, CKeyMacroMgr_LoadKeyMacro106)
 }
 
 /*!
+ * マクロコマンド：入力する改行コードを設定
+ */
+TEST_F(MacroMgrTest, Command_CHGMOD_EOL001)
+{
+	// 初期状態はCRLF
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::cr_and_lf));
+
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChgmodEOL(3);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::line_feed));
+
+	// 後続に影響しないよう元に戻しておく
+	ExecEditorCommand(F_CHGMOD_EOL_CRLF);
+	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::cr_and_lf));
+}
+
+/*!
  * マクロコマンド：ファイルダイアログの表示
  */
 TEST_F(MacroMgrTest, Command_FILEOPENDIALOG001)
