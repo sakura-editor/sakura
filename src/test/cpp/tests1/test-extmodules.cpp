@@ -341,9 +341,7 @@ TEST_F(CDllImpLoadPathTest, NotFromCurrentDirectory)
 }
 
 struct CMigemoTest : public ExtModuleTest {
-	using CMigemoHolder = std::unique_ptr<CMigemo>;
-
-	CMigemoHolder pcMigemo = nullptr;
+	CMigemo* pcMigemo = nullptr;
 
 	/*!
 	 * 辞書ファイルのパス
@@ -364,7 +362,7 @@ struct CMigemoTest : public ExtModuleTest {
 		}
 
 		// テストクラスをインスタンス化する
-		pcMigemo = std::make_unique<CMigemo>();
+		pcMigemo = CMigemo::getInstance();
 	}
 
 	/*!
@@ -372,6 +370,7 @@ struct CMigemoTest : public ExtModuleTest {
 	 */
 	void TearDown() override {
 		// テストクラスのインスタンスを破棄する
+		CMigemo::resetInstance();
 		pcMigemo = nullptr;
 
 		// 辞書ファイルを削除する

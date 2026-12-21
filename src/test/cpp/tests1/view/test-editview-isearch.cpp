@@ -38,7 +38,7 @@ public:
 
 	void TearDown() override
 	{
-		m_pcMigemo = nullptr;
+		CMigemo::resetInstance();
 		RemoveDict();
 
 		auto& sHelper = GetDllShareData().m_Common.m_sHelper;
@@ -67,7 +67,6 @@ public:
 		if (bDict) {
 			ExtractDict();
 		}
-		m_pcMigemo = std::make_unique<CMigemo>();
 	}
 
 	//! Migemoの辞書を置く
@@ -115,7 +114,6 @@ private:
 	SFilePath m_migemoDllBackup;
 	SFilePath m_migemoDictBackup;
 	std::filesystem::path m_dictPath;
-	std::unique_ptr<CMigemo> m_pcMigemo;
 };
 
 //! ビューに入れておく検索オプション（共有データとも、始まったときの値とも違う）
