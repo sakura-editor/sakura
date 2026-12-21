@@ -458,12 +458,23 @@ jobs:
         --test-dir build\${{ matrix.platform }}\CMakeTools
         --config ${{ matrix.config }}
 
+    # SonarQube解析で参照できるようbw-outputと生成ソースをアップロードする
     - name: Upload sonar-input artifact
       if: ${{ matrix.platform == 'x64' && matrix.config == 'Debug' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: sonar-input
         path: |
+          build/${{ matrix.platform }}/CMakeTools/Funccode_define.h
+          build/${{ matrix.platform }}/CMakeTools/Funccode_enum.h
+          build/${{ matrix.platform }}/CMakeTools/python3_config.h
+          build/${{ matrix.platform }}/CMakeTools/sakura.exe.manifest
+          build/${{ matrix.platform }}/CMakeTools/sakura_manifest.rc
+          build/${{ matrix.platform }}/CMakeTools/tests1.exe.manifest
+          build/${{ matrix.platform }}/CMakeTools/tests1_manifest.rc
+          build/${{ matrix.platform }}/CMakeTools/vcpkg_installed/${{ matrix.platform == 'Win32' && 'x86-windows-static' || 'x64-windows-static' }}/include/
+          build/${{ matrix.platform }}/CMakeTools/vcpkg_installed/${{ matrix.platform == 'Win32' && 'x86-windows-static' || 'x64-windows-static' }}/src/
+          build/${{ matrix.platform }}/CMakeTools/version.h
           bw-output/
           tests*-coverage.xml
           tests*-googletest.xml

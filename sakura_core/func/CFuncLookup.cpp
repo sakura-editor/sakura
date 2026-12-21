@@ -10,13 +10,14 @@
 /*
 	Copyright (C) 2001, genta
 	Copyright (C) 2007, ryoji
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
 */
 
 #include "StdAfx.h"
 #include "func/CFuncLookup.h"
+
 #include "plugin/CJackManager.h"
 #include "apiwrap/StdControl.h"
 #include "CSelectLang.h"
@@ -270,8 +271,6 @@ int CFuncLookup::GetItemCount(int category) const
 */
 const WCHAR* CFuncLookup::Custmenu2Name( int index, LPWSTR buf, size_t size ) const
 {
-	const auto bufSize = int(size);
-
 	if( index < 0 || CUSTMENU_INDEX_FOR_TABWND < index )
 		return nullptr;
 
@@ -291,7 +290,7 @@ const WCHAR* CFuncLookup::Custmenu2Name( int index, LPWSTR buf, size_t size ) co
 		return buf;
 	}
 	else {
-		_swprintf( buf, LS( STR_CUSTMENU_CUSTOM ), index );
+		auto_sprintf_s( buf, size, LS(STR_CUSTMENU_CUSTOM), index);
 		return buf;
 	}
 }

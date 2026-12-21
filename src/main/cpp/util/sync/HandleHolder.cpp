@@ -59,8 +59,8 @@ bool WaitForMultipleObjects(
 
 	for (int i = 0; i < std::ssize(handles); ++i)
 	{
-		if (WAIT_OBJECT_0 + i == dwRet ||
-			WAIT_ABANDONED + i == dwRet)
+		if (DWORD(WAIT_OBJECT_0) + i == dwRet ||
+			DWORD(WAIT_ABANDONED) + i == dwRet)
 		{
 			bRet = true;
 			break;

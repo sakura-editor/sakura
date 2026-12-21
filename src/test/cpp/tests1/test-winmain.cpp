@@ -1451,13 +1451,19 @@ TEST_F(WinMainFuncTest, CreateEditorProcess112)
 		}));
 
 	// エディタプロセスを起動する
-	const auto process = CProcessFactory().CreateInstance(LR"(-PROF="")");
+	auto process = CProcessFactory().CreateInstance(LR"(-PROF="")");
 
 	EXPECT_THAT(([&process] {
 			process->InitializeProcess(SW_SHOWDEFAULT);
 		}),
 		ThrowsMessage<basis::initialization_error>(StartsWith("異なるバージョンの"))
 	);
+
+	// エディタープロセスによって確保されたリソースを解放する
+	process = nullptr;
+
+	// 後続テストに影響させないよう一旦コントロールプロセスを終了する
+	testing::TerminateControlProcess(GetProfileName());
 }
 
 /*!
