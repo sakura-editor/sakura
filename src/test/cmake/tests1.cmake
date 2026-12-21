@@ -51,6 +51,8 @@ add_custom_target(generate_tests1_exe_manifest
 # Find GoogleTest's package(required)
 find_package(GTest CONFIG REQUIRED)
 
+find_package(miniz-cpp CONFIG REQUIRED)
+
 # Find OpenCppCoverage for coverage test
 find_program(OpenCppCoverage_EXECUTABLE OpenCppCoverage
   PATHS
@@ -65,47 +67,6 @@ find_program(UV_EXECUTABLE
   NAMES uv
   REQUIRED
 )
-
-set(MINIZ_SOURCE_DIR "${CMAKE_SOURCE_DIR}/externals/miniz-cpp")
-set(MINIZ_INCLUDE_DIR "${CMAKE_BINARY_DIR}/include/miniz-cpp")
-set(MINIZ_FETCH_STAMP "${CMAKE_BINARY_DIR}/miniz-cpp-fetch.stamp")
-
-add_custom_command(
-  OUTPUT "${MINIZ_FETCH_STAMP}"
-  COMMAND ${CMAKE_COMMAND}
-    -DGIT_EXECUTABLE:FILEPATH=${GIT_EXECUTABLE}
-    -DREPO_ROOT:PATH=${CMAKE_SOURCE_DIR}
-    -DSUBMODULE_PATH:STRING=externals/miniz-cpp
-    -DLOCK_PATH:FILEPATH=${CMAKE_BINARY_DIR}/cmake-submodule-update.lock
-    -P ${CMAKE_SOURCE_DIR}/src/main/cmake/git_submodule_update_locked.cmake
-  COMMAND ${CMAKE_COMMAND} -E touch "${MINIZ_FETCH_STAMP}"
-  DEPENDS
-    "${CMAKE_SOURCE_DIR}/.gitmodules"
-    "${CMAKE_SOURCE_DIR}/src/main/cmake/git_submodule_update_locked.cmake"
-  WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-  COMMENT "Fetching miniz-cpp's source files"
-)
-
-add_custom_command(
-  OUTPUT "${MINIZ_INCLUDE_DIR}/zip_file.hpp"
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${MINIZ_INCLUDE_DIR}"
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${MINIZ_SOURCE_DIR}/zip_file.hpp" "${MINIZ_INCLUDE_DIR}/zip_file.hpp"
-  DEPENDS
-    "${MINIZ_FETCH_STAMP}"
-    "${MINIZ_SOURCE_DIR}/zip_file.hpp"
-  COMMENT "Copying miniz-cpp/zip_file.hpp to include directory"
-)
-
-add_custom_target(generate_miniz ALL
-  DEPENDS
-    "${MINIZ_INCLUDE_DIR}/zip_file.hpp"
-)
-
-if(MINGW)
-  set_property(DIRECTORY APPEND PROPERTY
-    ADDITIONAL_CLEAN_FILES "${MINIZ_INCLUDE_DIR}"
-  )
-endif()
 
 # define precompiled headers
 set(TESTS1_PCH_HEADER ${CMAKE_SOURCE_DIR}/src/test/resources/pch.h)
@@ -375,6 +336,7 @@ target_link_libraries(tests1
     sakura_core
     GTest::gtest
     GTest::gmock
+    miniz-cpp::miniz-cpp
 )
 
 set_target_properties(tests1
@@ -414,6 +376,5 @@ add_dependencies(tests1
   test_resource_zip
   test_outline_zip
   test_dllplugin_zip
-  generate_miniz
   ppa_stub
 )

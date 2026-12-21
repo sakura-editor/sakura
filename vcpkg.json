@@ -12,6 +12,7 @@
       "name": "gtest",
       "platform": "static"
     },
+    "miniz-cpp",
     "ppa-stub"
   ]
 }

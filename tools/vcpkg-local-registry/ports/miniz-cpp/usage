@@ -1,0 +1,8 @@
+The package miniz-cpp provides a CMake target:
+
+    find_package(miniz-cpp CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE miniz-cpp::miniz-cpp)
+
+Include the header with:
+
+    #include <miniz-cpp/zip_file.hpp>

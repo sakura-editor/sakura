@@ -1,0 +1,18 @@
+﻿{
+  "name": "miniz-cpp",
+  "version": "0.13.0",
+  "port-version": 0,
+  "license": "MIT",
+  "description": "A cross-platform header-only C++14 library for reading and writing ZIP files",
+  "homepage": "https://github.com/tfussell/miniz-cpp",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}

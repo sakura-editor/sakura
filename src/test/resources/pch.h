@@ -28,6 +28,7 @@ using ::testing::Le;
 using ::testing::Lt;
 using ::testing::MatchesRegex;
 using ::testing::Ne;
+using ::testing::Not;
 using ::testing::NotNull;
 using ::testing::Return;
 using ::testing::StartsWith;

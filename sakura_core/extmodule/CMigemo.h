@@ -30,7 +30,7 @@ Migemo はローマ字のまま日本語をインクリメンタル検索する�
 
 #include "cmigemo/migemo.h"
 
-class CMigemo : public CDllImp, public TSingleInstance<CMigemo> {
+class CMigemo : public CDllImp, public TSakuraSingleton<CMigemo> {
 public:
 	CMigemo() = default;
 	~CMigemo() override;

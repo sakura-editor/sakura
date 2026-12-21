@@ -1,6 +1,8 @@
 get_filename_component(REPO_ROOT "${CURRENT_PORT_DIR}/../../../.." ABSOLUTE)
 set(BREGONIG_SOURCE_DIR "${REPO_ROOT}/externals/bregonig")
 
+vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
+
 if(NOT EXISTS "${BREGONIG_SOURCE_DIR}/src/bregexp.h")
   message(FATAL_ERROR "bregonig source not found: ${BREGONIG_SOURCE_DIR}")
 endif()
@@ -28,9 +30,6 @@ find_program(VSWHERE vswhere
 if(NOT VSWHERE)
   message(FATAL_ERROR "vswhere not found. Install Visual Studio 2017 or later.")
 endif()
-
-set(VCPKG_POLICY_DLLS_WITHOUT_LIBS enabled)
-set(VCPKG_POLICY_DLLS_IN_STATIC_LIBRARY enabled)
 
 execute_process(
   COMMAND "${VSWHERE}" -latest -find "Common7/Tools/VsDevCmd.bat"
@@ -60,19 +59,32 @@ string(REPLACE
   BREGONIG_MAKEFILE_CONTENT
   "${BREGONIG_MAKEFILE_CONTENT}"
 )
+if(VCPKG_CRT_LINKAGE STREQUAL "dynamic")
+  set(BREGONIG_CRT_RELEASE "/MD")
+  set(BREGONIG_CRT_DEBUG "/MDd")
+else()
+  set(BREGONIG_CRT_RELEASE "/MT")
+  set(BREGONIG_CRT_DEBUG "/MTd")
+endif()
+string(REGEX REPLACE
+  "!ifdef USE_MSVCRT\r?\nCPPFLAGS = \\\$\\(CPPFLAGS\\) /MD\r?\n!else\r?\n!ifdef DEBUG\r?\nCPPFLAGS = \\\$\\(CPPFLAGS\\) /MTd\r?\n!else\r?\nCPPFLAGS = \\\$\\(CPPFLAGS\\) /MT\r?\n!endif\r?\n!endif"
+  "!ifdef DEBUG\nCPPFLAGS = $(CPPFLAGS) ${BREGONIG_CRT_DEBUG}\n!else\nCPPFLAGS = $(CPPFLAGS) ${BREGONIG_CRT_RELEASE}\n!endif"
+  BREGONIG_MAKEFILE_CONTENT
+  "${BREGONIG_MAKEFILE_CONTENT}"
+)
 file(WRITE "${BREGONIG_MAKEFILE}" "${BREGONIG_MAKEFILE_CONTENT}")
 
 # Prepare onigmo dependency (in vcpkg_installed)
 set(ONIGMO_INSTALLED "${CURRENT_INSTALLED_DIR}")
-if(NOT EXISTS "${ONIGMO_INSTALLED}/include/onigmo.h")
-  message(FATAL_ERROR "onigmo not installed: ${ONIGMO_INSTALLED}/include/onigmo.h")
+if(NOT EXISTS "${ONIGMO_INSTALLED}/include/onigmo/onigmo.h")
+  message(FATAL_ERROR "onigmo not installed: ${ONIGMO_INSTALLED}/include/onigmo/onigmo.h")
 endif()
 
 # Create onigmo directory structure that Makefile expects
 file(MAKE_DIRECTORY "${BUILD_DIR}/src/onigmo/build_${TARGET_CPU}" "${BUILD_DIR}/src/onigmo/build_${TARGET_CPU}d")
 
 # Copy headers
-file(COPY "${ONIGMO_INSTALLED}/include/onigmo.h" DESTINATION "${BUILD_DIR}/src/onigmo/")
+file(COPY "${ONIGMO_INSTALLED}/include/onigmo/onigmo.h" DESTINATION "${BUILD_DIR}/src/onigmo/")
 
 # ---- Release build ----
 file(COPY "${ONIGMO_INSTALLED}/lib/onigmo.lib" 
@@ -120,20 +132,29 @@ vcpkg_execute_required_process(
 
 # ---- Verify outputs ----
 set(REL_DLL "${BUILD_DIR}/src/obj${TARGET_CPU}/bregonig.dll")
+set(REL_LIB "${BUILD_DIR}/src/obj${TARGET_CPU}/bregonig.lib")
 set(DBG_DLL "${BUILD_DIR}/src/obj${TARGET_CPU}d/bregonig.dll")
-if(NOT EXISTS "${REL_DLL}")
-  message(FATAL_ERROR "Release DLL not found: ${REL_DLL}")
-endif()
-if(NOT EXISTS "${DBG_DLL}")
-  message(FATAL_ERROR "Debug DLL not found: ${DBG_DLL}")
-endif()
+set(DBG_LIB "${BUILD_DIR}/src/obj${TARGET_CPU}d/bregonig.lib")
+foreach(_required IN ITEMS "${REL_DLL}" "${REL_LIB}" "${DBG_DLL}" "${DBG_LIB}")
+  if(NOT EXISTS "${_required}")
+    message(FATAL_ERROR "Expected bregonig artifact not found: ${_required}")
+  endif()
+endforeach()
 
 # ---- Install files ----
-file(MAKE_DIRECTORY "${CURRENT_PACKAGES_DIR}/bin" "${CURRENT_PACKAGES_DIR}/debug/bin" "${CURRENT_PACKAGES_DIR}/include")
+file(MAKE_DIRECTORY
+  "${CURRENT_PACKAGES_DIR}/bin"
+  "${CURRENT_PACKAGES_DIR}/debug/bin"
+  "${CURRENT_PACKAGES_DIR}/lib"
+  "${CURRENT_PACKAGES_DIR}/debug/lib"
+  "${CURRENT_PACKAGES_DIR}/include/bregonig"
+)
 
 file(INSTALL "${REL_DLL}" DESTINATION "${CURRENT_PACKAGES_DIR}/bin")
 file(INSTALL "${DBG_DLL}" DESTINATION "${CURRENT_PACKAGES_DIR}/debug/bin")
-file(INSTALL "${BUILD_DIR}/src/bregexp.h" DESTINATION "${CURRENT_PACKAGES_DIR}/include")
+file(INSTALL "${REL_LIB}" DESTINATION "${CURRENT_PACKAGES_DIR}/lib")
+file(INSTALL "${DBG_LIB}" DESTINATION "${CURRENT_PACKAGES_DIR}/debug/lib")
+file(INSTALL "${BUILD_DIR}/src/bregexp.h" DESTINATION "${CURRENT_PACKAGES_DIR}/include/bregonig")
 
 # ---- CMake config ----
 file(MAKE_DIRECTORY "${CURRENT_PACKAGES_DIR}/share/bregonig")

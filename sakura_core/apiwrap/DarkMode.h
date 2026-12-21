@@ -8,7 +8,7 @@
 */
 #pragma once
 
-#include <Darkmodelib.h>
+#include <darkmodelib/Darkmodelib.h>
 
 // 互換性のためエイリアスを切る（Darkmodelibが定義する名前空間が変更されてしまった。）
 namespace DarkMode = dmlib;

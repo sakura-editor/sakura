@@ -4,6 +4,9 @@
     "baseline": "000d1bda1ffa95a73e0b40334fa4103d6f4d3d48",
     "repository": "https://github.com/microsoft/vcpkg"
   },
+  "overlay-triplets": [
+    "tools/vcpkg-triplets"
+  ],
   "registries": [
     {
       "baseline": "2026-10-28",
@@ -13,6 +16,7 @@
         "cmigemo",
         "darkmodelib",
         "dll-plugin1",
+        "miniz-cpp",
         "onigmo",
         "ppa-stub"
       ],

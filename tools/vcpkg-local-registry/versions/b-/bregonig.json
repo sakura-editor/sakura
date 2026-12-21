@@ -2,7 +2,7 @@
     "versions": [
         {
           "version": "4.20.0",
-          "port-version": 0,
+          "port-version": 2,
           "path": "$/ports/bregonig"
         }
     ]

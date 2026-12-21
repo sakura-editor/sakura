@@ -91,7 +91,7 @@ set_target_properties(darkmodelib
 
 install(FILES
   "${DARKMODELIB_ROOT}/include/Darkmodelib.h"
-  DESTINATION include
+  DESTINATION include/darkmodelib
 )
 
 install(TARGETS darkmodelib EXPORT darkmodelib-targets

@@ -1,4 +1,4 @@
-cmigemo provides CMake targets and dictionary zip paths:
+The package cmigemo provides a CMake target and dictionary zip paths:
 
   find_package(cmigemo CONFIG REQUIRED)
   target_link_libraries(main PRIVATE cmigemo::cmigemo)
