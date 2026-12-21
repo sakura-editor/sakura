@@ -403,10 +403,10 @@ TEST(string_ex, strprintfA_small_output)
 	EXPECT_STREQ("1234567890123456", text.c_str());
 }
 
+TEST(string_ex, MsvcOnlyTestCase(strprintfA101))
+{
 #if defined(_MSC_VER) && defined(_DEBUG)
 
-TEST(string_ex, strprintfA101)
-{
 	MsvcInvalidParameterHandlerDisabler disabler{};	// 無効なパラメーターハンドラーを無効化
 
 	MsvcReportMode reportMode{}; // アサーションダイアログを抑制
@@ -416,10 +416,14 @@ TEST(string_ex, strprintfA101)
 	const auto ret = strprintf(format, "arg");
 	EXPECT_THAT(errno, Eq(EINVAL));
 	EXPECT_THAT(ret, StrEq(""));
+
+#endif // defined(_MSC_VER) && defined(_DEBUG)
 }
 
-TEST(string_ex, strprintfW101)
+TEST(string_ex, MsvcOnlyTestCase(strprintfW101))
 {
+#if defined(_MSC_VER) && defined(_DEBUG)
+
 	MsvcInvalidParameterHandlerDisabler disabler{};	// 無効なパラメーターハンドラーを無効化
 
 	MsvcReportMode reportMode{}; // アサーションダイアログを抑制
@@ -429,9 +433,9 @@ TEST(string_ex, strprintfW101)
 	const auto ret = strprintf(format, L"arg");
 	EXPECT_THAT(errno, Eq(EINVAL));
 	EXPECT_THAT(ret, StrEq(L""));
-}
 
 #endif // defined(_MSC_VER) && defined(_DEBUG)
+}
 
 TEST(string_ex, strprintfA102)
 {

@@ -45,3 +45,10 @@ void PrintTo(ECodeType eCodeType, std::ostream* os);
 
 //! googletestに行終端子を出力させる 
 void PrintTo(EEolType eEolType, std::ostream* os);
+
+// MSVCデバッグビルドでしか動かないテストを定義するためのマクロ
+#if defined(_MSC_VER) && defined(_DEBUG)
+#define MsvcOnlyTestCase(name) name
+#else
+#define MsvcOnlyTestCase(name) DISABLED_##name
+#endif // if defined(_MSC_VER) && defined(_DEBUG)

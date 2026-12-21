@@ -1167,13 +1167,13 @@ TEST(CopiedTextData, EnumFormatEtc001)
 	EXPECT_HRESULT_EQ(pEnumFormatEtc->Skip(1), S_FALSE);
 }
 
-#if defined(_MSC_VER) && defined(_DEBUG)
-
 /*!
  * EnumFormatEtc のテスト。
  */
-TEST(CopiedTextData, EnumFormatEtc101)
+TEST(CopiedTextData, MsvcOnlyTestCase(EnumFormatEtc101))
 {
+#if defined(_MSC_VER) && defined(_DEBUG)
+
 	const auto target = CDataObject::make_instance(L"abc");
 
 	cxx::com_pointer<IEnumFORMATETC> pEnumFormatEtc = nullptr;
@@ -1182,9 +1182,9 @@ TEST(CopiedTextData, EnumFormatEtc101)
 	const testing::CrtAllocHook<CEnumFORMATETC, _HOOK_ALLOC> allocHook;
 
 	EXPECT_HRESULT_EQ(target->EnumFormatEtc(DATADIR_GET, &pEnumFormatEtc), E_OUTOFMEMORY);
-}
 
 #endif // if defined(_MSC_VER) && defined(_DEBUG)
+}
 
 /*!
  * QueryGetData のテスト。
