@@ -287,7 +287,7 @@ jobs:
       id: install_build_wrapper
       if: ${{ matrix.platform == 'x64' && matrix.config == 'Debug' }}
       continue-on-error: true
-      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+      uses: SonarSource/sonarqube-scan-action/install-build-wrapper@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
 
     - name: Install Build Wrapper (fallback)
       if: ${{ matrix.platform == 'x64' && matrix.config == 'Debug' && steps.install_build_wrapper.outcome == 'failure' }}
