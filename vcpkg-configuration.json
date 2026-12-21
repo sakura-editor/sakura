@@ -13,6 +13,7 @@
         "cmigemo",
         "darkmodelib",
         "dll-plugin1",
+        "miniz-cpp",
         "onigmo",
         "ppa-stub"
       ],

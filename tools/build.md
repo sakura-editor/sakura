@@ -139,6 +139,10 @@ git submodule update --init --recursive
 
 サブモジュールを取得すると、Visual Studioまたは`build-sln.bat`による初回ビルド時にvcpkgが自動で初期化され、必要な外部ライブラリが取得・ビルドされます。
 通常は`bootstrap-vcpkg.bat`を手動実行する必要はありません。
+テスト用のminiz-cppもローカルレジストリのvcpkgポートでインストールします。
+ソースは`externals/miniz-cpp`サブモジュールを使用し、ヘッダーは`vcpkg_installed/<triplet>/include/miniz-cpp/zip_file.hpp`に配置されます。
+ヘッダーオンリーのため、リンク用のライブラリファイルは生成されません。
+旧構成でビルド済みの場合は、`build/<Platform>/CMakeTools/include/miniz-cpp/zip_file.hpp`を削除してから再ビルドしてください。古いコピーが残っていると、vcpkgのヘッダーより優先される場合があります。
 うまくいかない場合、`sakura.sln`があるフォルダーで以下を試してください。
 
 ```powershell

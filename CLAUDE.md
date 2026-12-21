@@ -172,7 +172,7 @@ All third-party code lives under `externals/` as git submodules:
 - `ctags` — Tag jump support
 - `diffutils` — File diff
 - `googletest` — Unit testing
-- `miniz-cpp` — ZIP handling (tests only)
+- `miniz-cpp` — Header-only ZIP handling (tests only), installed via the local vcpkg registry
 - `darkmodelib` — Windows dark mode support
 
 ### CI
