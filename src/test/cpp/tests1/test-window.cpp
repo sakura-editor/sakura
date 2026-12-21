@@ -420,7 +420,7 @@ TEST_F(Shell32, ShellExecuteExW001)
 	// モックは使わない
 	Target::resetInstance();
 
-	const auto path = GetIniFileName().replace_filename(L"test.bat");
+	const auto path = std::filesystem::current_path() / L"test.bat";
 
 	std::error_code ec;
 	std::filesystem::remove(path, ec);
