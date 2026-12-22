@@ -230,6 +230,24 @@ private:
 		return 0;
 	}
 
+	//! ドライブ相対のパス(C:work など。\ や / がドライブの直後に無い)か
+	static bool IsDriveRelativePath( std::wstring_view path )
+	{
+		return 2 <= path.length() && L':' == path[1]
+			&& ( (L'A' <= path[0] && path[0] <= L'Z') || (L'a' <= path[0] && path[0] <= L'z') )
+			&& _IS_REL_PATH( std::wstring( path ).c_str() );
+	}
+
+	//! フォルダーのパターンの末尾の \ と / を取り除く(付いていると FindFirstFile() が失敗する)。ドライブのルート(C:\)は残す
+	static std::wstring ChopFolderDelimiter( std::wstring key )
+	{
+		while( 1 < key.length() && ( key.ends_with( L'\\' ) || key.ends_with( L'/' ) )
+		 && !( 3 == key.length() && L':' == key[1] ) ){
+			key.pop_back();
+		}
+		return key;
+	}
+
 	/*!
 		@brief ファイルパターン 1 つを解析して、種類ごとの配列に振り分ける
 		@param[in]	pattern				引用符を取り除いた 1 要素(先頭の ! と # は種類の指定)
@@ -254,12 +272,21 @@ private:
 			keyType = FILTER_EXCEPT_FOLDER;
 		}
 
+		// 空の要素("" や ! だけ)は捨てる
+		if( token[0] == L'\0' ){
+			return 0;
+		}
+
 		// 除外ファイルを正規表現として扱うときは、パスとしての検査(ValidateKey・絶対パス)をしない
 		if( bExceptFileRegex && keyType == FILTER_EXCEPT_FILE ){
-			if( token[0] != L'\0' ){
-				push_back_unique( m_vecExceptFileRegexKeys, token );
-			}
+			push_back_unique( m_vecExceptFileRegexKeys, token );
 			return 0;
+		}
+
+		std::wstring strFolder;
+		if( keyType == FILTER_EXCEPT_FOLDER ){
+			strFolder = ChopFolderDelimiter( token );
+			token = strFolder.c_str();
 		}
 
 		const bool bRelPath = _IS_REL_PATH( token );
@@ -268,8 +295,8 @@ private:
 			return nValidStatus;
 		}
 		if( keyType == FILTER_SEARCH ){
-			if( !bRelPath ){
-				return 2; // 絶対パス指定は不可
+			if( !bRelPath || IsDriveRelativePath( token ) ){
+				return 2; // 絶対パス・ドライブ相対のパス(C:*.txt など)の指定は不可
 			}
 			push_back_unique( m_vecSearchFileKeys, token );
 			return 0;

@@ -201,6 +201,50 @@ TEST(CGrepEnumKeys, SetFileKeys_AbsoluteSearchWithSlashIsError)
 }
 
 /*!
+	@brief ドライブ相対のパスも、検索対象に指定するとエラーになること
+
+	基準のフォルダーの後ろにつなぐと、使えない名前(基準\C:work など)になり、何も見つからないため。
+	: が 2 文字目に無いもの(:HWND: など)は、ドライブ相対のパスではない。
+*/
+TEST(CGrepEnumKeys, SetFileKeys_DriveRelativeSearchIsError)
+{
+	CGrepEnumKeys keys;
+	EXPECT_THAT(keys.SetFileKeys(LR"(C:work\*.cpp)"), Eq(2));
+	EXPECT_THAT(keys.SetFileKeys(L"c:*.cpp"), Eq(2));
+	EXPECT_THAT(keys.SetFileKeys(L"C:"), Eq(2));
+	EXPECT_THAT(keys.SetFileKeys(L":HWND:0"), Eq(0));
+	EXPECT_THAT(keys.SetFileKeys(LR"(work\*.cpp)"), Eq(0));
+}
+
+/*!
+	@brief 空の要素を捨て、検索対象が空の要素だけなら既定のワイルドカードが補われること
+*/
+TEST(CGrepEnumKeys, SetFileKeys_IgnoresEmptyElements)
+{
+	CGrepEnumKeys keys;
+	const std::wstring emptyOnly = LR"("" ! #)";	// 引用符を含む文字列はマクロの外で作る(C2017 の回避)
+	EXPECT_THAT(keys.SetFileKeys(emptyOnly.c_str()), Eq(0));
+	EXPECT_THAT(ToStrings(keys.m_vecSearchFileKeys), Eq(std::vector<std::wstring>({ L"*.*" })));
+	EXPECT_THAT(keys.m_vecExceptFileKeys.empty(), IsTrue());
+	EXPECT_THAT(keys.m_vecExceptFolderKeys.empty(), IsTrue());
+
+	const std::wstring withEmpty = LR"("" *.cpp)";
+	EXPECT_THAT(keys.SetFileKeys(withEmpty.c_str()), Eq(0));
+	EXPECT_THAT(ToStrings(keys.m_vecSearchFileKeys), Eq(std::vector<std::wstring>({ L"*.cpp" })));
+}
+
+/*!
+	@brief 除外フォルダーの末尾の \ と / が取り除かれること(ドライブのルートは残す)
+*/
+TEST(CGrepEnumKeys, SetFileKeys_ExceptFolderTrailingDelimiter)
+{
+	CGrepEnumKeys keys;
+	EXPECT_THAT(keys.SetFileKeys(LR"(#obj\ #bin/ #sub\obj\ #tmp*\ #C:\work\obj\ #C:/work/bin/ #D:\)"), Eq(0));
+	EXPECT_THAT(ToStrings(keys.m_vecExceptFolderKeys), Eq(std::vector<std::wstring>({ L"obj", L"bin", LR"(sub\obj)", L"tmp*" })));
+	EXPECT_THAT(ToStrings(keys.m_vecExceptAbsFolderKeys), Eq(std::vector<std::wstring>({ LR"(C:\work\obj)", LR"(C:\work\bin)", L"D:\\" })));
+}
+
+/*!
 	@brief / で区切った絶対パスの除外が、\ 区切りにそろえて絶対パスの配列に振り分けられること
 */
 TEST(CGrepEnumKeys, SetFileKeys_AbsoluteExceptWithSlash)

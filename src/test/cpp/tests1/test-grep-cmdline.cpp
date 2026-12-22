@@ -350,6 +350,14 @@ TEST_F(GrepCommandLineTest, ExcludePatternsWithComma)
 	EXPECT_THAT(LineContaining(text, LR"(\obj\x.txt()").empty(), IsFalse());
 }
 
+//! 除外フォルダーの末尾に \ が付いていても除外する
+TEST_F(GrepCommandLineTest, ExcludeFolderWithTrailingBackslash)
+{
+	AddBasicFiles();
+	EXPECT_THAT(Grep(L"HIT", LR"(#sub\;*.txt)", L"XS"), Eq(3u));
+	EXPECT_THAT(Contains(GetDocumentText(), L"d.txt"), IsFalse());
+}
+
 //! 複数のフォルダー(; 区切り)と、; を含むフォルダー名(引用符付き)
 TEST_F(GrepCommandLineTest, MultipleFolders)
 {
