@@ -181,7 +181,9 @@
     <ClCompile Include="..\src\test\cpp\tests1\test-cesi.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-charset.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-format.cpp" />
-    <ClCompile Include="..\src\test\cpp\tests1\test-grep-cmdline.cpp" />
+    <ClCompile Include="..\src\test\cpp\tests1\test-grep-cmdline.cpp">
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="..\src\test\cpp\tests1\test-grep-dialog.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-grep-exclude-regex.cpp" />
     <ClCompile Include="..\src\test\cpp\tests1\test-grep-newwindow.cpp" />

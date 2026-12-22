@@ -304,6 +304,7 @@ if(MSVC)
   target_link_options(tests1 PRIVATE /MANIFEST:NO)
   set_source_files_properties(
     "${CMAKE_SOURCE_DIR}/src/test/cpp/tests1/test-csakuraenvironment.cpp"
+    "${CMAKE_SOURCE_DIR}/src/test/cpp/tests1/test-grep-cmdline.cpp"
     "${CMAKE_SOURCE_DIR}/src/test/cpp/tests1/test-window.cpp"
     PROPERTIES
       COMPILE_OPTIONS "/bigobj"
