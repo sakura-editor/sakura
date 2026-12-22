@@ -20,6 +20,7 @@
 #include "basis/EditInfo.h"
 #include "doc/logic/CDocLineMgr.h"
 #include "config/system_constants.h"
+#include "util/os/MockKernel32.hpp"
 #include "util/os/MockOle32.hpp"
 #include "util/os/MockUser32.hpp"
 #include "extmodule/CBregexp.h"
@@ -1225,34 +1226,19 @@ TEST_F(GrepCommandLineTest, ReplaceWriteOpenError)
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 }
 
-/*!
-	置換: .skrnew への書き込みに失敗すると、結果にメッセージを出し、元のファイルは変わらない
-
-	.skrnew を先に作り、別のハンドルで中身の範囲をロックしておく。ファイルは開けるが、書き込みだけが失敗する。
-	短いファイルは閉じる前の書き出しで、長いファイルは書いている途中で失敗する。
-	置換した数には数えず、.skrnew も残さない。
-*/
-TEST_F(GrepCommandLineTest, ReplaceWriteError)
+//! 置換: 同じ名前の .skrnew が既にあると、結果にメッセージを出し、元のファイルも .skrnew も変わらない(O の有無によらない)
+TEST_F(GrepCommandLineTest, ReplaceKeepsExistingNewFile)
 {
-	for (const size_t length : { size_t{ 0 }, size_t{ 100000 } }) {
-		SCOPED_TRACE(length);
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
 		ResetDocument();
-		const std::string original = "HIT" + std::string(length, 'x') + "\r\n";
-		folder.AddFile(L"w.txt", original);
-		folder.AddFile(L"w.txt.skrnew", "");
-		const auto path = folder.Path() / L"w.txt.skrnew";
-		const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-		ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
-		OVERLAPPED overlapped{};
-		const BOOL locked = ::LockFileEx(hLocked, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, MAXDWORD, 0, &overlapped);
-		const DWORD hitCount = Grep(L"HIT", L"w.txt", L"X", LR"(-GREPR="REP")");
-		::CloseHandle(hLocked);	// ロックも外れる
-
-		EXPECT_THAT(locked, Ne(FALSE));	// 前提
-		EXPECT_THAT(hitCount, Eq(0u));
+		folder.AddFile(L"a.txt", "HIT\r\n");
+		folder.AddFile(L"a.txt.skrnew", "KEEP ME\r\n");
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(0u));
 		EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEWRITE)), IsTrue());
-		EXPECT_THAT(folder.ReadFile(L"w.txt") == original, IsTrue());	// 失敗したときに長い内容を出さないよう、比べた結果だけを見る
-		EXPECT_THAT(folder.Exists(L"w.txt.skrnew"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT\r\n"));
+		EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("KEEP ME\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
 	}
 }
 
@@ -1281,7 +1267,7 @@ TEST_F(GrepCommandLineTest, ReplaceFileOpenError)
 /*!
 	置換: 元のファイルが共有読み取りで開かれていると置き換えられないので、結果にメッセージを出し、元のファイルは変わらない
 
-	【現状の制限】書き出した .skrnew は消されずに残る。
+	元のファイルが残っているので、書き出した .skrnew は消す。ファイルを閉じれば、そのままもう一度置換できる。
 */
 TEST_F(GrepCommandLineTest, ReplaceLockedFile)
 {
@@ -1295,13 +1281,17 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFile)
 	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
-	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
+	EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsFalse());
+
+	ResetDocument();
+	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")"), Eq(3u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP x REP\r\nnone\r\nREP\r\n"));
 }
 
 /*!
 	置換 + O(バックアップ): 元のファイルを .skrold に移せないと、結果にメッセージを出し、元のファイルは変わらない
 
-	【現状の制限】書き出した .skrnew は消されずに残る。
+	元のファイルが残っているので、書き出した .skrnew は消す。
 */
 TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 {
@@ -1316,7 +1306,7 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFileWithBackup)
 	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
-	EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsTrue());	// 【現状の制限】
+	EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsFalse());
 }
 
 //! 置換 + O(バックアップ): 元のファイルを置き換えられないときは、前に作った .skrold が残る
@@ -1333,55 +1323,6 @@ TEST_F(GrepCommandLineTest, ReplaceLockedFileKeepsOldBackup)
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_REPLACE)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("old backup\r\n"));
-}
-
-/*!
-	置換: 書き出した .skrnew で元のファイルを置き換えられないと、結果にメッセージを出し、元のファイルは変わらない
-
-	.skrnew を、読み書きは共有し、削除(名前の変更)は共有せずに開いておく。
-	置換の書き出しは .skrnew に書けるが、.skrnew で元のファイルを置き換えられない。
-
-	【現状の制限】書き出した .skrnew は消されずに残る。
-*/
-TEST_F(GrepCommandLineTest, ReplaceNewFileLocked)
-{
-	AddBasicFiles();
-	folder.AddFile(L"a.txt.skrnew", "");
-	const auto path = folder.Path() / L"a.txt.skrnew";
-	const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
-	Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")");
-	::CloseHandle(hLocked);
-
-	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
-	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
-	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 置き換えられなかったのは元のファイル
-	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
-	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
-}
-
-/*!
-	置換 + O(バックアップ): 書き出した .skrnew で元のファイルを置き換えられないと、結果にメッセージを出し、元のファイルは変わらない
-
-	置き換えに失敗したときは .skrold を作らない。
-	【現状の制限】書き出した .skrnew は消されずに残る。
-*/
-TEST_F(GrepCommandLineTest, ReplaceNewFileLockedWithBackup)
-{
-	AddBasicFiles();
-	folder.AddFile(L"a.txt.skrnew", "");
-	const auto path = folder.Path() / L"a.txt.skrnew";
-	const HANDLE hLocked = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-	ASSERT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));
-	Grep(L"HIT", L"a.txt", L"XO", LR"(-GREPR="REP")");
-	::CloseHandle(hLocked);
-
-	ASSERT_THAT(ResourcePrefix(STR_GREP_REP_ERR_REPLACE).empty(), IsFalse());
-	EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
-	EXPECT_THAT(Contains(GetDocumentText(), L"\\a.txt]"), IsTrue());	// 置き換えられなかったのは元のファイル
-	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
-	EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
-	EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP x REP\r\nnone\r\nREP\r\n"));	// 【現状の制限】
 }
 
 //! Grep は隠し・読み取り専用・システムのファイルも検索する(除外のオプションはファイルツリーでだけ使われる)
@@ -2981,6 +2922,143 @@ TEST_F(GrepProgressTest, CancelReplaceKeepsFile)
 	EXPECT_THAT(folder.ReadFile(L"r.txt"), StrEq("HIT\r\nHIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"r.txt.skrnew"), IsFalse());
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
+}
+
+/*!
+	@brief 置換の書き出しが始まった後に、1 回だけ action を呼ぶ
+
+	Grep 置換は 1 行ごとに、それまでに置換した数を SetHitCount() で表示する。
+	1 行目に一致があれば、2 行目を読んだときには .skrnew ができているので、書き出しの途中の失敗を起こすのに使う。
+*/
+class ReplaceStartedProgress : public FakeGrepProgress {
+public:
+	explicit ReplaceStartedProgress(std::function<void()> action)
+		: m_action(std::move(action))
+	{
+	}
+
+	void SetHitCount(int nHitCount) override
+	{
+		FakeGrepProgress::SetHitCount(nHitCount);
+		if (0 < nHitCount && m_action) {
+			std::exchange(m_action, nullptr)();
+		}
+	}
+
+private:
+	std::function<void()> m_action;	//!< まだ呼んでいない処理
+};
+
+/*!
+	置換: .skrnew への書き込みに失敗すると、結果にメッセージを出し、元のファイルは変わらない
+
+	書き出しが始まった後に、別のハンドルで .skrnew の中身の範囲をロックし、書き込みだけを失敗させる。
+	短いファイルは閉じる前の書き出しで、長いファイルは書いている途中で失敗する。
+	置換した数には数えず、.skrnew も残さない。
+*/
+TEST_F(GrepProgressTest, ReplaceWriteError)
+{
+	for (const size_t length : { size_t{ 0 }, size_t{ 100000 } }) {
+		SCOPED_TRACE(length);
+		ResetDocument();
+		const std::string original = "HIT\r\n" + std::string(length, 'x') + "\r\n";
+		folder.AddFile(L"w.txt", original);
+		const auto path = folder.Path() / L"w.txt.skrnew";
+		HANDLE hLocked = INVALID_HANDLE_VALUE;
+		BOOL locked = FALSE;
+		ReplaceStartedProgress progress([&path, &hLocked, &locked] {
+			hLocked = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+			OVERLAPPED overlapped{};
+			locked = ::LockFileEx(hLocked, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, MAXDWORD, 0, &overlapped);
+		});
+		const DWORD hitCount = GrepWith(progress, L"HIT", L"w.txt", L"X", LR"(-GREPR="REP")");
+		if (hLocked != INVALID_HANDLE_VALUE) {
+			::CloseHandle(hLocked);	// ロックも外れる
+		}
+
+		EXPECT_THAT(locked, Ne(FALSE));	// 前提
+		EXPECT_THAT(hitCount, Eq(0u));
+		EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_ERR_FILEWRITE)), IsTrue());
+		EXPECT_THAT(folder.ReadFile(L"w.txt") == original, IsTrue());	// 失敗したときに長い内容を出さないよう、比べた結果だけを見る
+		EXPECT_THAT(folder.Exists(L"w.txt.skrnew"), IsFalse());
+	}
+}
+
+/*!
+	置換: 書き出した .skrnew で元のファイルを置き換えられないと、結果にメッセージを出し、元のファイルは変わらない(O の有無によらない)
+
+	書き出しが始まった後に、.skrnew を、読み書きは共有し、削除(名前の変更)は共有せずに開く。
+	開かれている間は消すこともできないので、.skrnew は残る。
+*/
+TEST_F(GrepProgressTest, ReplaceNewFileLocked)
+{
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"a.txt", "HIT\r\nnone\r\n");
+		const auto path = folder.Path() / L"a.txt.skrnew";
+		HANDLE hLocked = INVALID_HANDLE_VALUE;
+		ReplaceStartedProgress progress([&path, &hLocked] {
+			hLocked = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		});
+		EXPECT_THAT(GrepWith(progress, L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(0u));
+		EXPECT_THAT(hLocked, Ne(INVALID_HANDLE_VALUE));	// 前提
+		if (hLocked != INVALID_HANDLE_VALUE) {
+			::CloseHandle(hLocked);
+		}
+
+		const auto text = GetDocumentText();
+		EXPECT_THAT(Contains(text, ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+		EXPECT_THAT(Contains(text, L"\\a.txt]"), IsTrue());	// 置き換えられなかったのは元のファイル
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT\r\nnone\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP\r\nnone\r\n"));
+		std::filesystem::remove(path);	// 残っていると、次の置換が始まらない
+	}
+}
+
+/*!
+	置換: 置き換えの途中で元の名前のファイルが無くなったときは、置換後の内容の .skrnew を残す
+
+	API のエラーの 2 つ(O 無し: 元のファイルが消えた、O あり: 元のファイルがバックアップの名前になった)を、モックで起こす。
+*/
+TEST_F(GrepProgressTest, ReplaceKeepsNewFileWhenOriginalIsGone)
+{
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"a.txt", "HIT\r\nnone\r\n");
+		// 書き出しが始まった後に差し替える(ライブラリの読み込みなどには本物を使わせる)
+		ReplaceStartedProgress progress([] {
+			Kernel32::setInstance<MockKernel32>();
+			auto& kernel32 = static_cast<MockKernel32&>(*Kernel32::getInstance());
+			EXPECT_CALL(kernel32, GetModuleFileNameW(_, _, _)).WillRepeatedly(::testing::DoDefault());
+			EXPECT_CALL(kernel32, FindResourceG(_, _, _)).WillRepeatedly(::testing::DoDefault());
+			EXPECT_CALL(kernel32, LoadResource(_, _)).WillRepeatedly(::testing::DoDefault());
+			EXPECT_CALL(kernel32, SizeofResource(_, _)).WillRepeatedly(::testing::DoDefault());
+			EXPECT_CALL(kernel32, LockResource(_)).WillRepeatedly(::testing::DoDefault());
+			EXPECT_CALL(kernel32, ReplaceFileW(_, _, _, _, _, _))
+				.WillOnce([](LPCWSTR lpReplaced, LPCWSTR, LPCWSTR lpBackup, DWORD, LPVOID, LPVOID) -> BOOL {
+					if (lpBackup) {
+						::MoveFileExW(lpReplaced, lpBackup, MOVEFILE_REPLACE_EXISTING);
+						::SetLastError(ERROR_UNABLE_TO_MOVE_REPLACEMENT_2);
+					} else {
+						::DeleteFileW(lpReplaced);
+						::SetLastError(ERROR_UNABLE_TO_MOVE_REPLACEMENT);
+					}
+					return FALSE;
+				});
+		});
+		const DWORD hitCount = GrepWith(progress, L"HIT", L"a.txt", opt, LR"(-GREPR="REP")");
+		Kernel32::resetInstance();
+
+		EXPECT_THAT(hitCount, Eq(0u));
+		EXPECT_THAT(Contains(GetDocumentText(), ResourcePrefix(STR_GREP_REP_ERR_REPLACE)), IsTrue());
+		EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP\r\nnone\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), Eq(std::wstring_view(opt) == L"XO"));
+		std::filesystem::remove(folder.Path() / L"a.txt.skrnew");	// 残っていると、次の置換が始まらない
+	}
 }
 
 /*!

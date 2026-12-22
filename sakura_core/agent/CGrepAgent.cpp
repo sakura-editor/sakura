@@ -750,8 +750,7 @@ EGrepHwndTarget GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWi
 		pmemTitle->SetStringHoldBuffer(p, 8);
 	}
 	::SendMessageAny(hWndTarget, MYWM_GETFILEINFO, 0, 0);
-	EditInfo* editInfo = &(GetDllShareData().m_sWorkBuffer.m_EditInfo_MYWM_GETFILEINFO);
-	if( '\0' == editInfo->m_szPath[0] ){
+	if( EditInfo* editInfo = &(GetDllShareData().m_sWorkBuffer.m_EditInfo_MYWM_GETFILEINFO); '\0' == editInfo->m_szPath[0] ){
 		// Grepかアウトプットか無題
 		WCHAR szTitle[_MAX_PATH];
 		WCHAR szGrep[100];
@@ -1195,7 +1194,6 @@ DWORD CGrepAgent::DoGrep(
 
 	cmemMessage.AppendString( L"\r\n\r\n" );
 	nWork = cmemMessage.GetStringLength();
-	pszWork = cmemMessage.GetStringPtr();
 
 	// 自分のウィンドウの編集中のテキストを検索するときは、見出しを足す前の行までを検索する。
 	// 結果のウィンドウで「編集中のテキストから検索」をすると、対象と出力先が同じ文書になり、
@@ -1208,7 +1206,6 @@ DWORD CGrepAgent::DoGrep(
 		AppendResult( *pcOutput, cmemMessage );
 	}
 	cmemMessage._SetStringLength(0);
-	pszWork = nullptr;
 	
 	//	2007.07.22 genta バージョンを取得するために，
 	//	正規表現の初期化を上へ移動
@@ -2128,6 +2125,10 @@ public:
 	void OutputHead()
 	{
 		if( !out ){
+			// 同じ名前のファイルが既にあれば、この Grep 置換で作ったものではないので、上書きしない
+			if( fexist( name ) ){
+				throw CError_WriteFileOpen();
+			}
 			try{
 				out = new CBinaryOutputStream(name.c_str(), true);
 			}catch( const CError_FileOpen& ){
@@ -2183,6 +2184,11 @@ public:
 				cxx::ReplaceFileW( fileName, name, backupName );
 			}catch( const std::system_error& ){
 				AppendReplaceError();	// API が置き換えに失敗した
+				// 元の名前のファイルが残っていれば、書き出したファイルは要らないので消す。
+				// 元の名前のファイルが無くなったときは、置換後の内容がここにしか無いので残す
+				if( fexist( path ) ){
+					::DeleteFile( name.c_str() );
+				}
 				return false;
 			}
 		}
@@ -2283,7 +2289,6 @@ int CGrepAgent::DoGrepReplaceFile(
 		if( pProgress->IsCancelRequested() ){
 			return -1;
 		}
-		int nOutputHitCount = 0;
 		CGrepResultWriter cResultWriter(
 			cmemMessage, sGrepOption,
 			{ .pszFullPath = pszFullPath, .pszBaseFolder = pszBaseFolder, .pszFolder = pszFolder, .pszRelPath = pszRelPath, .pszCodeName = pszCodeName },
@@ -2383,7 +2388,6 @@ int CGrepAgent::DoGrepReplaceFile(
 			if( 0 < cmemMessage.GetStringLength() &&
 				(::GetTickCount64() - m_lastAddTailTime > ADDTAIL_INTERVAL_MILLISEC)
 			){
-				nOutputHitCount = nHitCount;
 				AppendResult( *pOutput, cmemMessage );
 				cmemMessage._SetStringLength(0);
 			}
