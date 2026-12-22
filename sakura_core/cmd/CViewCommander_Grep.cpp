@@ -62,17 +62,13 @@ void CViewCommander::Command_GREP_DIALOG( void )
 	bool bGetHistory = GetEditWindow()->m_cDlgGrep.m_bSetText == false;
 
 	/* 現在カーソル位置単語または選択範囲より検索等のキーを取得 */
-	bool bSet = m_pCommanderView->GetCurrentTextForSearchDlg( cmemCurText, bGetHistory );	// 2006.08.23 ryoji ダイアログ専用関数に変更
-
-	if( bSet ){
+	if( const bool bSet = m_pCommanderView->GetCurrentTextForSearchDlg( cmemCurText, bGetHistory ); bSet ){	// 2006.08.23 ryoji ダイアログ専用関数に変更
 		GetEditWindow()->m_cDlgGrep.m_strText = cmemCurText.GetStringPtr();
 		GetEditWindow()->m_cDlgGrep.m_bSetText = true;
 	}
 
 	/* Grepダイアログの表示 */
-	int nRet = GetEditWindow()->m_cDlgGrep.DoModal( G_AppInstance(), m_pCommanderView->GetHwnd(), GetDocument()->m_cDocFile.GetFilePath() );
-//	MYTRACE( L"nRet=%d\n", nRet );
-	if( !nRet ){
+	if( const int nRet = GetEditWindow()->m_cDlgGrep.DoModal( G_AppInstance(), m_pCommanderView->GetHwnd(), GetDocument()->m_cDocFile.GetFilePath() ); !nRet ){
 		return;
 	}
 	// 編集中のテキストから検索する Grep は、再生のときに同じテキストを指せないので、キーマクロに記録しない
@@ -145,15 +141,14 @@ void CViewCommander::Command_GREP_REPLACE_DLG( void )
 		cDlgGrepRep.m_bSetText = true;
 	}
 
-	if (CRecentSearch replaceKeys{};
+	if (CRecentReplace replaceKeys{};
 		!replaceKeys.empty() &&
 		cDlgGrepRep.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence)
 	{
 		cDlgGrepRep.m_strText2 = replaceKeys.GetItemText(0);
 	}
 
-	int nRet = cDlgGrepRep.DoModal( G_AppInstance(), m_pCommanderView->GetHwnd(), GetDocument()->m_cDocFile.GetFilePath(), (LPARAM)m_pCommanderView );
-	if( !nRet ){
+	if( const int nRet = cDlgGrepRep.DoModal( G_AppInstance(), m_pCommanderView->GetHwnd(), GetDocument()->m_cDocFile.GetFilePath(), (LPARAM)m_pCommanderView ); !nRet ){
 		return;
 	}
 	HandleCommand(F_GREP_REPLACE, TRUE, 0, 0, 0, 0);	//	GREPコマンドの発行

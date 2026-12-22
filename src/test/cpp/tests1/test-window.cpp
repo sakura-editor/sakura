@@ -8437,6 +8437,36 @@ TEST_F(EditWndTest, ShowDlgReplace101)
 	RunMessageLoop();
 }
 
+/*!
+ * 置換ダイアログの表示テスト
+ *
+ * 置換後の欄には、検索語の履歴ではなく、置換後の履歴の先頭が入る(#3057)
+ */
+TEST_F(EditWndTest, ShowDlgReplace102)
+{
+	// 他のウィンドウで置換した後と同じく、履歴のほうがダイアログの覚えているものより新しい状態にする
+	CSearchKeywordManager().AddToSearchKeyArr(L"searched");
+	CSearchKeywordManager().AddToReplaceKeyArr(L"replaced");
+
+	auto& dlg = pcEditWnd->m_cDlgReplace;
+	dlg.m_strText2 = L"before";
+	dlg.m_nReplaceKeySequence = GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence - 1;
+
+	// 表示されたダイアログをキャンセルボタンで閉じる
+	dialog::ModalDialogCloser closer(L"置換");
+
+	ExecEditorCommand(F_REPLACE_DIALOG);
+
+	// キューに溜まるメッセージを処理する
+	RunMessageLoop();
+
+	EXPECT_THAT(dlg.m_strText2, StrEq(L"replaced"));
+
+	// 設定を元に戻す
+	GetDllShareData().m_sSearchKeywords.m_aSearchKeys.clear();
+	GetDllShareData().m_sSearchKeywords.m_aReplaceKeys.clear();
+}
+
 #endif // if defined(_MSC_VER) &&  defined(_DEBUG)
 
 /*!
