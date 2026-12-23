@@ -2102,6 +2102,21 @@ public:
 	virtual ~CError_WriteFileOpen(){}
 };
 
+/*!
+	@brief ファイルをサクラエディタのウィンドウで開いていて、未保存の変更があるか
+
+	答えないウィンドウ(応答なし)は、開いていないものとして扱う(IsPathOpened() の動き)。
+*/
+static bool IsModifiedInEditWindow( LPCWSTR pszPath )
+{
+	HWND hwndOwner = nullptr;
+	if( !CShareData::getInstance()->IsPathOpened( pszPath, &hwndOwner ) ){
+		return false;
+	}
+	// IsPathOpened() が見つけたウィンドウの情報が、共有のワークバッファーに残っている
+	return GetDllShareData().m_sWorkBuffer.m_EditInfo_MYWM_GETFILEINFO.m_bIsModified;
+}
+
 class CWriteData{
 public:
 	CWriteData(int& hit, LPCWSTR name_, ECodeType code_, bool bBom_, bool bOldSave_, CNativeW& message)
@@ -2192,6 +2207,13 @@ public:
 				AppendReplaceError();
 				return false;
 			}
+			// ほかのウィンドウに未保存の変更があれば、置き換えない。
+			// 置き換えると、後でそのウィンドウから保存したときに、置換の結果が失われる
+			if( IsModifiedInEditWindow( fileName ) ){
+				AppendReplaceError( STR_GREP_REP_ERR_MODIFIED );
+				::DeleteFile( name.c_str() );
+				return false;
+			}
 			// バックアップは元のファイルと同じフォルダーに作る。ラッパーにはファイル名だけを渡す(既にあれば置き換わる)
 			std::optional<std::wstring> backupName;
 			if( bOldSave ){
@@ -2221,10 +2243,10 @@ public:
 		}
 	}
 private:
-	//! 置き換えに失敗したことを結果に出す
-	void AppendReplaceError()
+	//! 置き換えなかったことを、理由の文言とファイルのパスで結果に出す
+	void AppendReplaceError( UINT nMessageId = STR_GREP_REP_ERR_REPLACE )
 	{
-		memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
+		memMessage.AppendString( LS(nMessageId) );
 		memMessage.AppendStringF( L"[%s]\r\n", fileName );
 	}
 

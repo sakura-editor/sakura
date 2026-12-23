@@ -3542,6 +3542,7 @@ BEGIN
     STR_GREP_REPLACE_COUNT  "%d items replaced.\r\n"
     STR_GREP_REP_ERR_DELETE "failed file delete."
     STR_GREP_REP_ERR_REPLACE "failed file replace."
+    STR_GREP_REP_ERR_MODIFIED "not replaced: another window has unsaved changes."
     STR_GREP_ERR_FILEWRITE  "file write error [%s]\r\n"
     STR_ERR_DLGMACRO17      "Grep Replace To is not defined."
     STR_FILETREE_FROM_COMMON "Setting: Common"

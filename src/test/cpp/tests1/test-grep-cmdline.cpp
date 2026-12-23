@@ -2446,6 +2446,9 @@ public:
 		m_grepKey = std::move(key);
 	}
 
+	//! 文書に未保存の変更があることにする
+	void SetModified() noexcept { m_bModified = true; }
+
 	//! 編集ウィンドウの一覧に、無題の番号 nId で載せる。ウィンドウを閉じるときに一覧から外す
 	void AddToEditNodes(int nId)
 	{
@@ -2491,6 +2494,7 @@ private:
 		info = EditInfo();
 		info.m_szPath.Assign(m_path.c_str());
 		info.m_nCharCode = m_charCode;
+		info.m_bIsModified = m_bModified;
 		info.m_bIsGrep = m_bGrep;
 		info.m_szGrepKey.Assign(m_grepKey.c_str());
 	}
@@ -2533,6 +2537,7 @@ private:
 	ECodeType m_charCode;
 	size_t m_nErrorLine = SIZE_MAX;
 	bool m_bDestroyOnFileInfo = false;
+	bool m_bModified = false;
 	bool m_bGrep = false;
 	std::wstring m_grepKey;
 	bool m_bInEditNodes = false;
@@ -2810,6 +2815,43 @@ TEST_F(GrepHwndTargetTest, ClosedWindow)
 
 	EXPECT_THAT(Grep(L"HIT", target, L"X"), Eq(0u));
 	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error."), IsTrue());
+}
+
+// ---------------------------------------------------------------------------
+// ほかのウィンドウで開いているファイルの置換
+// ---------------------------------------------------------------------------
+
+//! 未保存の変更があるファイルは置換せず、結果に理由を出す。ほかのファイルは置換する(O の有無によらない)
+TEST_F(GrepReplaceDetailTest, ModifiedInOtherWindowIsNotReplaced)
+{
+	folder.AddFile(L"a.txt", "HIT HIT\r\n");
+	FakeEditWindow window(LongPath(folder.Path() / L"a.txt"), { L"HIT HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.SetModified();
+	window.AddToEditNodes(1);
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"b.txt", "HIT\r\n");
+		EXPECT_THAT(Grep(L"HIT", L"*.txt", opt, LR"(-GREPR="REP")"), Eq(1u));	// 飛ばしたファイルは数えない
+		EXPECT_THAT(Contains(GetDocumentText(), std::wstring(LS(STR_GREP_REP_ERR_MODIFIED)) + L"["), IsTrue());
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT HIT\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsFalse());
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"b.txt"), Eq("REP\r\n"));
+	}
+}
+
+//! 開いていても、未保存の変更が無いファイルは置換する
+TEST_F(GrepReplaceDetailTest, OpenedWithoutChangesIsReplaced)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	FakeEditWindow window(LongPath(folder.Path() / L"a.txt"), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_MODIFIED)), IsFalse());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
 }
 
 // ---------------------------------------------------------------------------

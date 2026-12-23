@@ -3477,6 +3477,7 @@ BEGIN
     STR_GREP_REPLACE_COUNT  "%d 個を置換しました。\r\n"
     STR_GREP_REP_ERR_DELETE "ファイルの削除に失敗しました。"
     STR_GREP_REP_ERR_REPLACE "ファイルの置き換えに失敗しました。"
+    STR_GREP_REP_ERR_MODIFIED "ほかのウィンドウに未保存の変更があるため、置換しませんでした。"
     STR_GREP_ERR_FILEWRITE  "書き込めませんでした。 [%s]\r\n"
     STR_ERR_DLGMACRO17      "GREP置換後が指定されていません．"
     STR_FILETREE_FROM_COMMON "設定: 共通設定"
