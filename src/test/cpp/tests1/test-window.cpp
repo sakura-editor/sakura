@@ -4514,6 +4514,42 @@ TEST_F(EditWndTest, Command_PASTE101)
 }
 
 /*!
+ * コマンド：貼り付け(クリップボードから貼り付け)
+ *
+ * クリップボードからデータを取得できない
+ */
+TEST_F(EditWndTest, Command_PASTE102)
+{
+	ResetText(L"11\r\n22\r\n33\r\n", CLogicPoint(1, 1));
+
+	const auto& targetPath = dummyPath;
+
+	cxx::com_pointer<IDataObject> hDrop;
+	EXPECT_HRESULT_SUCCEEDED(cxx::MakeDataObject(&hDrop, targetPath));
+	EXPECT_THAT(hDrop, NotNull());
+
+	auto pOle32 = (MockOle32*)Ole32::getInstance();
+	EXPECT_CALL(*pOle32, OleGetClipboard(_))
+		.WillOnce(Invoke([&hDrop] (
+			LPDATAOBJECT* ppDataObject
+		)
+		{
+			*ppDataObject = hDrop;
+
+			hDrop->AddRef();
+
+			return S_OK;
+		}));
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, MessageBeep(MB_ICONERROR))
+		.WillOnce(Return(MB_OK));
+
+	ExecEditorCommand(F_PASTE);
+	EXPECT_THAT(GetAllText(), StrEq(L"11\r\n22\r\n33\r\n"));
+}
+
+/*!
  * コマンド：矩形貼り付け(クリップボードから貼り付け)
  */
 TEST_F(EditWndTest, Command_PASTEBOX001)

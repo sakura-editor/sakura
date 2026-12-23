@@ -870,15 +870,27 @@ bool CClipboard::GetClipboardByFormat(CNativeW& mem, const wchar_t* pFormatName,
 	return false;
 }
 
-//! クリップボード内に、サクラエディタで扱えるデータがあればtrue
-bool CClipboard::HasValidData()
+/*!
+ * @brief クリップボード内に扱えるデータがあるか調べる
+ *
+ * @retval true  サクラエディタで扱えるデータがある
+ * @retval false サクラエディタで扱えるデータがない
+ *
+ * *date 2008/09/10 bosagami パス貼り付け対応
+ */
+/* static */ bool CClipboard::HasValidData()
 {
 	//扱える形式が１つでもあればtrue
 	if(::IsClipboardFormatAvailable(CF_OEMTEXT))return true;
 	if(::IsClipboardFormatAvailable(CF_UNICODETEXT))return true;
 	if(::IsClipboardFormatAvailable(GetSakuraFormat()))return true;
-	/* 2008.09.10 bosagami パス貼り付け対応 */
-	if(::IsClipboardFormatAvailable(CF_HDROP))return true;
+
+	// CF_HDROP形式には通常、コピーされたファイルのフルパスが入っている。
+	//
+	// ドラッグ＆ドロップの受け入れ時は「フルパスをどう扱うか？」をユーザーに決めて貰う仕様にしているが
+	// ここで単純に「データあり」とすると「固定でフルパスとして扱う」のようにせざるを得ず
+	// 無駄な設定項目が増えていく結果になりかねないため、扱える形式にカウントしないよう変更した。
+
 	return false;
 }
 
