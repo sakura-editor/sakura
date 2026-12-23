@@ -1465,6 +1465,66 @@ TEST_F(MacroMgrTest, CWSHMacroManagerUtf8NoBom001)
 }
 
 /*!
+ * @brief マクロ引数テストのためのパラメータ型
+ *
+ * @param inner マクロ引数の内部表現
+ * @param outer マクロ引数の外部表現（実際には '' で囲まれるが、省略して登録する）
+ */
+using  CMacroParamTestParam = std::tuple<std::wstring, std::wstring>;
+
+//! マクロ引数テストのためのフィクスチャクラス
+class CMacroParamTest : public ::testing::TestWithParam<CMacroParamTestParam> {};
+
+/*!
+ * @brief マクロ引数テスト：文字列パラメータの書き出し
+ *
+ * エスケープが必要な文字はエスケープし、シングルクォートで囲む
+ */
+TEST_P(CMacroParamTest, write001)
+{
+	const auto& inner = std::get<0>(GetParam());
+	const auto& outer = std::get<1>(GetParam());
+
+	const auto data = std::format(L"'{}'", outer);
+
+	CMacroParam p{ inner };
+	ASSERT_THAT(p.str(), StrEq(data));
+}
+
+/*!
+ * @brief マクロ引数テスト：文字列パラメータの読み取り
+ *
+ * シングルクォートの囲みを外し、エスケープされた文字の復元を行う
+ */
+TEST_P(CMacroParamTest, read001)
+{
+	const auto& inner = std::get<0>(GetParam());
+	const auto& outer = std::get<1>(GetParam());
+
+	const auto data = std::format(L"'{}'", outer);
+
+	size_t consumed = 0;
+	ASSERT_THAT(CMacroParam::ParseStringParam(data, consumed), StrEq(inner));
+}
+
+/*!
+ * @brief パラメータテストをインスタンス化する
+ */
+INSTANTIATE_TEST_SUITE_P(CMacroParamCases
+	, CMacroParamTest
+	, ::testing::Values(
+		CMacroParamTestParam{ L"foo bar",	LR"(foo bar)" },
+		CMacroParamTestParam{ L"\\d+",		LR"(\\d+)" },
+		CMacroParamTestParam{ L"C:\\src",	LR"(C:\\src)" },
+		CMacroParamTestParam{ L"C:\\",		LR"(C:\\)" },
+		CMacroParamTestParam{ L"it's",		LR"(it\'s)" },
+		CMacroParamTestParam{ L"\n",		LR"(\n)" },
+		CMacroParamTestParam{ L"\u2028",	LR"(\u2028)" },
+		CMacroParamTestParam{ L"\x1b",		LR"(\u001b)" }
+	)
+);
+
+/*!
  * マクロの処理結果とメッセージ表示を検証する共通フィクスチャ。
  * 各テストで変更する設定と実行中のマクロ番号を退避・復元する。
  */

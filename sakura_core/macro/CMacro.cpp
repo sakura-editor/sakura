@@ -101,34 +101,55 @@ void ltrim(
 )
 {
 	const std::unordered_map<std::wstring_view, wchar_t> map{
-		{ LR"(\\')",		L'\'' },
-		{ LR"(\\")",		L'\"' },
-		{ LR"(\\r)",		L'\r' },
-		{ LR"(\\n)",		L'\n' },
-		{ LR"(\\t)",		L'\t' },
+		{ LR"(\')",		L'\'' },
+		{ LR"(\")",		L'\"' },
+		{ LR"(\\)",		L'\\' },
+		{ LR"(\n)",		L'\n' },
+		{ LR"(\r)",		L'\r' },
+		{ LR"(\t)",		L'\t' },
 	};
 
+	// 作業用の文字列参照を作る
 	auto work{ source };
 
+	// 引用符を外すために、先頭の文字を取得する
 	const auto& firstCh = work.front();
 
+	bool escaping = false;
+	
+	// エスケープされていない末尾引用符を検出する
 	const auto found = std::ranges::adjacent_find(
 		work,
-		[firstCh] (wchar_t prev, wchar_t next) {
-		return L'\\' != prev &&
+		[firstCh, &escaping] (wchar_t prev, wchar_t next) {
+		const auto ret =
+			(
+				(!escaping && L'\\' != prev) ||
+				(escaping && L'\\' == prev)
+			) &&
 			firstCh == next;
+
+		escaping =
+			prev == next &&
+			L'\\' == prev;
+
+		return ret;
 	});
+
+	// 末尾引用符を検出できなかった場合、エラーとする
 	if (found == work.end()) throw std::system_error(std::make_error_code(std::errc::not_supported), "unexpected.");
 
 	consumed = std::distance(work.begin(), found) + 2;
 
+	// シングルクォートの囲みを外す
 	work = work.substr(1, consumed - 2);
 
 	std::wstring buffer;
 
 	while (!work.empty()) {
-		// エスケープシーケンス以外はそのまま出力する
-		if (L'\\' != work.front()) {
+		// エスケープシーケンス以外と最後の1文字はそのまま出力する
+		if (L'\\' != work.front() ||
+			1 == work.length())
+		{
 			buffer += work.front();
 			work.remove_prefix(1);
 			continue;
@@ -174,30 +195,31 @@ std::wstring CMacroParam::str() const
 		return m_Data;
 
 	const std::unordered_map<wchar_t, std::wstring> map{
+		{ L'\'',	 LR"(\')" },
 		{ L'\\',	 LR"(\\)" },
-		{ L'\'',	 LR"(\\')" },
-		{ L'\r',	 LR"(\\r)" },
-		{ L'\n',	 LR"(\\n)" },
-		{ L'\t',	 LR"(\\t)" },
-		{ L'\u007f', LR"(\\u007f)" },
-		{ L'\u0085', LR"(\\u0085)" },
-		{ L'\u2028', LR"(\\u2028)" },
-		{ L'\u2029', LR"(\\u2029)" },
+		{ L'\n',	 LR"(\n)" },
+		{ L'\r',	 LR"(\r)" },
+		{ L'\t',	 LR"(\t)" },
+		{ L'\u007f', LR"(\u007f)" },
+		{ L'\u0085', LR"(\u0085)" },
+		{ L'\u2028', LR"(\u2028)" },
+		{ L'\u2029', LR"(\u2029)" },
 	};
 
 	std::wstring buffer{};
 	buffer.reserve(m_Data.length());
 
 	for (const auto& c : m_Data) {
-		if (c <= 0x20) {
-			buffer += std::format(L"\\u{:04}", static_cast<int>(c));
-		} else if (map.contains(c)) {
+		if (map.contains(c)) {
 			buffer += map.at(c);
+		} else if (c < 0x20) {
+			buffer += std::format(L"\\u{:04x}", static_cast<int>(c));
 		} else {
 			buffer += c;
 		}
 	}
 
+	// シングルクォートで囲む
 	return std::format(L"'{:s}'", buffer);
 }
 
