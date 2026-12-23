@@ -600,7 +600,7 @@ public:
 		}
 		return m_cfl.GetFileSize();
 	}
-	int GetPercent(){
+	int GetPercent() const{
 		if( m_hWnd ){
 			return (int)(m_nLineCurrent * 100.0 / m_nLineNum);
 		}
@@ -2109,8 +2109,7 @@ public:
 */
 static bool IsModifiedInEditWindow( LPCWSTR pszPath )
 {
-	HWND hwndOwner = nullptr;
-	if( !CShareData::getInstance()->IsPathOpened( pszPath, &hwndOwner ) ){
+	if( HWND hwndOwner = nullptr; !CShareData::getInstance()->IsPathOpened( pszPath, &hwndOwner ) ){
 		return false;
 	}
 	// IsPathOpened() が見つけたウィンドウの情報が、共有のワークバッファーに残っている

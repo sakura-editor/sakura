@@ -2135,6 +2135,36 @@ TEST_F(GrepReplaceDetailTest, ParentFolderKeyReplacesOnce)
 	EXPECT_THAT(folder.ReadFile(LR"(top\a.txt)"), Eq("HIT!\r\n"));
 }
 
+//! ファイルの指定に .. を書くと、検索するフォルダーの外のファイルも置換する(利用者が書いた指定のとおりに扱い、エラーにしない)
+TEST_F(GrepReplaceDetailTest, ParentFolderKeyReplacesOutsideFolder)
+{
+	folder.AddFile(LR"(top\p.txt)", "HIT\r\n");
+	folder.AddFile(LR"(top\sub\a.txt)", "HIT\r\n");
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="..\*.txt" -GFOLDER="{}\top\sub" -GOPT=X -GREPR="HIT!")", folder.Path().native());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(LR"(top\p.txt)"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(LR"(top\sub\a.txt)"), Eq("HIT\r\n"));	// .. のフォルダーだけが対象
+}
+
+//! 同じファイルを .\*.txt と *.txt の両方で指定しても、1 回だけ置換し、バックアップに置換前の内容が残る
+TEST_F(GrepReplaceDetailTest, CurrentFolderKeyReplacesOnce)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	EXPECT_THAT(Grep(L"HIT", LR"(.\*.txt;*.txt)", L"XO", LR"(-GREPR="HIT!")"), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT\r\n"));
+}
+
+//! 検索だけの Grep では、.. の指定で見つかった回数だけ結果に出る(サブフォルダーが 2 つなら、親のファイルは 2 回)
+TEST_F(GrepReplaceDetailTest, ParentFolderKeySearchFindsPerSubFolder)
+{
+	folder.AddFile(LR"(top\q.txt)", "HIT\r\n");
+	folder.AddFolder(LR"(top\sub1)");
+	folder.AddFolder(LR"(top\sub2)");
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="..\*.txt" -GFOLDER="{}\top" -GOPT=XS)", folder.Path().native());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(2u));
+}
+
 //! 文字コード固定の UTF-16LE(BOM なし): BOM を付けずに書き戻す
 TEST_F(GrepReplaceDetailTest, Utf16WithoutBom)
 {
@@ -2185,6 +2215,36 @@ TEST_F(GrepReplaceDetailTest, Utf7LinesWithoutMatch)
 	folder.AddFile(L"u7.txt", "+ZeU-\r\nHIT\r\nnone\r\n");	// 1 行目は「日」
 	EXPECT_THAT(Grep(L"HIT", L"u7.txt", L"X", std::format(LR"(-GREPR="REP" -GCODE={})", int(CODE_UTF7))), Eq(1u));
 	EXPECT_THAT(folder.ReadFile(L"u7.txt"), Eq("+ZeU-\r\nREP\r\nnone\r\n"));
+}
+
+/*!
+	置換しても、元のファイルの作成日時と代替データストリームを引き継ぐ(O の有無によらない)
+
+	置き換えに使う ReplaceFileW() の働きによる。一時フォルダーが NTFS にあることが前提。
+ */
+TEST_F(GrepReplaceDetailTest, KeepsCreationTimeAndNamedStream)
+{
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"a.txt", "HIT\r\n");
+		folder.AddFile(L"a.txt:memo", "stream");
+		const auto path = folder.Path() / L"a.txt";
+		const FILETIME created{ 0, 0x01C00000 };	// 2000 年
+		const HANDLE hFile = ::CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		ASSERT_THAT(hFile, Ne(INVALID_HANDLE_VALUE));
+		const BOOL set = ::SetFileTime(hFile, &created, nullptr, nullptr);
+		::CloseHandle(hFile);
+		ASSERT_THAT(set, Ne(FALSE));	// 前提
+
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(1u));
+
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
+		EXPECT_THAT(folder.ReadFile(L"a.txt:memo"), Eq("stream"));
+		WIN32_FILE_ATTRIBUTE_DATA data{};
+		ASSERT_THAT(::GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data), Ne(FALSE));
+		EXPECT_THAT(::CompareFileTime(&data.ftCreationTime, &created), Eq(0));
+	}
 }
 
 /*!

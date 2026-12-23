@@ -66,7 +66,7 @@ public:
 	bool IsBomExist( void ){ return m_bBomExist; }
 
 	//! 現在の進行率を取得する(0% - 100%) 若干誤差が出る
-	int GetPercent( void );
+	int GetPercent( void ) const;
 
 	//! ファイルサイズを取得する
 	inline LONGLONG GetFileSize( void ){ return m_nFileSize; }
