@@ -1434,6 +1434,13 @@ int CGrepAgent::DoGrepFiles(
 	return 0;
 }
 
+//! Grep 置換が作るバックアップ(.skrold)・一時ファイル(.skrnew)の名前か(大文字・小文字は区別しない)
+static bool IsGrepReplaceWorkFile( const std::wstring& strFileName )
+{
+	const std::wstring strExt = std::filesystem::path( strFileName ).extension().wstring();
+	return 0 == _wcsicmp( strExt.c_str(), L".skrold" ) || 0 == _wcsicmp( strExt.c_str(), L".skrnew" );
+}
+
 /*!
 	@brief 対象ファイル 1 つを、このスレッドで検索する(Grep置換なら置換する)
 
@@ -1461,6 +1468,10 @@ int CGrepAgent::DoGrepTargetFile(
 	/* ファイル内の検索 */
 	const SGrepFilePath path{ lpFileName, currentFile.c_str(), folder.pszBasePath, folder.pszFolder, pszRelPath };
 	if( sGrepOption.bGrepReplace ){
+		// バックアップを作るときは、バックアップを置換しない。*.* などで見つかった前回のバックアップを置換すると、元に戻せなくなる
+		if( sGrepOption.bGrepBackup && IsGrepReplaceWorkFile( target.strFileName ) ){
+			return 0;
+		}
 		// フォルダーを重ねて指定したときなどは、同じファイルが何度も見つかる。
 		// もう一度置換すると、置換後の内容を置換し、バックアップの置換前の内容も失うので、1 回の Grep で 1 回だけ置換する
 		const std::wstring strNormalPath = std::filesystem::path( currentFile ).lexically_normal().wstring();
@@ -1475,9 +1486,6 @@ int CGrepAgent::DoGrepTargetFile(
 			return nRet;
 		}
 		m_replacedFiles.insert( strNormalPath );
-		if( sGrepOption.bGrepBackup ){
-			m_replacedFiles.insert( strNormalPath + L".skrold" );	// 今作ったバックアップ
-		}
 		return nRet;
 	}
 	return DoGrepFile( cond, pRegexp, out, nullptr, path );

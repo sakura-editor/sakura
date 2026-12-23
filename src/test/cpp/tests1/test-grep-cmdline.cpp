@@ -2049,6 +2049,35 @@ TEST_F(GrepReplaceDetailTest, BackupNoHitKeepsOldBackup)
 	EXPECT_THAT(folder.ReadFile(L"b.txt.skrold"), Eq("keep\r\n"));
 }
 
+/*!
+	O(バックアップ): *.* で見つかっても、前に作った .skrold と、残っている .skrnew は置換しない
+
+	同じ Grep 置換をもう一度実行した場合。元のファイルにはもう一致が無く、置換前の内容は .skrold にしか無い。
+*/
+TEST_F(GrepReplaceDetailTest, BackupIsNotReplaced)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	EXPECT_THAT(Grep(L"HIT", L"*.*", L"XO", LR"(-GREPR="REP")"), Eq(1u));
+	folder.AddFile(L"b.txt.SKRNEW", "HIT\r\n");
+
+	ResetDocument();
+	EXPECT_THAT(Grep(L"HIT", L"*.*", L"XO", LR"(-GREPR="REP")"), Eq(0u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT\r\n"));
+	EXPECT_THAT(folder.Exists(L"a.txt.skrold.skrold"), IsFalse());
+	EXPECT_THAT(folder.ReadFile(L"b.txt.SKRNEW"), Eq("HIT\r\n"));
+}
+
+//! O が無ければ、.skrold も普通のファイルとして置換する。検索では、O があっても .skrold を検索する
+TEST_F(GrepReplaceDetailTest, OldBackupWithoutBackupOption)
+{
+	folder.AddFile(L"a.txt.skrold", "HIT\r\n");
+	EXPECT_THAT(Grep(L"HIT", L"*.*", L"XO"), Eq(1u));
+	ResetDocument();
+	EXPECT_THAT(Grep(L"HIT", L"*.*", L"X", LR"(-GREPR="REP")"), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("REP\r\n"));
+}
+
 //! 単語単位: 検索語が 2 つの単語なら、どちらの単語も置換する(つながった語句ではない)
 TEST_F(GrepReplaceDetailTest, WordOnlyMultipleWordsKey)
 {

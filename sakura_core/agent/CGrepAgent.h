@@ -420,7 +420,7 @@ private:
 			return CSTR_LESS_THAN == ::CompareStringOrdinal( lhs.data(), int( lhs.length() ), rhs.data(), int( rhs.length() ), TRUE );
 		}
 	};
-	std::set<std::wstring, SPathLess>	m_replacedFiles;	//!< 今の Grep 置換で書き換えたファイルと、作ったバックアップのフルパス
+	std::set<std::wstring, SPathLess>	m_replacedFiles;	//!< 今の Grep 置換で書き換えたファイルのフルパス
 
 public: //$$ 仮
 	bool	m_bGrepMode = false;		//!< Grepモードか
