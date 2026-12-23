@@ -2318,6 +2318,11 @@ bool CEditView::MyGetClipboardData(
 
 			cmemBuf.SetString(copiedText.text.c_str(), copiedText.text.length());
 		}
+
+		if (cmemBuf.empty())
+		{
+			bRet = false;
+		}
 	}
 	catch (const std::system_error&)
 	{
