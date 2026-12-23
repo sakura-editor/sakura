@@ -2157,6 +2157,37 @@ TEST_F(GrepReplaceDetailTest, ReplacementNotInCharset)
 }
 
 /*!
+	置換しなかった行は、元のバイト列のまま書く
+
+	JIS の行には、読んだ後に書き直すと変わるものを入れる(どれも置換する行の前と後ろに置く)。
+	- 旧 JIS のエスケープシーケンス(ESC $ @ と ESC ( J)。書き直すと ESC $ B と ESC ( B になる
+	- JIS では使わないバイト(0x80)。書き直すと「?」になる
+ */
+TEST_F(GrepReplaceDetailTest, KeepsBytesOfLinesWithoutMatch)
+{
+	const std::string kept = "\x1b" "$@" "F|" "\x1b" "(J" "\r\n" "a\x80" "b\r\n";	// 1 行目は「日」
+	folder.AddFile(L"j.txt", kept + "HIT\r\n" + kept);
+	EXPECT_THAT(Grep(L"HIT", L"j.txt", L"X", std::format(LR"(-GREPR="REP" -GCODE={})", int(CODE_JIS))), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"j.txt"), Eq(kept + "REP\r\n" + kept));
+}
+
+//! BOM のあるファイルの 1 行目に一致が無くても、BOM は 1 つだけ書く
+TEST_F(GrepReplaceDetailTest, BomIsWrittenOnceWhenFirstLineHasNoMatch)
+{
+	folder.AddFile(L"u.txt", std::string(Utf8Bom) + "none\r\nHIT\r\nnone\r\n");
+	EXPECT_THAT(Grep(L"HIT", L"u.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"u.txt"), Eq(std::string(Utf8Bom) + "none\r\nREP\r\nnone\r\n"));
+}
+
+//! UTF-7: 置換しない行も変換して書く(1 行ごとの元のバイト列が分からないため)。行は抜けも重なりもしない
+TEST_F(GrepReplaceDetailTest, Utf7LinesWithoutMatch)
+{
+	folder.AddFile(L"u7.txt", "+ZeU-\r\nHIT\r\nnone\r\n");	// 1 行目は「日」
+	EXPECT_THAT(Grep(L"HIT", L"u7.txt", L"X", std::format(LR"(-GREPR="REP" -GCODE={})", int(CODE_UTF7))), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"u7.txt"), Eq("+ZeU-\r\nREP\r\nnone\r\n"));
+}
+
+/*!
 	10MB を超えるファイル: 最初の一致より前の行が 10MB を超えると、一致の前に書き出し始める
 
 	CWriteData::AppendBuffer() の「10MB 以上だったら出力してしまう」の分岐と、5MB 超の進み具合の表示の分岐を通す。

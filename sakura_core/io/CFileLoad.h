@@ -50,6 +50,9 @@ public:
 		CEol*		pcEol			//!< [i/o]
 	);
 
+	//! 直前の ReadLine() で読んだ行の、文字コードを変換する前のバイト列(改行を含む)を返す
+	const CMemory* GetRawLine() const;
+
 //	未実装関数郡
 //	cosnt char* ReadAtLine( int, int*, CEol* ); // 指定行目をロードする
 //	cosnt wchar_t* ReadAtLineW( int, int*, CEol* ); // 指定行目をロードする(Unicode版)

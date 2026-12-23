@@ -2117,17 +2117,30 @@ public:
 	{
 		name += L".skrnew";
 	}
-	void AppendBuffer(const CNativeW& strLine)
+	/*!
+		@brief 1 行を書き出す。一致がまだ無ければ、書き出さずにためる
+		@param[in] strLine	置換後の行
+		@param[in] pRawLine	置換しなかった行の、元のファイルのバイト列。文字コードを変換し直さずに、このまま書く。
+							置換した行か、元のバイト列が分からないときは nullptr(strLine を変換して書く)
+	*/
+	void AppendLine(const CNativeW& strLine, const CMemory* pRawLine)
 	{
-		if( !out ){
-			bufferSize += strLine.GetStringLength();
-			buffer.push_back(strLine);
-			// 10MB 以上だったら出力してしまう
-			if( 0xa00000 <= bufferSize ){
-				OutputHead();
-			}
+		CMemory line;
+		if( pRawLine ){
+			line = *pRawLine;
 		}else{
-			Output(strLine);
+			// 場合によっては改行ごとではないので、JIS/UTF-7での出力が一定でない可能性あり
+			pcCodeBase->UnicodeToCode(strLine, &line);
+		}
+		if( out ){
+			Output(line);
+			return;
+		}
+		bufferSize += line.GetRawLength();
+		buffer.push_back(std::move(line));
+		// 10MB 以上だったら出力してしまう
+		if( 0xa00000 <= bufferSize ){
+			OutputHead();
 		}
 	}
 	void OutputHead()
@@ -2147,19 +2160,15 @@ public:
 				pcCodeBase->GetBom(&cBom);
 				out->Write(cBom.GetRawPtr(), cBom.GetRawLength());
 			}
-			for(size_t i = 0; i < buffer.size(); i++){
-				Output(buffer[i]);
+			for( const auto& line : buffer ){
+				Output(line);
 			}
-			buffer.clear();
-			std::deque<CNativeW>().swap(buffer);
+			std::deque<CMemory>().swap(buffer);
 		}
 	}
-	void Output(const CNativeW& strLine)
+	void Output(const CMemory& line)
 	{
-		CMemory dest;
-		pcCodeBase->UnicodeToCode(strLine, &dest);
-		// 場合によっては改行ごとではないので、JIS/UTF-7での出力が一定でない可能性あり
-		out->Write(dest.GetRawPtr(), dest.GetRawLength());
+		out->Write(line.GetRawPtr(), line.GetRawLength());
 	}
 	/*!
 		@brief 一時ファイルを閉じ、元のファイルと置き換える
@@ -2224,8 +2233,8 @@ private:
 	std::wstring name;
 	bool bBom;
 	bool bOldSave;
-	size_t bufferSize;
-	std::deque<CNativeW> buffer;
+	size_t bufferSize;			//!< ためた行の合計のバイト数
+	std::deque<CMemory> buffer;	//!< 最初の一致より前の行(書き出すバイト列)
 	CBinaryOutputStream* out;
 	std::unique_ptr<CCodeBase> pcCodeBase;
 	CNativeW&	memMessage;
@@ -2333,6 +2342,7 @@ int CGrepAgent::DoGrepReplaceFile(
 				pProgress->SetFolder( pszFolder );
 			}
 			cOutBuffer.SetString( L"", 0 );
+			const int nHitCountBefore = nHitCount;	// この行より前で置換した数
 			bool bOutput = true;
 			if( sGrepOption.bGrepOutputFileOnly && 1 <= nHitCount ){
 				bOutput = false;
@@ -2391,7 +2401,8 @@ int CGrepAgent::DoGrepReplaceFile(
 					cOutBuffer.AppendString( &pLine[nCopyFrom], nLineLen - nCopyFrom );
 				}
 			}
-			output.AppendBuffer(cOutBuffer);
+			// 置換しなかった行は、元のバイト列のまま書く
+			output.AppendLine( cOutBuffer, nHitCount == nHitCountBefore ? cfl.GetRawLine() : nullptr );
 
 			if( 0 < cmemMessage.GetStringLength() &&
 				(::GetTickCount64() - m_lastAddTailTime > ADDTAIL_INTERVAL_MILLISEC)

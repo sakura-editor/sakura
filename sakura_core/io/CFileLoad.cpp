@@ -349,6 +349,25 @@ EConvertResult CFileLoad::ReadLine( CNativeW* pUnicodeBuffer, CEol* pcEol )
 }
 
 /*!
+	直前の ReadLine() で読んだ行の、文字コードを変換する前のバイト列(改行を含む)を返す
+
+	@return	バイト列。次に ReadLine() か FileClose() を呼ぶまで使える
+	@retval	nullptr	読んだ行とバイト列が 1 対 1 に対応しない。次の 2 つの場合
+			- UTF-7: 変換した後に行を分けるので、1 つのバイト列が複数の行になることがある
+			- BOM のあるファイルの 1 行目: バイト列に BOM が入っている
+*/
+const CMemory* CFileLoad::GetRawLine() const
+{
+	if( m_CharCode == CODE_UTF7 || m_CharCode == CP_UTF7 ){
+		return nullptr;
+	}
+	if( m_bBomExist && m_nLineIndex == 0 ){
+		return nullptr;
+	}
+	return &m_cLineBuffer;
+}
+
+/*!
 	次の論理行を文字コード変換してロードする
 	順次アクセス専用
 	GetNextLineのような動作をする
