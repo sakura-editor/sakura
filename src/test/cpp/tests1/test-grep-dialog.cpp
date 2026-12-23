@@ -628,6 +628,31 @@ TEST_F(GrepDialogTest, ReplaceWithBackup)
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
 }
 
+//! 置換後の欄には、検索語の履歴ではなく、置換後の履歴の先頭が入る(#3057)
+TEST_F(GrepDialogTest, ReplaceTextComesFromReplaceHistory)
+{
+	// 他のウィンドウで置換した後と同じく、履歴のほうがダイアログの覚えているものより新しい状態にする
+	CSearchKeywordManager().AddToSearchKeyArr(L"searched");
+	CSearchKeywordManager().AddToReplaceKeyArr(L"replaced");
+
+	auto& dlg = pcEditWnd->m_cDlgGrepReplace;
+	dlg.m_strText2 = L"before";
+	dlg.m_nReplaceKeySequence = GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence - 1;
+
+	std::wstring shown;
+	dialog::ModalDialogCloser closer(L"Grep置換", [&shown](HWND hDlg) {
+		shown = GetText(hDlg, IDC_COMBO_TEXT2);
+		SendDlgCommand(hDlg, IDCANCEL);
+	});
+	FORWARD_WM_COMMAND(pcEditWnd->GetHwnd(), F_GREP_REPLACE_DLG, nullptr, BN_CLICKED, pcEditWnd->DispatchEvent);
+
+	EXPECT_THAT(shown, StrEq(L"replaced"));
+
+	// 他のテストに影響しないよう、履歴を消す
+	GetDllShareData().m_sSearchKeywords.m_aSearchKeys.clear();
+	GetDllShareData().m_sSearchKeywords.m_aReplaceKeys.clear();
+}
+
 /*!
 	無題・未編集の文書で Grep 置換をすると、Grep と同じく文書タイプを Grep の結果用にして固定する(#2889)
 	(テストの環境に grepout の文書タイプが無くても、固定したかは確かめられる)

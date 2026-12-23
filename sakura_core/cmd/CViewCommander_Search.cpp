@@ -284,16 +284,15 @@ re_do:;
 
 end_of_func:;
 // From Here 2002.01.26 hor 先頭（末尾）から再検索
-	if(GetDllShareData().m_Common.m_sSearch.m_bSearchAll){
-		if(!bFound	&&		// 見つからなかった
-			bRedo	&&		// 最初の検索
-			!bReplaceAll	// 全て置換の実行中じゃない
-		){
-			nLineNum	= CLayoutInt(0);
-			nIdx		= CLogicInt(0);
-			bRedo		= false;
-			goto re_do;		// 先頭から再検索
-		}
+	if(GetDllShareData().m_Common.m_sSearch.m_bSearchAll	&&
+		!bFound	&&		// 見つからなかった
+		bRedo	&&		// 最初の検索
+		!bReplaceAll	// 全て置換の実行中じゃない
+	){
+		nLineNum	= CLayoutInt(0);
+		nIdx		= CLogicInt(0);
+		bRedo		= false;
+		goto re_do;		// 先頭から再検索
 	}
 
 	if(bFound){
@@ -449,15 +448,14 @@ re_do:;							//	hor
 	}
 end_of_func:;
 // From Here 2002.01.26 hor 先頭（末尾）から再検索
-	if(GetDllShareData().m_Common.m_sSearch.m_bSearchAll){
-		if(!bFound	&&	// 見つからなかった
-			bRedo		// 最初の検索
-		){
-			nLineNum	= GetDocument()->m_cLayoutMgr.GetLineCount()-CLayoutInt(1);
-			nIdx		= CLogicInt(MAXLINEKETAS); // ロジック折り返し < レイアウト折り返しという前提
-			bRedo		= false;
-			goto re_do;	// 末尾から再検索
-		}
+	if(GetDllShareData().m_Common.m_sSearch.m_bSearchAll	&&
+		!bFound	&&	// 見つからなかった
+		bRedo		// 最初の検索
+	){
+		nLineNum	= GetDocument()->m_cLayoutMgr.GetLineCount()-CLayoutInt(1);
+		nIdx		= CLogicInt(MAXLINEKETAS); // ロジック折り返し < レイアウト折り返しという前提
+		bRedo		= false;
+		goto re_do;	// 末尾から再検索
 	}
 	if(bFound){
 		if((nLineNumOld < nLineNum)||(nLineNumOld == nLineNum && nIdxOld < nIdx))
@@ -499,7 +497,7 @@ void CViewCommander::Command_REPLACE_DIALOG( void )
 		GetEditWindow()->m_cDlgReplace.m_strText = cmemCurText.GetStringPtr();
 	}
 
-	if (CRecentSearch replaceKeys{};
+	if (CRecentReplace replaceKeys{};
 		!replaceKeys.empty() &&
 		cDlgReplace.m_nReplaceKeySequence < GetDllShareData().m_Common.m_sSearch.m_nReplaceKeySequence)
 	{
@@ -921,12 +919,10 @@ void CViewCommander::Command_REPLACE_ALL()
 
 	// 行コピー（MSDEVLineSelect形式）のテキストで末尾が改行になっていなければ改行を追加する
 	// ※レイアウト折り返しの行コピーだった場合は末尾が改行になっていない
-	if( bLineSelect ){
-		if( !WCODE::IsLineDelimiter(szREPLACEKEY[nREPLACEKEY - 1], GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol) ){
-			cmemClip.AppendString(GetDocument()->m_cDocEditor.GetNewLineCode().GetValue2());
-			nREPLACEKEY = cmemClip.GetStringLength();
-			szREPLACEKEY = cmemClip.GetStringPtr();
-		}
+	if( bLineSelect && !WCODE::IsLineDelimiter(szREPLACEKEY[nREPLACEKEY - 1], GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol) ){
+		cmemClip.AppendString(GetDocument()->m_cDocEditor.GetNewLineCode().GetValue2());
+		nREPLACEKEY = cmemClip.GetStringLength();
+		szREPLACEKEY = cmemClip.GetStringPtr();
 	}
 
 	if( GetDllShareData().m_Common.m_sEdit.m_bConvertEOLPaste ){
@@ -942,7 +938,7 @@ void CViewCommander::Command_REPLACE_ALL()
 	// 取得にステップがかかりそうな変数などを、一時変数化する。
 	// とはいえ、これらの操作をすることによって得をするクロック数は合わせても 1 ループで数十だと思います。
 	// 数百クロック毎ループのオーダーから考えてもそんなに得はしないように思いますけど・・・。
-	BOOL &bCANCEL = cDlgCancel.m_bCANCEL;
+	const BOOL &bCANCEL = cDlgCancel.m_bCANCEL;
 	CDocLineMgr& rDocLineMgr = GetDocument()->m_cDocLineMgr;
 	CLayoutMgr& rLayoutMgr = GetDocument()->m_cLayoutMgr;
 
@@ -1001,10 +997,9 @@ void CViewCommander::Command_REPLACE_ALL()
 		}
 
 		DWORD currTime = GetTickCount();
-		DWORD diffTime = currTime - prevTime;
 		// 前回の表示更新時刻から一定時間以上経過していた場合のみ処理する
 		// 頻繁に表示更新すると表示更新処理自体の処理時間が目立ってしまう為
-		if (diffTime >= userInterfaceInterval)
+		if (const DWORD diffTime = currTime - prevTime; diffTime >= userInterfaceInterval)
 		{
 			prevTime = currTime;
 			/* 処理中のユーザー操作を可能にする */
@@ -1380,8 +1375,7 @@ void CViewCommander::Command_REPLACE_ALL()
 				nAllLineNum/=2;
 			}
 			ApiWrap::Progress_SetRange( hwndProgress, 0, nAllLineNum + 1 );
-			int nDiff = nAllLineNumOrg - (Int)GetDocument()->m_cDocLineMgr.GetLineCount();
-			if( 0 <= nDiff ){
+			if( const int nDiff = nAllLineNumOrg - (Int)GetDocument()->m_cDocLineMgr.GetLineCount(); 0 <= nDiff ){
 				nNewPos = (nDiff + (Int)cSelectLogic.GetFrom().GetY2()) >> nShiftCount;
 			}else{
 				nNewPos = ::MulDiv((Int)cSelectLogic.GetFrom().GetY(), nAllLineNum, (Int)GetDocument()->m_cDocLineMgr.GetLineCount());
