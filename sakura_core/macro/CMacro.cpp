@@ -1678,23 +1678,30 @@ bool CMacro::HandleFunction(
 			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 			if (varCopy.Data.lVal < 0) return false;
 
-				const wchar_t *Buffer;
-				CLogicInt nLength;
 				CLogicInt nLine;
 				if( 0 == varCopy.Data.lVal ){
 					nLine = View->GetCaret().GetCaretLogicPos().GetY2();
 				}else{
 					nLine = CLogicInt(varCopy.Data.lVal - 1);
 				}
-				Buffer = View->m_pcEditDoc->m_cDocLineMgr.GetLine(nLine)->GetDocLineStrWithEOL(&nLength);
-				if( Buffer != nullptr ){
-					SysString S( Buffer, nLength );
-					Wrap( &Result )->Receive( S );
-				}else{
-					Result.vt = VT_BSTR;
-					Result.bstrVal = SysAllocString(L"");
-				}
 
+			_bstr_t bstrText{};
+			CLogicInt cchLineLength;
+			if (const auto pszLine = View->m_pcEditDoc->m_cDocLineMgr.GetLine(nLine)->GetDocLineStrWithEOL(&cchLineLength);
+				pszLine)
+			{
+				bstrText.Assign(::SysAllocStringLen(pszLine, int(cchLineLength)));
+			}
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_GETLINECOUNT:
@@ -1892,19 +1899,30 @@ bool CMacro::HandleFunction(
 				}
 			}
 
-			WCHAR *Buffer = new WCHAR[ nMaxLen+1 ];
+			_bstr_t bstrText{};
+			std::wstring buffer(size_t(nMaxLen), L'\0');
 			size_t nLen = t_min( sDefaultValue.length(), (size_t)nMaxLen);
-			wmemcpy( Buffer, sDefaultValue.c_str(), nLen );
-			Buffer[nLen] = L'\0';
-			auto& cDlgInput1 = *CDlgInput1::getInstance();
-			if( cDlgInput1.DoModal( G_AppInstance(), View->GetHwnd(), L"sakura macro", sMessage.c_str(), nMaxLen, Buffer ) ) {
-				SysString S( Buffer, wcslen(Buffer) );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
+			buffer = sDefaultValue.substr(0, nLen);
+			if (auto& cDlgInput1 = *CDlgInput1::getInstance();
+				cDlgInput1.DoModal(
+				View->GetHwnd(),
+				L"sakura macro",
+				sMessage,
+				buffer
+			))
+			{
+				bstrText = buffer.c_str();
 			}
-			delete[] Buffer;
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_MESSAGEBOX:	// メッセージボックスの表示
@@ -2013,7 +2031,7 @@ bool CMacro::HandleFunction(
 				delete[] Source;
 			}
 			// sDefaultの先はSFilePath型
-			if (MAX_PATH <= sDefault.length()) return false;
+			if (size_t(SFilePath::size()) <= sDefault.length()) return false;
 
 			auto& cDlgOpenFile = *CDlgOpenFile::getInstance();
 			cDlgOpenFile.Create(
@@ -2021,21 +2039,31 @@ bool CMacro::HandleFunction(
 				sFilter.c_str(),
 				sDefault.c_str()
 			);
+
+			SFilePath szPath{};
+			szPath = sDefault;
+
 			bool bRet;
-			WCHAR szPath[ _MAX_PATH ];
-			wcscpy( szPath, sDefault.c_str() );
 			if( LOWORD(ID) == F_FILEOPENDIALOG ){
 				bRet = cDlgOpenFile.DoModal_GetOpenFileName( szPath );
 			}else{
 				bRet = cDlgOpenFile.DoModal_GetSaveFileName( szPath );
 			}
+
+			_bstr_t bstrText{};
 			if( bRet ){
-				SysString S( szPath, wcslen(szPath) );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
+				bstrText = szPath.c_str();
 			}
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_FOLDERDIALOG:
@@ -2060,19 +2088,24 @@ bool CMacro::HandleFunction(
 				delete[] Source;
 			}
 			// sDefaultは[MAX_PATH]
-			if (MAX_PATH <= sDefault.length()) {
-				return false;
+			if (size_t(SFilePath::size()) <= sDefault.length()) return false;
+
+			_bstr_t bstrText{};
+			SFilePath szPath{};
+			if (const auto nRet = SelectDir(View->GetHwnd(), sMessage.c_str(), sDefault.c_str(), szPath);
+				IDOK == nRet) {
+				bstrText = szPath.c_str();
 			}
 
-			WCHAR szPath[ _MAX_PATH ];
-			int nRet = SelectDir( View->GetHwnd(), sMessage.c_str(), sDefault.c_str(), szPath );
-			if( nRet == IDOK ){
-				SysString S( szPath, wcslen(szPath) );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
-			}
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_GETCLIPBOARD:
@@ -2083,17 +2116,24 @@ bool CMacro::HandleFunction(
 				(void) varCopy.Data.intVal;	// オプション
 			}
 
-			CNativeW memBuff;
+			_bstr_t bstrText{};
 			bool bColumnSelect = false;
 			bool bLineSelect = false;
-			bool bRet = View->MyGetClipboardData( memBuff, &bColumnSelect, &bLineSelect );
-			if( bRet ){
-				SysString S( memBuff.GetStringPtr(), memBuff.GetStringLength() );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
+			if (CNativeW memBuff;
+				View->MyGetClipboardData(memBuff, &bColumnSelect, &bLineSelect))
+			{
+				bstrText.Assign(::SysAllocStringLen(memBuff.GetStringPtr(), memBuff.GetStringLength()));
 			}
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_SETCLIPBOARD:
@@ -2288,18 +2328,22 @@ bool CMacro::HandleFunction(
 			Variant varCopy2;
 
 				if( !VariantToBStr(varCopy, Arguments[0]) ){ return false; }
-				if( 2 <= ArgSize ){
-					if( !VariantToI4(varCopy2, Arguments[1]) ){ return false; }
-				}else{
-					varCopy2.Data.lVal = 1;
-				}
+
+				varCopy2.Data.vt = VT_I4;
+				varCopy2.Data.lVal = 1;
+
+				if (2 <= ArgSize &&
+					!VariantToI4(varCopy2, Arguments[1])) return false;
+
 				const wchar_t* pLine = varCopy.Data.bstrVal;
 				int nLen = ::SysStringLen(varCopy.Data.bstrVal);
-				if( 2 <= nLen ){
-					if( pLine[nLen-2] == WCODE::CR && pLine[nLen-1] == WCODE::LF ){
+				if (2 <= nLen &&
+					pLine[nLen-2] == WCODE::CR &&
+					pLine[nLen-1] == WCODE::LF)
+				{
 						nLen--;
-					}
 				}
+
 				const int nTabWidth = (Int)View->GetDocument()->m_cLayoutMgr.GetTabSpaceKetas();
 				int nPosX = varCopy2.Data.lVal - 1;
 				for( int i =0; i < nLen; ){
@@ -2322,11 +2366,13 @@ bool CMacro::HandleFunction(
 			Variant varCopy2;
 
 				if( !VariantToBStr(varCopy, Arguments[0]) ){ return false; }
-				if( 2 <= ArgSize ){
-					if( !VariantToI4(varCopy2, Arguments[1]) ){ return false; }
-				}else{
-					varCopy2.Data.lVal = 1;
-				}
+
+				varCopy2.Data.vt = VT_I4;
+				varCopy2.Data.lVal = 1;
+
+				if (2 <= ArgSize &&
+					!VariantToI4(varCopy2, Arguments[1])) return false;
+
 				CDocLine tmpDocLine;
 				tmpDocLine.SetDocLineString(varCopy.Data.bstrVal, ::SysStringLen(varCopy.Data.bstrVal), GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol);
 				const int tmpLenWithEol1 = tmpDocLine.GetLengthWithoutEOL() + (0 < tmpDocLine.GetEol().GetLen() ? 1: 0);
@@ -2370,11 +2416,13 @@ bool CMacro::HandleFunction(
 
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				if( !VariantToI4(varCopy2, Arguments[1]) ) return false;
-				if( 3 <= ArgSize ){
-					if( !VariantToI4(varCopy3, Arguments[2]) ) return false;
-				}else{
-					varCopy3.Data.lVal = -1;
-				}
+
+				varCopy3.Data.vt = VT_I4;
+				varCopy3.Data.lVal = -1;
+
+				if( 3 <= ArgSize &&
+					!VariantToI4(varCopy3, Arguments[2])) return false;
+
 				CClipboard cClipboard(View->GetHwnd());
 				CNativeW mem;
 				CEol cEol = View->m_pcEditDoc->m_cDocEditor.GetNewLineCode();
@@ -2395,11 +2443,13 @@ bool CMacro::HandleFunction(
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				if( !VariantToBStr(varCopy2, Arguments[1]) ) return false;
 				if( !VariantToI4(varCopy3, Arguments[2]) ) return false;
-				if( 3 <= ArgSize ){
-					if( !VariantToI4(varCopy4, Arguments[3]) ) return false;
-				}else{
-					varCopy4.Data.lVal = -1;
-				}
+
+				varCopy4.Data.vt = VT_I4;
+				varCopy4.Data.lVal = -1;
+
+				if (3 <= ArgSize &&
+					!VariantToI4(varCopy4, Arguments[3])) return false;
+
 				CClipboard cClipboard(View->GetHwnd());
 				CStringRef cstr(varCopy.Data.bstrVal, ::SysStringLen(varCopy.Data.bstrVal));
 				bool bret = cClipboard.SetClipboardByFormat(cstr, varCopy2.Data.bstrVal, varCopy3.Data.lVal, varCopy4.Data.lVal);
@@ -2485,18 +2535,18 @@ bool CMacro::HandleFunction(
 				if( !VariantToI4(varCopy, Arguments[0]) ) return false;
 				if( !VariantToBStr(varCopy2, Arguments[1]) ) return false;
 				std::vector<wchar_t> vStrMenu;
-				int nLen = (int)wcslen(varCopy2.Data.bstrVal);
-				vStrMenu.assign( nLen + 1, L'\0' );
-				wcscpy(&vStrMenu[0], varCopy2.Data.bstrVal);
+				auto nLen = (int)::SysStringLen(varCopy2.Data.bstrVal);
+				vStrMenu.resize(nLen + 1);
+				wcscpy_s(vStrMenu, varCopy2.Data.bstrVal);
 				HMENU hMenu = ::CreatePopupMenu();
 				std::vector<HMENU> vHmenu;
 				vHmenu.push_back( hMenu );
 				HMENU hMenuCurrent = hMenu;
 				int nPos = 0;
-				wchar_t* p;
 				int i = 1;
-				while ((p = my_strtok(&vStrMenu[0], nLen, &nPos, L","))) {
-					wchar_t* r = p;
+				while (const auto p = my_strtok(&vStrMenu[0], nLen, &nPos, L","))
+				{
+					auto r = p;
 					int nFlags = MF_STRING;
 					int nFlagBreak = 0;
 					bool bSpecial = false;
@@ -2567,8 +2617,9 @@ bool CMacro::HandleFunction(
 					}
 				}
 				POINT pt;
-				int nViewPointType = varCopy.Data.lVal;
-				if( nViewPointType == 1 ){
+				if (const auto nViewPointType = varCopy.Data.lVal;
+					1 == nViewPointType)
+				{
 					// キャレット位置
 					pt = View->GetCaret().CalcCaretDrawPos( View->GetCaret().GetCaretLayoutPos() );
 					if ( View->GetTextArea().GetAreaLeft() <= pt.x && View->GetTextArea().GetAreaTop() <= pt.y
@@ -2577,7 +2628,9 @@ bool CMacro::HandleFunction(
 					}else{
 						::GetCursorPos( &pt );
 					}
-				}else{
+				}
+				else
+				{
 					// マウス位置
 					::GetCursorPos( &pt );
 				}
