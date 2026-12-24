@@ -366,6 +366,9 @@ BOOL CDlgReplace::OnInitDialog( HWND hwndDlg, WPARAM wParam, LPARAM lParam )
 	hFont = SetMainFont( GetItemHwnd( IDC_COMBO_TEXT2 ) );
 	m_cFontText2.SetFont( hFontOld, hFont, GetItemHwnd( IDC_COMBO_TEXT2 ) );
 
+	// 2回目以降は表示された後にフォントを変えるので、「置換後」の文字が描かれないことがある。描き直す。
+	::RedrawWindow( GetItemHwnd( IDC_COMBO_TEXT2 ), nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN );
+
 	return bRet;
 }
 
