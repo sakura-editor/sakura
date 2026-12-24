@@ -73,6 +73,8 @@ struct IGrepOutputTarget {
 	virtual void Append( const CNativeW& cmem ) = 0;
 	//! 足した結果をすぐに表示しているか(リアルタイム表示)。途中の結果を早めに足すかを決めるのに使う
 	virtual bool IsDrawing() const = 0;
+	//! 出力先に書けなくなったか(書けなくなったら、残りのファイルを検索・置換しない)
+	virtual bool IsFailed() const { return false; }
 };
 
 namespace grep {

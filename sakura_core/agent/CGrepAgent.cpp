@@ -135,6 +135,9 @@ public:
 	void Append( const CNativeW& cmem ) override
 	{
 		if( m_bStdout ){
+			if( m_bFailed ){
+				return;
+			}
 			HANDLE out = ::GetStdHandle(STD_OUTPUT_HANDLE);
 			if( out && out != INVALID_HANDLE_VALUE ){
 				CMemory cmemOut;
@@ -142,7 +145,9 @@ public:
 						m_pcEditView->GetDocument()->GetDocumentEncoding(), 0) );
 				pcCodeBase->UnicodeToCode( cmem, &cmemOut );
 				DWORD dwWrite = 0;
-				::WriteFile(out, cmemOut.GetRawPtr(), cmemOut.GetRawLength(), &dwWrite, nullptr);
+				const DWORD dwLength = cmemOut.GetRawLength();
+				// ディスクがいっぱい・パイプの受け側が先に終わったなど
+				m_bFailed = !::WriteFile(out, cmemOut.GetRawPtr(), dwLength, &dwWrite, nullptr) || dwWrite != dwLength;
 			}
 		}else{
 			m_pcEditView->GetCommander().Command_ADDTAIL( cmem.GetStringPtr(), cmem.GetStringLength() );
@@ -158,9 +163,15 @@ public:
 		return m_pcEditView->GetDrawSwitch();
 	}
 
+	bool IsFailed() const override
+	{
+		return m_bFailed;
+	}
+
 private:
 	CEditView*	m_pcEditView;	//!< 結果の文書のビュー
 	bool		m_bStdout;		//!< 標準出力に書くか(-GOPT=U)
+	bool		m_bFailed = false;	//!< 標準出力に書けなかったか
 };
 
 //! 大きいファイルの読んだ割合を、前回の表示から 5% 以上進んだら表示する
@@ -194,6 +205,12 @@ bool IsGrepCanceled( IGrepProgress* pProgress )
 	/* 表示設定をチェック */
 	pProgress->ApplyRealTimeView();
 	return false;
+}
+
+//! 中断されたか、結果を出力先に書けなくなったかを返す(どちらでも、次のファイルに進まない)
+bool IsGrepStopped( IGrepProgress* pProgress, const IGrepOutputTarget* pOutput )
+{
+	return IsGrepCanceled( pProgress ) || pOutput->IsFailed();
 }
 
 /*!
@@ -1416,7 +1433,7 @@ int CGrepAgent::DoGrepFiles(
 	}
 
 	for( const auto& target : vFiles ){
-		if( grep::IsGrepCanceled( pProgress ) ){
+		if( grep::IsGrepStopped( pProgress, out.pOutput ) ){
 			return -1;
 		}
 
@@ -1572,7 +1589,7 @@ int CGrepAgent::DoGrepFilesParallel(
 
 	for( const auto& target : vFiles ){
 		// 中断されたら、新しいファイルはワーカーに渡さない
-		if( bCancel || grep::IsGrepCanceled( pProgress ) ){
+		if( bCancel || grep::IsGrepStopped( pProgress, out.pOutput ) ){
 			return -1;
 		}
 
@@ -1820,7 +1837,7 @@ int CGrepAgent::DoGrepTree(
 			currentPath += lpFileName;
 
 			//サブフォルダーの探索を再帰呼び出し。中断されたら呼ばない
-			if( grep::IsGrepCanceled( pProgress )
+			if( grep::IsGrepStopped( pProgress, pOutput )
 			 || -1 == DoGrepTree( cond, pRegexp, out, enumCond, currentPath.c_str(), pszBasePath, nNest + 1 ) ){
 				goto cancel_return;
 			}
