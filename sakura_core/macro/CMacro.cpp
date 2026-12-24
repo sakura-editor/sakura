@@ -1537,16 +1537,20 @@ bool CMacro::HandleCommand(
 			if( ArgSize <= 0 ){
 				return false;
 			}
-			if( ArgLengths[0] <= 0 ){
-				return false;
-			}
+
+			if( ArgLengths[0] <= 0 ) return false;
+
 			if( !WCODE::Is09( Argument[0][0] ) ){
 				return false;
 			}
-			CLayoutYInt nLineNum = CLayoutYInt(_wtoi(Argument[0]) - 1);
-			if( nLineNum < 0 ){
-				nLineNum = CLayoutYInt(0);
+
+			CLayoutYInt nLineNum{ 0 };
+			if (const auto lineNum = _wtoi(Argument[0]) - 1;
+				0 <= lineNum)
+			{
+				nLineNum = CLayoutYInt(lineNum);
 			}
+
 			pcEditView->SyncScrollV( pcEditView->ScrollAtV( nLineNum ));
 		}
 		break;
@@ -1555,16 +1559,20 @@ bool CMacro::HandleCommand(
 			if( ArgSize <= 0 ){
 				return false;
 			}
-			if( ArgLengths[0] <= 0 ){
-				return false;
-			}
+
+			if( ArgLengths[0] <= 0 ) return false;
+
 			if( !WCODE::Is09( Argument[0][0] ) ){
 				return false;
 			}
-			CLayoutXInt nColumn = CLayoutXInt(_wtoi(Argument[0]) - 1);
-			if( nColumn < 0 ){
-				nColumn = CLayoutXInt(0);
+
+			CLayoutXInt nColumn{ 0 };
+			if (const auto column = _wtoi(Argument[0]) - 1;
+				0 <= column)
+			{
+				nColumn = column;
 			}
+
 			pcEditView->SyncScrollH( pcEditView->ScrollAtH( nColumn ) );
 		}
 		break;
