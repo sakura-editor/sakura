@@ -1279,7 +1279,8 @@ DWORD CGrepAgent::DoGrep(
 				(sGrepOption.bGrepSeparateFolder && sGrepOption.bGrepOutputBaseFolder ? L"" : szWindowPath),
 				(sGrepOption.bGrepSeparateFolder ? szWindowName : currentFile.c_str() + nPathLen)
 			};
-			int nTreeRet = DoGrepFile( cond, &cRegexp, out, hwnd, path, optTargetLineCount );
+			// 見出しを出力先に書けなかったら、検索しない(中断は DoGrepFile() の中で確かめる)
+			int nTreeRet = pcOutput->IsFailed() ? -1 : DoGrepFile( cond, &cRegexp, out, hwnd, path, optTargetLineCount );
 			if( nTreeRet == -1 ){
 				nGrepTreeResult = -1;
 				break;

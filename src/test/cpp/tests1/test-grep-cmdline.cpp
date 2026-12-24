@@ -3492,6 +3492,19 @@ TEST_F(GrepOutputTargetTest, StopsWhenTargetFails)
 	maxThreads = savedMaxThreads;
 }
 
+//! 編集中のテキストの検索(:HWND:)でも、見出しを書けなかったら検索しない
+TEST_F(GrepOutputTargetTest, StopsHwndTargetWhenTargetFails)
+{
+	FakeEditWindow window((folder.Path() / L"doc.txt").native(), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	FakeGrepOutput output;
+	output.failAt = 1;	// 見出しを足した後
+	FakeGrepProgress progress;
+	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", window.Target(), L"X")), &progress), Eq(0u));
+	EXPECT_THAT(Contains(output.Text(), L"(1,1)"), IsFalse());
+}
+
 //! Grep 置換でも、出力先に書けなくなったら、残りのファイルを置換しない(何を置換したかが残らないため)
 TEST_F(GrepOutputTargetTest, StopsReplaceWhenTargetFails)
 {
