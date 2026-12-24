@@ -2567,11 +2567,21 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 				}
 				RECT rcWork;
 				GetMonitorWorkRect( pt, &rcWork );
-				int nId = ::TrackPopupMenu( hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD,
+
+				const auto nId = GetEditWnd().TrackPopupMenu(
+					hMenu,
+					TPM_LEFTALIGN
+					| TPM_TOPALIGN
+					| TPM_LEFTBUTTON
+					| TPM_RETURNCMD
+					,
 											( pt.x > rcWork.left )? pt.x: rcWork.left,
 											( pt.y < rcWork.bottom )? pt.y: rcWork.bottom,
-											0, View->GetHwnd(), nullptr);
+					View->GetHwnd()
+				);
+
 				::DestroyMenu( hMenu );
+
 				Wrap( &Result )->Receive( nId );
 				return true;
 			}

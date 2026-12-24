@@ -303,6 +303,8 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 	void SetUp() override
 	{
 		ResetText();
+
+		User32::setInstance<MockUser32>();
 	}
 
 	/*!
@@ -312,6 +314,8 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 	{
 		// 他のテストに影響しないよう、編集内容と選択範囲を初期化する
 		ResetText();
+
+		User32::resetInstance();
 
 		CDlgOpenFile::resetInstance();
 	}
@@ -937,6 +941,48 @@ TEST_F(MacroMgrTest, Command_FUNCLIST006)
 	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 
 	std::filesystem::remove_all(pluginPath, ec);
+}
+
+/*!
+ * マクロコマンド：メニュー作成
+ */
+TEST_F(MacroMgrTest, Command_CREATEMENU001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return<int>(0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"CreateMenu(0, '[C]チェック項目(&A),[S]サブメニュー(&B),サブメニュー1, [E]サブメニュー2,-,[D]非活性');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return<int>(0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"CreateMenu(1, '[C]チェック項目(&A),[S]サブメニュー(&B),サブメニュー1, [E]サブメニュー2,-,[D]非活性');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
