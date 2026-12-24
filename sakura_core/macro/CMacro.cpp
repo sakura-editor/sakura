@@ -2076,11 +2076,9 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 	case F_GETCLIPBOARD:
 		//	2011.03.18 syat クリップボードの文字列を取得
 		{
-			int nOpt = 0;
-
 			if( ArgSize >= 1 ){
 				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
-				nOpt = varCopy.Data.intVal;	// オプション
+				(void) varCopy.Data.intVal;	// オプション
 			}
 
 			CNativeW memBuff;
