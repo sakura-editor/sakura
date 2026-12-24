@@ -394,34 +394,29 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 				case F_HalfPageDown_BOX:
 					if( lParam == 0 ){
 						AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum / 2 );
-					}else{
-						AddIntParam( lParam );
 					}
+					AddIntParam( lParam );
 					break;
 				case F_1PageUp_BOX:
 				case F_1PageDown_BOX:
 					if( lParam == 0 ){
 						AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum - 1 );
-					}else{
-						AddIntParam( lParam );
 					}
+					AddIntParam( lParam );
 					break;
 				default:
 					AddIntParam( lParam );
 					break;
 				}
 			}
-			int nParamOption;
+			auto nParamOption = int(lParam);
 			if( nOption == 1 ){
 				nParamOption = (int)lParams[1];
-			}else{
-				nParamOption = (int)lParam;
 			}
 			if( nParamOption == 0 ){
+				nParamOption = 0x02;
 				if( GetDllShareData().m_Common.m_sEdit.m_bBoxSelectLock ){
 					nParamOption = 0x01;
-				}else{
-					nParamOption = 0x02;
 				}
 			}
 			AddIntParam( nParamOption );
@@ -533,20 +528,18 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	case F_HalfPageDown:
 	case F_HalfPageDown_Sel:
 		if( lParam == 0 ){
-			AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum / 2 );
-		}else{
-			AddIntParam( lParam );
+			lParam = int(pcEditView->GetTextArea().m_nViewRowNum) / 2;
 		}
+		AddIntParam( lParam );
 		break;
 	case F_1PageUp:
 	case F_1PageUp_Sel:
 	case F_1PageDown:
 	case F_1PageDown_Sel:
 		if( lParam == 0 ){
-			AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum - 1 );
-		}else{
-			AddIntParam( lParam );
+			lParam = int(pcEditView->GetTextArea().m_nViewRowNum) - 1;
 		}
+		AddIntParam( lParam );
 		break;
 
 	/*	標準もパラメータを追加 */
