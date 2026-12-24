@@ -1676,7 +1676,8 @@ bool CMacro::HandleFunction(
 		{
 			if( ArgSize != 1 ) return false;
 			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
-			if( -1 < varCopy.Data.lVal ){
+			if (varCopy.Data.lVal < 0) return false;
+
 				const wchar_t *Buffer;
 				CLogicInt nLength;
 				CLogicInt nLine;
@@ -1693,9 +1694,7 @@ bool CMacro::HandleFunction(
 					Result.vt = VT_BSTR;
 					Result.bstrVal = SysAllocString(L"");
 				}
-			}else{
-				return false;
-			}
+
 		}
 		return true;
 	case F_GETLINECOUNT:
@@ -2130,17 +2129,16 @@ bool CMacro::HandleFunction(
 
 			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
 
-			CLayoutInt nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
 			int ret = 0;
-			if( View->m_pcEditDoc->m_cLayoutMgr.GetLineCount() == nLineNum ){
+			if (const auto nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
+				View->m_pcEditDoc->m_cLayoutMgr.GetLineCount() == nLineNum)
+			{
 				ret = (Int)View->m_pcEditDoc->m_cDocLineMgr.GetLineCount() + 1;
 			}else{
-				const CLayout* pcLayout = View->m_pcEditDoc->m_cLayoutMgr.SearchLineByLayoutY(nLineNum);
-				if( pcLayout != nullptr ){
+				const auto pcLayout = View->m_pcEditDoc->m_cLayoutMgr.SearchLineByLayoutY(nLineNum);
+				if (!pcLayout) return false;
+
 					ret = pcLayout->GetLogicLineNo() + 1;
-				}else{
-					return false;
-				}
 			}
 			Wrap(&Result)->Receive(ret);
 		}
@@ -2195,20 +2193,24 @@ bool CMacro::HandleFunction(
 
 	case F_GETCOOKIE:
 		{
+			if (ArgSize < 2) return false;
+
 			Variant varCopy2;
-			if( ArgSize >= 2 ){
+
 				if(!VariantToBStr(varCopy, Arguments[0])) return false;
 				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
 				SysString ret = View->GetDocument()->m_cCookie.GetCookie(varCopy.Data.bstrVal, varCopy2.Data.bstrVal);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETCOOKIEDEFAULT:
 		{
-			Variant varCopy2, varCopy3;
-			if( ArgSize >= 3 ){
+			if (ArgSize < 3) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+
 				if(!VariantToBStr(varCopy, Arguments[0])) return false;
 				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
 				if(!VariantToBStr(varCopy3, Arguments[2])) return false;
@@ -2216,13 +2218,15 @@ bool CMacro::HandleFunction(
 					varCopy3.Data.bstrVal, SysStringLen(varCopy3.Data.bstrVal) );
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_SETCOOKIE:
 		{
-			Variant varCopy2, varCopy3;
-			if( ArgSize >= 3 ){
+			if (ArgSize < 3) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+
 				if(!VariantToBStr(varCopy, Arguments[0])) return false;
 				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
 				if(!VariantToBStr(varCopy3, Arguments[2])) return false;
@@ -2230,40 +2234,40 @@ bool CMacro::HandleFunction(
 					varCopy3.Data.bstrVal, SysStringLen(varCopy3.Data.bstrVal) );
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_DELETECOOKIE:
 		{
+			if (ArgSize < 2) return false;
+
 			Variant varCopy2;
-			if( ArgSize >= 2 ){
+
 				if(!VariantToBStr(varCopy, Arguments[0])) return false;
 				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
 				int ret = View->GetDocument()->m_cCookie.DeleteCookie(varCopy.Data.bstrVal, varCopy2.Data.bstrVal);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETCOOKIENAMES:
 		{
-			if( ArgSize >= 1 ){
+			if (ArgSize < 1) return false;
+
 				if(!VariantToBStr(varCopy, Arguments[0])) return false;
 				SysString ret = View->GetDocument()->m_cCookie.GetCookieNames(varCopy.Data.bstrVal);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_SETDRAWSWITCH:
 		{
-			if( 1 <= ArgSize ){
+			if (ArgSize < 1) return false;
+
 				if( !VariantToI4(varCopy, Arguments[0]) ) return false;
 				int ret = (GetEditWnd().SetDrawSwitchOfAllViews(varCopy.Data.iVal != 0) ? 1: 0);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETDRAWSWITCH:
 		{
@@ -2279,8 +2283,10 @@ bool CMacro::HandleFunction(
 		}
 	case F_GETSTRWIDTH:
 		{
+			if (ArgSize < 1) return false;
+
 			Variant varCopy2;
-			if( 1 <= ArgSize ){
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ){ return false; }
 				if( 2 <= ArgSize ){
 					if( !VariantToI4(varCopy2, Arguments[1]) ){ return false; }
@@ -2307,13 +2313,14 @@ bool CMacro::HandleFunction(
 				nPosX -=  varCopy2.Data.lVal - 1;
 				Wrap( &Result )->Receive( nPosX );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETSTRLAYOUTLENGTH:
 		{
+			if (ArgSize < 1) return false;
+
 			Variant varCopy2;
-			if( 1 <= ArgSize ){
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ){ return false; }
 				if( 2 <= ArgSize ){
 					if( !VariantToI4(varCopy2, Arguments[1]) ){ return false; }
@@ -2335,8 +2342,7 @@ bool CMacro::HandleFunction(
 				CLayoutXInt width = View->LineIndexToColumn(&tmpLayout, tmpDocLine.GetLengthWithEOL()) - offset;
 				Wrap( &Result )->Receive( (Int)width );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETDEFAULTCHARLENGTH:
 		{
@@ -2346,19 +2352,22 @@ bool CMacro::HandleFunction(
 		}
 	case F_ISINCLUDECLIPBOARDFORMAT:
 		{
-			if( 1 <= ArgSize ){
+			if (ArgSize < 1) return false;
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				CClipboard cClipboard(View->GetHwnd());
 				bool bret = cClipboard.IsIncludeClipboardFormat(varCopy.Data.bstrVal);
 				Wrap( &Result )->Receive( bret ? 1 : 0 );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETCLIPBOARDBYFORMAT:
 		{
-			Variant varCopy2, varCopy3;
-			if( 2 <= ArgSize ){
+			if (ArgSize < 2) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				if( !VariantToI4(varCopy2, Arguments[1]) ) return false;
 				if( 3 <= ArgSize ){
@@ -2373,13 +2382,16 @@ bool CMacro::HandleFunction(
 				SysString ret = SysString(mem.GetStringPtr(), mem.GetStringLength());
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_SETCLIPBOARDBYFORMAT:
 		{
-			Variant varCopy2, varCopy3, varCopy4;
-			if( 3 <= ArgSize ){
+			if (ArgSize < 3) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+			Variant varCopy4;
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				if( !VariantToBStr(varCopy2, Arguments[1]) ) return false;
 				if( !VariantToI4(varCopy3, Arguments[2]) ) return false;
@@ -2393,8 +2405,7 @@ bool CMacro::HandleFunction(
 				bool bret = cClipboard.SetClipboardByFormat(cstr, varCopy2.Data.bstrVal, varCopy3.Data.lVal, varCopy4.Data.lVal);
 				Wrap( &Result )->Receive( bret ? 1 : 0 );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETLINEATTRIBUTE:
 		{
@@ -2467,8 +2478,10 @@ bool CMacro::HandleFunction(
 		}
 	case F_CREATEMENU:
 		{
+			if (ArgSize < 2) return false;
+
 			Variant varCopy2;
-			if( 2 <= ArgSize ){
+
 				if( !VariantToI4(varCopy, Arguments[0]) ) return false;
 				if( !VariantToBStr(varCopy2, Arguments[1]) ) return false;
 				std::vector<wchar_t> vStrMenu;
@@ -2587,8 +2600,7 @@ bool CMacro::HandleFunction(
 
 				Wrap( &Result )->Receive( nId );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETVIEWTOP:
 		{
