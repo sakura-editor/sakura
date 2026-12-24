@@ -600,7 +600,7 @@ public:
 		}
 		return m_cfl.GetFileSize();
 	}
-	int GetPercent(){
+	int GetPercent() const{
 		if( m_hWnd ){
 			return (int)(m_nLineCurrent * 100.0 / m_nLineNum);
 		}
@@ -2102,6 +2102,20 @@ public:
 	virtual ~CError_WriteFileOpen(){}
 };
 
+/*!
+	@brief ファイルをサクラエディタのウィンドウで開いていて、未保存の変更があるか
+
+	答えないウィンドウ(応答なし)は、開いていないものとして扱う(IsPathOpened() の動き)。
+*/
+static bool IsModifiedInEditWindow( LPCWSTR pszPath )
+{
+	if( HWND hwndOwner = nullptr; !CShareData::getInstance()->IsPathOpened( pszPath, &hwndOwner ) ){
+		return false;
+	}
+	// IsPathOpened() が見つけたウィンドウの情報が、共有のワークバッファーに残っている
+	return GetDllShareData().m_sWorkBuffer.m_EditInfo_MYWM_GETFILEINFO.m_bIsModified;
+}
+
 class CWriteData{
 public:
 	CWriteData(int& hit, LPCWSTR name_, ECodeType code_, bool bBom_, bool bOldSave_, CNativeW& message)
@@ -2117,17 +2131,30 @@ public:
 	{
 		name += L".skrnew";
 	}
-	void AppendBuffer(const CNativeW& strLine)
+	/*!
+		@brief 1 行を書き出す。一致がまだ無ければ、書き出さずにためる
+		@param[in] strLine	置換後の行
+		@param[in] pRawLine	置換しなかった行の、元のファイルのバイト列。文字コードを変換し直さずに、このまま書く。
+							置換した行か、元のバイト列が分からないときは nullptr(strLine を変換して書く)
+	*/
+	void AppendLine(const CNativeW& strLine, const CMemory* pRawLine)
 	{
-		if( !out ){
-			bufferSize += strLine.GetStringLength();
-			buffer.push_back(strLine);
-			// 10MB 以上だったら出力してしまう
-			if( 0xa00000 <= bufferSize ){
-				OutputHead();
-			}
+		CMemory line;
+		if( pRawLine ){
+			line = *pRawLine;
 		}else{
-			Output(strLine);
+			// 場合によっては改行ごとではないので、JIS/UTF-7での出力が一定でない可能性あり
+			pcCodeBase->UnicodeToCode(strLine, &line);
+		}
+		if( out ){
+			Output(line);
+			return;
+		}
+		bufferSize += line.GetRawLength();
+		buffer.push_back(std::move(line));
+		// 10MB 以上だったら出力してしまう
+		if( 0xa00000 <= bufferSize ){
+			OutputHead();
 		}
 	}
 	void OutputHead()
@@ -2147,19 +2174,15 @@ public:
 				pcCodeBase->GetBom(&cBom);
 				out->Write(cBom.GetRawPtr(), cBom.GetRawLength());
 			}
-			for(size_t i = 0; i < buffer.size(); i++){
-				Output(buffer[i]);
+			for( const auto& line : buffer ){
+				Output(line);
 			}
-			buffer.clear();
-			std::deque<CNativeW>().swap(buffer);
+			std::deque<CMemory>().swap(buffer);
 		}
 	}
-	void Output(const CNativeW& strLine)
+	void Output(const CMemory& line)
 	{
-		CMemory dest;
-		pcCodeBase->UnicodeToCode(strLine, &dest);
-		// 場合によっては改行ごとではないので、JIS/UTF-7での出力が一定でない可能性あり
-		out->Write(dest.GetRawPtr(), dest.GetRawLength());
+		out->Write(line.GetRawPtr(), line.GetRawLength());
 	}
 	/*!
 		@brief 一時ファイルを閉じ、元のファイルと置き換える
@@ -2181,6 +2204,13 @@ public:
 			const std::filesystem::path path{ fileName };
 			if( !fexist( path ) || !fexist( name ) ){
 				AppendReplaceError();
+				return false;
+			}
+			// ほかのウィンドウに未保存の変更があれば、置き換えない。
+			// 置き換えると、後でそのウィンドウから保存したときに、置換の結果が失われる
+			if( IsModifiedInEditWindow( fileName ) ){
+				AppendReplaceError( STR_GREP_REP_ERR_MODIFIED );
+				::DeleteFile( name.c_str() );
 				return false;
 			}
 			// バックアップは元のファイルと同じフォルダーに作る。ラッパーにはファイル名だけを渡す(既にあれば置き換わる)
@@ -2212,10 +2242,10 @@ public:
 		}
 	}
 private:
-	//! 置き換えに失敗したことを結果に出す
-	void AppendReplaceError()
+	//! 置き換えなかったことを、理由の文言とファイルのパスで結果に出す
+	void AppendReplaceError( UINT nMessageId = STR_GREP_REP_ERR_REPLACE )
 	{
-		memMessage.AppendString( LS(STR_GREP_REP_ERR_REPLACE) );
+		memMessage.AppendString( LS(nMessageId) );
 		memMessage.AppendStringF( L"[%s]\r\n", fileName );
 	}
 
@@ -2224,8 +2254,8 @@ private:
 	std::wstring name;
 	bool bBom;
 	bool bOldSave;
-	size_t bufferSize;
-	std::deque<CNativeW> buffer;
+	size_t bufferSize;			//!< ためた行の合計のバイト数
+	std::deque<CMemory> buffer;	//!< 最初の一致より前の行(書き出すバイト列)
 	CBinaryOutputStream* out;
 	std::unique_ptr<CCodeBase> pcCodeBase;
 	CNativeW&	memMessage;
@@ -2333,6 +2363,7 @@ int CGrepAgent::DoGrepReplaceFile(
 				pProgress->SetFolder( pszFolder );
 			}
 			cOutBuffer.SetString( L"", 0 );
+			const int nHitCountBefore = nHitCount;	// この行より前で置換した数
 			bool bOutput = true;
 			if( sGrepOption.bGrepOutputFileOnly && 1 <= nHitCount ){
 				bOutput = false;
@@ -2391,7 +2422,8 @@ int CGrepAgent::DoGrepReplaceFile(
 					cOutBuffer.AppendString( &pLine[nCopyFrom], nLineLen - nCopyFrom );
 				}
 			}
-			output.AppendBuffer(cOutBuffer);
+			// 置換しなかった行は、元のバイト列のまま書く
+			output.AppendLine( cOutBuffer, nHitCount == nHitCountBefore ? cfl.GetRawLine() : nullptr );
 
 			if( 0 < cmemMessage.GetStringLength() &&
 				(::GetTickCount64() - m_lastAddTailTime > ADDTAIL_INTERVAL_MILLISEC)

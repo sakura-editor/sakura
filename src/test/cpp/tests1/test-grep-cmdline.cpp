@@ -2135,6 +2135,36 @@ TEST_F(GrepReplaceDetailTest, ParentFolderKeyReplacesOnce)
 	EXPECT_THAT(folder.ReadFile(LR"(top\a.txt)"), Eq("HIT!\r\n"));
 }
 
+//! ファイルの指定に .. を書くと、検索するフォルダーの外のファイルも置換する(利用者が書いた指定のとおりに扱い、エラーにしない)
+TEST_F(GrepReplaceDetailTest, ParentFolderKeyReplacesOutsideFolder)
+{
+	folder.AddFile(LR"(top\p.txt)", "HIT\r\n");
+	folder.AddFile(LR"(top\sub\a.txt)", "HIT\r\n");
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="..\*.txt" -GFOLDER="{}\top\sub" -GOPT=X -GREPR="HIT!")", folder.Path().native());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(LR"(top\p.txt)"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(LR"(top\sub\a.txt)"), Eq("HIT\r\n"));	// .. のフォルダーだけが対象
+}
+
+//! 同じファイルを .\*.txt と *.txt の両方で指定しても、1 回だけ置換し、バックアップに置換前の内容が残る
+TEST_F(GrepReplaceDetailTest, CurrentFolderKeyReplacesOnce)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	EXPECT_THAT(Grep(L"HIT", LR"(.\*.txt;*.txt)", L"XO", LR"(-GREPR="HIT!")"), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT!\r\n"));
+	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT\r\n"));
+}
+
+//! 検索だけの Grep では、.. の指定で見つかった回数だけ結果に出る(サブフォルダーが 2 つなら、親のファイルは 2 回)
+TEST_F(GrepReplaceDetailTest, ParentFolderKeySearchFindsPerSubFolder)
+{
+	folder.AddFile(LR"(top\q.txt)", "HIT\r\n");
+	folder.AddFolder(LR"(top\sub1)");
+	folder.AddFolder(LR"(top\sub2)");
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="..\*.txt" -GFOLDER="{}\top" -GOPT=XS)", folder.Path().native());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(2u));
+}
+
 //! 文字コード固定の UTF-16LE(BOM なし): BOM を付けずに書き戻す
 TEST_F(GrepReplaceDetailTest, Utf16WithoutBom)
 {
@@ -2154,6 +2184,67 @@ TEST_F(GrepReplaceDetailTest, ReplacementNotInCharset)
 	const auto extra = std::format(LR"(-GREPR="{}" -GCODE={})", L"\U0001F600", int(CODE_SJIS));	// 😀
 	EXPECT_THAT(Grep(L"HIT", L"s.txt", L"X", extra), Eq(1u));
 	EXPECT_THAT(folder.ReadFile(L"s.txt"), Eq("?\r\n"));	// 【現状の制限】
+}
+
+/*!
+	置換しなかった行は、元のバイト列のまま書く
+
+	JIS の行には、読んだ後に書き直すと変わるものを入れる(どれも置換する行の前と後ろに置く)。
+	- 旧 JIS のエスケープシーケンス(ESC $ @ と ESC ( J)。書き直すと ESC $ B と ESC ( B になる
+	- JIS では使わないバイト(0x80)。書き直すと「?」になる
+ */
+TEST_F(GrepReplaceDetailTest, KeepsBytesOfLinesWithoutMatch)
+{
+	const std::string kept = "\x1b" "$@" "F|" "\x1b" "(J" "\r\n" "a\x80" "b\r\n";	// 1 行目は「日」
+	folder.AddFile(L"j.txt", kept + "HIT\r\n" + kept);
+	EXPECT_THAT(Grep(L"HIT", L"j.txt", L"X", std::format(LR"(-GREPR="REP" -GCODE={})", int(CODE_JIS))), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"j.txt"), Eq(kept + "REP\r\n" + kept));
+}
+
+//! BOM のあるファイルの 1 行目に一致が無くても、BOM は 1 つだけ書く
+TEST_F(GrepReplaceDetailTest, BomIsWrittenOnceWhenFirstLineHasNoMatch)
+{
+	folder.AddFile(L"u.txt", std::string(Utf8Bom) + "none\r\nHIT\r\nnone\r\n");
+	EXPECT_THAT(Grep(L"HIT", L"u.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"u.txt"), Eq(std::string(Utf8Bom) + "none\r\nREP\r\nnone\r\n"));
+}
+
+//! UTF-7: 置換しない行も変換して書く(1 行ごとの元のバイト列が分からないため)。行は抜けも重なりもしない
+TEST_F(GrepReplaceDetailTest, Utf7LinesWithoutMatch)
+{
+	folder.AddFile(L"u7.txt", "+ZeU-\r\nHIT\r\nnone\r\n");	// 1 行目は「日」
+	EXPECT_THAT(Grep(L"HIT", L"u7.txt", L"X", std::format(LR"(-GREPR="REP" -GCODE={})", int(CODE_UTF7))), Eq(1u));
+	EXPECT_THAT(folder.ReadFile(L"u7.txt"), Eq("+ZeU-\r\nREP\r\nnone\r\n"));
+}
+
+/*!
+	置換しても、元のファイルの作成日時と代替データストリームを引き継ぐ(O の有無によらない)
+
+	置き換えに使う ReplaceFileW() の働きによる。一時フォルダーが NTFS にあることが前提。
+ */
+TEST_F(GrepReplaceDetailTest, KeepsCreationTimeAndNamedStream)
+{
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"a.txt", "HIT\r\n");
+		folder.AddFile(L"a.txt:memo", "stream");
+		const auto path = folder.Path() / L"a.txt";
+		const FILETIME created{ 0, 0x01C00000 };	// 2000 年
+		const HANDLE hFile = ::CreateFileW(path.c_str(), FILE_WRITE_ATTRIBUTES, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		ASSERT_THAT(hFile, Ne(INVALID_HANDLE_VALUE));
+		const BOOL set = ::SetFileTime(hFile, &created, nullptr, nullptr);
+		::CloseHandle(hFile);
+		ASSERT_THAT(set, Ne(FALSE));	// 前提
+
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(1u));
+
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
+		EXPECT_THAT(folder.ReadFile(L"a.txt:memo"), Eq("stream"));
+		WIN32_FILE_ATTRIBUTE_DATA data{};
+		ASSERT_THAT(::GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data), Ne(FALSE));
+		EXPECT_THAT(::CompareFileTime(&data.ftCreationTime, &created), Eq(0));
+	}
 }
 
 /*!
@@ -2415,6 +2506,9 @@ public:
 		m_grepKey = std::move(key);
 	}
 
+	//! 文書に未保存の変更があることにする
+	void SetModified() noexcept { m_bModified = true; }
+
 	//! 編集ウィンドウの一覧に、無題の番号 nId で載せる。ウィンドウを閉じるときに一覧から外す
 	void AddToEditNodes(int nId)
 	{
@@ -2460,6 +2554,7 @@ private:
 		info = EditInfo();
 		info.m_szPath.Assign(m_path.c_str());
 		info.m_nCharCode = m_charCode;
+		info.m_bIsModified = m_bModified;
 		info.m_bIsGrep = m_bGrep;
 		info.m_szGrepKey.Assign(m_grepKey.c_str());
 	}
@@ -2502,6 +2597,7 @@ private:
 	ECodeType m_charCode;
 	size_t m_nErrorLine = SIZE_MAX;
 	bool m_bDestroyOnFileInfo = false;
+	bool m_bModified = false;
 	bool m_bGrep = false;
 	std::wstring m_grepKey;
 	bool m_bInEditNodes = false;
@@ -2779,6 +2875,43 @@ TEST_F(GrepHwndTargetTest, ClosedWindow)
 
 	EXPECT_THAT(Grep(L"HIT", target, L"X"), Eq(0u));
 	EXPECT_THAT(Contains(GetDocumentText(), L"HWND handle error."), IsTrue());
+}
+
+// ---------------------------------------------------------------------------
+// ほかのウィンドウで開いているファイルの置換
+// ---------------------------------------------------------------------------
+
+//! 未保存の変更があるファイルは置換せず、結果に理由を出す。ほかのファイルは置換する(O の有無によらない)
+TEST_F(GrepReplaceDetailTest, ModifiedInOtherWindowIsNotReplaced)
+{
+	folder.AddFile(L"a.txt", "HIT HIT\r\n");
+	FakeEditWindow window(LongPath(folder.Path() / L"a.txt"), { L"HIT HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.SetModified();
+	window.AddToEditNodes(1);
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"b.txt", "HIT\r\n");
+		EXPECT_THAT(Grep(L"HIT", L"*.txt", opt, LR"(-GREPR="REP")"), Eq(1u));	// 飛ばしたファイルは数えない
+		EXPECT_THAT(Contains(GetDocumentText(), std::wstring(LS(STR_GREP_REP_ERR_MODIFIED)) + L"["), IsTrue());
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT HIT\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrnew"), IsFalse());
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"b.txt"), Eq("REP\r\n"));
+	}
+}
+
+//! 開いていても、未保存の変更が無いファイルは置換する
+TEST_F(GrepReplaceDetailTest, OpenedWithoutChangesIsReplaced)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	FakeEditWindow window(LongPath(folder.Path() / L"a.txt"), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
+	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_MODIFIED)), IsFalse());
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
 }
 
 // ---------------------------------------------------------------------------
