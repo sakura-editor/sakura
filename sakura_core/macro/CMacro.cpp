@@ -1814,8 +1814,7 @@ bool CMacro::HandleFunction(
 			if( ArgSize != 1 ) return false;
 			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 			Wrap( &Result )->Receive( (Int)View->m_pcEditDoc->m_cLayoutMgr.GetMaxLineKetas() );
-			if( varCopy.Data.iVal < MINLINEKETAS || varCopy.Data.iVal > MAXLINEKETAS )
-				return true;
+			if( varCopy.Data.iVal < MINLINEKETAS || varCopy.Data.iVal > MAXLINEKETAS ) return true;
 			View->m_pcEditDoc->m_nTextWrapMethodCur = WRAP_SETTING_WIDTH;
 			View->m_pcEditDoc->m_bTextWrapMethodCurTemp = !( View->m_pcEditDoc->m_nTextWrapMethodCur == View->m_pcEditDoc->m_cDocType.GetDocumentAttribute().m_nTextWrapMethod );
 			GetEditWnd().ChangeLayoutParam(
@@ -2015,9 +2014,7 @@ bool CMacro::HandleFunction(
 				delete[] Source;
 			}
 			// sDefaultの先はSFilePath型
-			if (MAX_PATH <= sDefault.length()) {
-				return false;
-			}
+			if (MAX_PATH <= sDefault.length()) return false;
 
 			auto& cDlgOpenFile = *CDlgOpenFile::getInstance();
 			cDlgOpenFile.Create(
@@ -2130,9 +2127,9 @@ bool CMacro::HandleFunction(
 			if( ArgSize < 1 ){
 				return false;
 			}
-			if( !VariantToI4(varCopy, Arguments[0]) ){
-				return false;
-			}
+
+			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
+
 			CLayoutInt nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
 			int ret = 0;
 			if( View->m_pcEditDoc->m_cLayoutMgr.GetLineCount() == nLineNum ){
@@ -2155,17 +2152,14 @@ bool CMacro::HandleFunction(
 			if( ArgSize < 2 ){
 				return false;
 			}
-			if( !VariantToI4(varCopy, Arguments[0]) ){
-				return false;
-			}
-			CLayoutInt nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
-			if( !VariantToI4(varCopy, Arguments[1]) ){
-				return false;
-			}
-			CLayoutInt nLineCol = CLayoutInt(varCopy.Data.lVal - 1);
-			if( nLineNum < 0 ){
-				return false;
-			}
+
+			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
+
+			if( !VariantToI4(varCopy, Arguments[1]) ) return false;
+
+			const auto nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
+			const auto nLineCol = CLayoutInt(varCopy.Data.lVal - 1);
+			if( nLineNum < 0 ) return false;
 
 			CLayoutPoint nLayoutPos(nLineCol, nLineNum);
 			CLogicPoint nLogicPos( CLogicInt(0), CLogicInt(0) );
@@ -2182,17 +2176,14 @@ bool CMacro::HandleFunction(
 			if( ArgSize < 2 ){
 				return false;
 			}
-			if( !VariantToI4(varCopy, Arguments[0]) ){
-				return false;
-			}
-			CLogicInt nLineNum = CLogicInt(varCopy.Data.lVal - 1);
-			if( !VariantToI4(varCopy, Arguments[1]) ){
-				return false;
-			}
-			CLogicInt nLineIdx = CLogicInt(varCopy.Data.lVal - 1);
-			if( nLineNum < 0 ){
-				return false;
-			}
+
+			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
+
+			if( !VariantToI4(varCopy, Arguments[1]) ) return false;
+
+			const auto nLineNum = CLogicInt(varCopy.Data.lVal - 1);
+			const auto nLineIdx = CLogicInt(varCopy.Data.lVal - 1);
+			if( nLineNum < 0 ) return false;
 
 			CLogicPoint nLogicPos(nLineIdx, nLineNum);
 			CLayoutPoint nLayoutPos(CLayoutInt(0),CLayoutInt(0));
