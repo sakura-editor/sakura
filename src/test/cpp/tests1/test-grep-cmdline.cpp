@@ -421,6 +421,23 @@ TEST_F(GrepCommandLineTest, InvalidFolderStopsBeforeSearch)
 	}
 }
 
+//! フォルダーの指定が無い(-GFOLDER なし・空・; だけ)ときも、メッセージを出して検索しない
+TEST_F(GrepCommandLineTest, NoFolderStopsBeforeSearch)
+{
+	const std::vector<std::wstring> folderArgs{ L"", LR"(-GFOLDER="")", LR"(-GFOLDER=";")" };
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	const std::wstring message = LS(STR_DLGGREP5);
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(message), _, _, _)).Times(int(folderArgs.size())).WillRepeatedly(Return(IDOK));
+
+	for (const auto& folderArg : folderArgs) {
+		ResetDocument();
+		const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" {} -GOPT=X)", folderArg);
+		EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(0u)) << folderArg;
+		EXPECT_THAT(GetDocumentText().empty(), IsTrue()) << folderArg;
+	}
+}
+
 //! Grep 置換: フォルダーに存在しないものがあれば、ファイルを書き換える前に止まる
 TEST_F(GrepCommandLineTest, InvalidFolderDoesNotReplace)
 {
@@ -2869,6 +2886,16 @@ TEST_F(GrepHwndTargetTest, ReplaceIsRejected)
 	EXPECT_THAT(Contains(text, replaceCount.substr(replaceCount.find(L"%d") + 2)), IsFalse());
 	EXPECT_THAT(folder.ReadFile(L"doc.txt"), StrEq("HIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"doc.txt.skrold"), IsFalse());
+}
+
+//! 編集中のテキストの検索では、フォルダーの指定が無くてよい
+TEST_F(GrepHwndTargetTest, FolderIsNotRequired)
+{
+	FakeEditWindow window(DocPath(), { L"HIT a\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="{}" -GOPT=X)", window.Target());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
 }
 
 //! :HWND: の後ろが 16 進でなければ、0 件で結果にエラーを出す

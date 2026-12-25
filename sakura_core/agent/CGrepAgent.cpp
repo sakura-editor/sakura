@@ -738,7 +738,7 @@ void CGrepAgent::AppendResult( IGrepOutputTarget& output, const CNativeW& cmem )
 	検索対象のフォルダーがすべて存在するフォルダーか
 
 	末尾の \ やルート(C:\)を含むパスでも判定できるよう、FindFirstFile 系の IsDirectory() ではなく
-	std::filesystem::is_directory() を使う。フォルダーが空のリストは true(従来どおり何もしない)。
+	std::filesystem::is_directory() を使う。フォルダーが空のリストは true(空でよいかは、呼び出し元で確かめる)。
 */
 static bool AllFoldersExist( const std::vector<std::wstring>& vPaths )
 {
@@ -746,6 +746,12 @@ static bool AllFoldersExist( const std::vector<std::wstring>& vPaths )
 		std::error_code ec;
 		return std::filesystem::is_directory( path, ec );
 	} );
+}
+
+//! Grep の対象ファイルの指定が、編集中のテキスト(:HWND:)の指定か(ウィンドウがあるかは確かめない)
+static bool IsHwndTargetFile( const CNativeW& cmGrepFile )
+{
+	return cmGrepFile.str().starts_with( L":HWND:" );
 }
 
 //! Grep の対象ファイルの指定を、編集中のテキスト(:HWND:)の指定として読んだ結果
@@ -1031,8 +1037,9 @@ DWORD CGrepAgent::DoGrep(
 	std::vector<std::wstring> vPaths;
 	CreateFolders( gi.cmGrepFolder.GetStringPtr(), vPaths );
 
-	// 存在しないフォルダーが含まれるときは、検索・置換を始める前に止める(Issue #2707)
-	if( !AllFoldersExist( vPaths ) ){
+	// フォルダーの指定が無いとき・存在しないフォルダーが含まれるときは、検索・置換を始める前に止める(Issue #2707)
+	// 編集中のテキスト(:HWND:)の検索は、フォルダーを使わないので、指定が無くてよい
+	if( ( vPaths.empty() && !IsHwndTargetFile( gi.cmGrepFile ) ) || !AllFoldersExist( vPaths ) ){
 		cRestorer.Restore();
 
 		const std::wstring strMessage = LS( STR_DLGGREP5 );
