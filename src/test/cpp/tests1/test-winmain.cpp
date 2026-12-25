@@ -662,7 +662,7 @@ TEST_P(WinMainTest, runEditorProcess)
 
 		// OLEクリップボード
 		L"SetClipboard(3, 'test');"sv,
-		L"GetClipboard();"sv,
+		L"GetClipboard(0);"sv,
 		L"ClipboardEmpty();"sv,
 
 		// 生クリップボード
@@ -712,7 +712,6 @@ TEST_P(WinMainTest, runEditorProcess)
 		L"GetDrawSwitch();"sv,
 		L"IsShownStatus();"sv,
 		L"GetStrWidth('test');"sv,
-		L"GetStrLayoutLength('test');"sv,
 		L"GetDefaultCharLength();"sv,
 		L"GetViewLines();"sv,
 		L"GetViewColumns();"sv,

@@ -394,34 +394,29 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 				case F_HalfPageDown_BOX:
 					if( lParam == 0 ){
 						AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum / 2 );
-					}else{
-						AddIntParam( lParam );
 					}
+					AddIntParam( lParam );
 					break;
 				case F_1PageUp_BOX:
 				case F_1PageDown_BOX:
 					if( lParam == 0 ){
 						AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum - 1 );
-					}else{
-						AddIntParam( lParam );
 					}
+					AddIntParam( lParam );
 					break;
 				default:
 					AddIntParam( lParam );
 					break;
 				}
 			}
-			int nParamOption;
+			auto nParamOption = int(lParam);
 			if( nOption == 1 ){
 				nParamOption = (int)lParams[1];
-			}else{
-				nParamOption = (int)lParam;
 			}
 			if( nParamOption == 0 ){
+				nParamOption = 0x02;
 				if( GetDllShareData().m_Common.m_sEdit.m_bBoxSelectLock ){
 					nParamOption = 0x01;
-				}else{
-					nParamOption = 0x02;
 				}
 			}
 			AddIntParam( nParamOption );
@@ -533,20 +528,18 @@ void CMacro::AddLParam( const LPARAM* lParams, const CEditView* pcEditView )
 	case F_HalfPageDown:
 	case F_HalfPageDown_Sel:
 		if( lParam == 0 ){
-			AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum / 2 );
-		}else{
-			AddIntParam( lParam );
+			lParam = int(pcEditView->GetTextArea().m_nViewRowNum) / 2;
 		}
+		AddIntParam( lParam );
 		break;
 	case F_1PageUp:
 	case F_1PageUp_Sel:
 	case F_1PageDown:
 	case F_1PageDown_Sel:
 		if( lParam == 0 ){
-			AddIntParam( (Int)pcEditView->GetTextArea().m_nViewRowNum - 1 );
-		}else{
-			AddIntParam( lParam );
+			lParam = int(pcEditView->GetTextArea().m_nViewRowNum) - 1;
 		}
+		AddIntParam( lParam );
 		break;
 
 	/*	標準もパラメータを追加 */
@@ -1544,16 +1537,20 @@ bool CMacro::HandleCommand(
 			if( ArgSize <= 0 ){
 				return false;
 			}
-			if( ArgLengths[0] <= 0 ){
-				return false;
-			}
+
+			if( ArgLengths[0] <= 0 ) return false;
+
 			if( !WCODE::Is09( Argument[0][0] ) ){
 				return false;
 			}
-			CLayoutYInt nLineNum = CLayoutYInt(_wtoi(Argument[0]) - 1);
-			if( nLineNum < 0 ){
-				nLineNum = CLayoutYInt(0);
+
+			CLayoutYInt nLineNum{ 0 };
+			if (const auto lineNum = _wtoi(Argument[0]) - 1;
+				0 <= lineNum)
+			{
+				nLineNum = CLayoutYInt(lineNum);
 			}
+
 			pcEditView->SyncScrollV( pcEditView->ScrollAtV( nLineNum ));
 		}
 		break;
@@ -1562,16 +1559,20 @@ bool CMacro::HandleCommand(
 			if( ArgSize <= 0 ){
 				return false;
 			}
-			if( ArgLengths[0] <= 0 ){
-				return false;
-			}
+
+			if( ArgLengths[0] <= 0 ) return false;
+
 			if( !WCODE::Is09( Argument[0][0] ) ){
 				return false;
 			}
-			CLayoutXInt nColumn = CLayoutXInt(_wtoi(Argument[0]) - 1);
-			if( nColumn < 0 ){
-				nColumn = CLayoutXInt(0);
+
+			CLayoutXInt nColumn{ 0 };
+			if (const auto column = _wtoi(Argument[0]) - 1;
+				0 <= column)
+			{
+				nColumn = column;
 			}
+
 			pcEditView->SyncScrollH( pcEditView->ScrollAtH( nColumn ) );
 		}
 		break;
@@ -1583,14 +1584,14 @@ bool CMacro::HandleCommand(
 	return true;
 }
 
-inline bool VariantToBStr(Variant& varCopy, VARIANT& arg)
+inline bool VariantToBStr(Variant& varCopy, const VARIANT& arg)
 {
-	return VariantChangeType(&varCopy.Data, &(arg), 0, VT_BSTR) == S_OK;
+	return VariantChangeType(&varCopy.Data, LPVARIANT(&arg), 0, VT_BSTR) == S_OK;
 }
 
-inline bool VariantToI4(Variant& varCopy, VARIANT& arg)
+inline bool VariantToI4(Variant& varCopy, const VARIANT& arg)
 {
-	return VariantChangeType(&varCopy.Data, &(arg), 0, VT_I4) == S_OK;
+	return VariantChangeType(&varCopy.Data, LPVARIANT(&arg), 0, VT_I4) == S_OK;
 }
 
 /**	値を返す関数を処理する
@@ -1609,7 +1610,13 @@ inline bool VariantToI4(Variant& varCopy, VARIANT& arg)
 	@date 2005.08.05 maru,zenryaku 関数追加
 	@date 2005.11.29 FILE VariantChangeType対応
 */
-bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Arguments, int ArgSize, VARIANT &Result)
+bool CMacro::HandleFunction(
+	CEditView *View,
+	EFunctionCode ID,
+	const VARIANT *Arguments,
+	int ArgSize,
+	VARIANT &Result
+)
 {
 	Variant varCopy;	// VT_BYREFだと困るのでコピー用
 
@@ -1651,7 +1658,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		// 2003.02.24 Moca
 		{
 			if(ArgSize != 1) return false;
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 			//void ExpandParameter(const char* pszSource, char* pszBuffer, int nBufferLen);
 			//pszSourceを展開して、pszBufferにコピー
 			wchar_t *Source;
@@ -1668,34 +1675,40 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		//	2003.06.01 Moca マクロ追加
 		{
 			if( ArgSize != 1 ) return false;
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
-			if( -1 < varCopy.Data.lVal ){
-				const wchar_t *Buffer;
-				CLogicInt nLength;
+			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
+			if (varCopy.Data.lVal < 0) return false;
+
 				CLogicInt nLine;
 				if( 0 == varCopy.Data.lVal ){
 					nLine = View->GetCaret().GetCaretLogicPos().GetY2();
 				}else{
 					nLine = CLogicInt(varCopy.Data.lVal - 1);
 				}
-				Buffer = View->m_pcEditDoc->m_cDocLineMgr.GetLine(nLine)->GetDocLineStrWithEOL(&nLength);
-				if( Buffer != nullptr ){
-					SysString S( Buffer, nLength );
-					Wrap( &Result )->Receive( S );
-				}else{
-					Result.vt = VT_BSTR;
-					Result.bstrVal = SysAllocString(L"");
-				}
-			}else{
-				return false;
+
+			_bstr_t bstrText{};
+			CLogicInt cchLineLength;
+			if (const auto pszLine = View->m_pcEditDoc->m_cDocLineMgr.GetLine(nLine)->GetDocLineStrWithEOL(&cchLineLength);
+				pszLine)
+			{
+				bstrText.Assign(::SysAllocStringLen(pszLine, int(cchLineLength)));
 			}
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_GETLINECOUNT:
 		//	2003.06.01 Moca マクロ追加
 		{
 			if( ArgSize != 1 ) return false;
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
+			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 			if( 0 == varCopy.Data.lVal ){
 				int nLineCount;
 				nLineCount = View->m_pcEditDoc->m_cDocLineMgr.GetLineCount();
@@ -1709,7 +1722,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		//	2004.03.16 zenryaku マクロ追加
 		{
 			if( ArgSize != 1 ) return false;
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
+			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 			int nTab = (Int)View->m_pcEditDoc->m_cLayoutMgr.GetTabSpaceKetas();
 			Wrap( &Result )->Receive( nTab );
 			// 2013.04.30 Moca 条件追加。不要な場合はChangeLayoutParamを呼ばない
@@ -1805,10 +1818,9 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		//	2008.06.19 ryoji マクロ追加
 		{
 			if( ArgSize != 1 ) return false;
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
+			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 			Wrap( &Result )->Receive( (Int)View->m_pcEditDoc->m_cLayoutMgr.GetMaxLineKetas() );
-			if( varCopy.Data.iVal < MINLINEKETAS || varCopy.Data.iVal > MAXLINEKETAS )
-				return true;
+			if( varCopy.Data.iVal < MINLINEKETAS || varCopy.Data.iVal > MAXLINEKETAS ) return true;
 			View->m_pcEditDoc->m_nTextWrapMethodCur = WRAP_SETTING_WIDTH;
 			View->m_pcEditDoc->m_bTextWrapMethodCurTemp = !( View->m_pcEditDoc->m_nTextWrapMethodCur == View->m_pcEditDoc->m_cDocType.GetDocumentAttribute().m_nTextWrapMethod );
 			GetEditWnd().ChangeLayoutParam(
@@ -1829,7 +1841,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 
 			int nType1 = View->m_pcEditDoc->m_cDocType.GetDocumentType().GetIndex();	// 現在のタイプ
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 			int nType2 = CDocTypeManager().GetDocumentTypeOfExt(Source).GetIndex();	// 指定拡張子のタイプ
 			delete[] Source;
@@ -1845,12 +1857,12 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			WCHAR *Source;
 			int SourceLength;
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 			int nType1 = CDocTypeManager().GetDocumentTypeOfExt(Source).GetIndex();	// 拡張子１のタイプ
 			delete[] Source;
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[1])) return false;	// VT_BSTRとして解釈
 			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 			int nType2 = CDocTypeManager().GetDocumentTypeOfExt(Source).GetIndex();	// 拡張子２のタイプ
 			delete[] Source;
@@ -1865,14 +1877,14 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			WCHAR *Source;
 			int SourceLength;
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 			std::wstring sMessage = Source;	// 表示メッセージ
 			delete[] Source;
 
 			std::wstring sDefaultValue = L"";
 			if( ArgSize >= 2 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+				if(!VariantToBStr(varCopy, Arguments[1])) return false;	// VT_BSTRとして解釈
 				Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 				sDefaultValue = Source;	// デフォルト値
 				delete[] Source;
@@ -1880,26 +1892,37 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 
 			int nMaxLen = _MAX_PATH;
 			if( ArgSize >= 3 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[2]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
+				if(!VariantToI4(varCopy, Arguments[2])) return false;	// VT_I4として解釈
 				nMaxLen = varCopy.Data.intVal;	// 最大入力長
 				if( nMaxLen <= 0 ){
 					nMaxLen = _MAX_PATH;
 				}
 			}
 
-			WCHAR *Buffer = new WCHAR[ nMaxLen+1 ];
+			_bstr_t bstrText{};
+			std::wstring buffer(size_t(nMaxLen), L'\0');
 			size_t nLen = t_min( sDefaultValue.length(), (size_t)nMaxLen);
-			wmemcpy( Buffer, sDefaultValue.c_str(), nLen );
-			Buffer[nLen] = L'\0';
-			auto& cDlgInput1 = *CDlgInput1::getInstance();
-			if( cDlgInput1.DoModal( G_AppInstance(), View->GetHwnd(), L"sakura macro", sMessage.c_str(), nMaxLen, Buffer ) ) {
-				SysString S( Buffer, wcslen(Buffer) );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
+			buffer = sDefaultValue.substr(0, nLen);
+			if (auto& cDlgInput1 = *CDlgInput1::getInstance();
+				cDlgInput1.DoModal(
+				View->GetHwnd(),
+				L"sakura macro",
+				sMessage,
+				buffer
+			))
+			{
+				bstrText = buffer.c_str();
 			}
-			delete[] Buffer;
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_MESSAGEBOX:	// メッセージボックスの表示
@@ -1961,12 +1984,12 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			WCHAR *Source;
 			int SourceLength;
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 			std::wstring sVerA = Source;	// バージョンA
 			delete[] Source;
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+			if(!VariantToBStr(varCopy, Arguments[1])) return false;	// VT_BSTRとして解釈
 			Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 			std::wstring sVerB = Source;	// バージョンB
 			delete[] Source;
@@ -1979,7 +2002,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		{
 			if( ArgSize != 1 ) return false;
 
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_UI4) != S_OK) return false;	// VT_UI4として解釈
+			if(VariantChangeType(&varCopy.Data, LPVARIANT(&Arguments[0]), 0, VT_UI4) != S_OK) return false;	// VT_UI4として解釈
 			CWaitCursor cWaitCursor( View->GetHwnd() );	// カーソルを砂時計にする
 			::Sleep( varCopy.Data.uintVal );
 			Wrap( &Result )->Receive( 0 );	//戻り値は今のところ0固定
@@ -1995,22 +2018,20 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			std::wstring sFilter;
 
 			if( ArgSize >= 1 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 				Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 				sDefault = Source;	// 既定のファイル名
 				delete[] Source;
 			}
 
 			if( ArgSize >= 2 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+				if(!VariantToBStr(varCopy, Arguments[1])) return false;	// VT_BSTRとして解釈
 				Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 				sFilter = Source;	// フィルタ文字列
 				delete[] Source;
 			}
 			// sDefaultの先はSFilePath型
-			if (MAX_PATH <= sDefault.length()) {
-				return false;
-			}
+			if (size_t(SFilePath::size()) <= sDefault.length()) return false;
 
 			auto& cDlgOpenFile = *CDlgOpenFile::getInstance();
 			cDlgOpenFile.Create(
@@ -2018,21 +2039,31 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 				sFilter.c_str(),
 				sDefault.c_str()
 			);
+
+			SFilePath szPath{};
+			szPath = sDefault;
+
 			bool bRet;
-			WCHAR szPath[ _MAX_PATH ];
-			wcscpy( szPath, sDefault.c_str() );
 			if( LOWORD(ID) == F_FILEOPENDIALOG ){
 				bRet = cDlgOpenFile.DoModal_GetOpenFileName( szPath );
 			}else{
 				bRet = cDlgOpenFile.DoModal_GetSaveFileName( szPath );
 			}
+
+			_bstr_t bstrText{};
 			if( bRet ){
-				SysString S( szPath, wcslen(szPath) );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
+				bstrText = szPath.c_str();
 			}
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_FOLDERDIALOG:
@@ -2044,55 +2075,65 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			std::wstring sDefault;
 
 			if( ArgSize >= 1 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;	// VT_BSTRとして解釈
 				Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 				sMessage = Source;	// 表示メッセージ
 				delete[] Source;
 			}
 
 			if( ArgSize >= 2 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+				if(!VariantToBStr(varCopy, Arguments[1])) return false;	// VT_BSTRとして解釈
 				Wrap(&varCopy.Data.bstrVal)->GetW(&Source, &SourceLength);
 				sDefault = Source;	// 既定のファイル名
 				delete[] Source;
 			}
 			// sDefaultは[MAX_PATH]
-			if (MAX_PATH <= sDefault.length()) {
-				return false;
+			if (size_t(SFilePath::size()) <= sDefault.length()) return false;
+
+			_bstr_t bstrText{};
+			SFilePath szPath{};
+			if (const auto nRet = SelectDir(View->GetHwnd(), sMessage.c_str(), sDefault.c_str(), szPath);
+				IDOK == nRet) {
+				bstrText = szPath.c_str();
 			}
 
-			WCHAR szPath[ _MAX_PATH ];
-			int nRet = SelectDir( View->GetHwnd(), sMessage.c_str(), sDefault.c_str(), szPath );
-			if( nRet == IDOK ){
-				SysString S( szPath, wcslen(szPath) );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
-			}
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_GETCLIPBOARD:
 		//	2011.03.18 syat クリップボードの文字列を取得
 		{
-			int nOpt = 0;
-
 			if( ArgSize >= 1 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
-				nOpt = varCopy.Data.intVal;	// オプション
+				if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
+				(void) varCopy.Data.intVal;	// オプション
 			}
 
-			CNativeW memBuff;
+			_bstr_t bstrText{};
 			bool bColumnSelect = false;
 			bool bLineSelect = false;
-			bool bRet = View->MyGetClipboardData( memBuff, &bColumnSelect, &bLineSelect );
-			if( bRet ){
-				SysString S( memBuff.GetStringPtr(), memBuff.GetStringLength() );
-				Wrap( &Result )->Receive( S );
-			}else{
-				Result.vt = VT_BSTR;
-				Result.bstrVal = SysAllocString(L"");
+			if (CNativeW memBuff;
+				View->MyGetClipboardData(memBuff, &bColumnSelect, &bLineSelect))
+			{
+				bstrText.Assign(::SysAllocStringLen(memBuff.GetStringPtr(), memBuff.GetStringLength()));
 			}
+
+			// 戻り値をラッパーに入れる
+			_variant_t varResult{};
+			varResult.Attach(Result);
+
+			// BSTR値を設定する
+			varResult = bstrText;
+
+			// 戻り値をラッパーから切り離す
+			varResult.Detach();
 		}
 		return true;
 	case F_SETCLIPBOARD:
@@ -2102,12 +2143,12 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			int nOpt = 0;
 
 			if( ArgSize >= 1 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
+				if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 				nOpt = varCopy.Data.intVal;	// オプション
 			}
 
 			if( ArgSize >= 2 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;	// VT_BSTRとして解釈
+				if(!VariantToBStr(varCopy, Arguments[1])) return false;	// VT_BSTRとして解釈
 				Wrap(&varCopy.Data.bstrVal)->GetW(&sValue);
 			}
 
@@ -2125,20 +2166,19 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			if( ArgSize < 1 ){
 				return false;
 			}
-			if( !VariantToI4(varCopy, Arguments[0]) ){
-				return false;
-			}
-			CLayoutInt nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
+
+			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
+
 			int ret = 0;
-			if( View->m_pcEditDoc->m_cLayoutMgr.GetLineCount() == nLineNum ){
+			if (const auto nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
+				View->m_pcEditDoc->m_cLayoutMgr.GetLineCount() == nLineNum)
+			{
 				ret = (Int)View->m_pcEditDoc->m_cDocLineMgr.GetLineCount() + 1;
 			}else{
-				const CLayout* pcLayout = View->m_pcEditDoc->m_cLayoutMgr.SearchLineByLayoutY(nLineNum);
-				if( pcLayout != nullptr ){
+				const auto pcLayout = View->m_pcEditDoc->m_cLayoutMgr.SearchLineByLayoutY(nLineNum);
+				if (!pcLayout) return false;
+
 					ret = pcLayout->GetLogicLineNo() + 1;
-				}else{
-					return false;
-				}
 			}
 			Wrap(&Result)->Receive(ret);
 		}
@@ -2150,17 +2190,14 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			if( ArgSize < 2 ){
 				return false;
 			}
-			if( !VariantToI4(varCopy, Arguments[0]) ){
-				return false;
-			}
-			CLayoutInt nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
-			if( !VariantToI4(varCopy, Arguments[1]) ){
-				return false;
-			}
-			CLayoutInt nLineCol = CLayoutInt(varCopy.Data.lVal - 1);
-			if( nLineNum < 0 ){
-				return false;
-			}
+
+			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
+
+			if( !VariantToI4(varCopy, Arguments[1]) ) return false;
+
+			const auto nLineNum = CLayoutInt(varCopy.Data.lVal - 1);
+			const auto nLineCol = CLayoutInt(varCopy.Data.lVal - 1);
+			if( nLineNum < 0 ) return false;
 
 			CLayoutPoint nLayoutPos(nLineCol, nLineNum);
 			CLogicPoint nLogicPos( CLogicInt(0), CLogicInt(0) );
@@ -2177,17 +2214,14 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 			if( ArgSize < 2 ){
 				return false;
 			}
-			if( !VariantToI4(varCopy, Arguments[0]) ){
-				return false;
-			}
-			CLogicInt nLineNum = CLogicInt(varCopy.Data.lVal - 1);
-			if( !VariantToI4(varCopy, Arguments[1]) ){
-				return false;
-			}
-			CLogicInt nLineIdx = CLogicInt(varCopy.Data.lVal - 1);
-			if( nLineNum < 0 ){
-				return false;
-			}
+
+			if( !VariantToI4(varCopy, Arguments[0]) ) return false;
+
+			if( !VariantToI4(varCopy, Arguments[1]) ) return false;
+
+			const auto nLineNum = CLogicInt(varCopy.Data.lVal - 1);
+			const auto nLineIdx = CLogicInt(varCopy.Data.lVal - 1);
+			if( nLineNum < 0 ) return false;
 
 			CLogicPoint nLogicPos(nLineIdx, nLineNum);
 			CLayoutPoint nLayoutPos(CLayoutInt(0),CLayoutInt(0));
@@ -2199,75 +2233,81 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 
 	case F_GETCOOKIE:
 		{
+			if (ArgSize < 2) return false;
+
 			Variant varCopy2;
-			if( ArgSize >= 2 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;
-				if(VariantChangeType(&varCopy2.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;
+
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;
+				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
 				SysString ret = View->GetDocument()->m_cCookie.GetCookie(varCopy.Data.bstrVal, varCopy2.Data.bstrVal);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETCOOKIEDEFAULT:
 		{
-			Variant varCopy2, varCopy3;
-			if( ArgSize >= 3 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;
-				if(VariantChangeType(&varCopy2.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;
-				if(VariantChangeType(&varCopy3.Data, &(Arguments[2]), 0, VT_BSTR) != S_OK) return false;
+			if (ArgSize < 3) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;
+				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
+				if(!VariantToBStr(varCopy3, Arguments[2])) return false;
 				SysString ret = View->GetDocument()->m_cCookie.GetCookieDefault(varCopy.Data.bstrVal, varCopy2.Data.bstrVal,
 					varCopy3.Data.bstrVal, SysStringLen(varCopy3.Data.bstrVal) );
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_SETCOOKIE:
 		{
-			Variant varCopy2, varCopy3;
-			if( ArgSize >= 3 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;
-				if(VariantChangeType(&varCopy2.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;
-				if(VariantChangeType(&varCopy3.Data, &(Arguments[2]), 0, VT_BSTR) != S_OK) return false;
+			if (ArgSize < 3) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;
+				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
+				if(!VariantToBStr(varCopy3, Arguments[2])) return false;
 				int ret = View->GetDocument()->m_cCookie.SetCookie(varCopy.Data.bstrVal, varCopy2.Data.bstrVal,
 					varCopy3.Data.bstrVal, SysStringLen(varCopy3.Data.bstrVal) );
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_DELETECOOKIE:
 		{
+			if (ArgSize < 2) return false;
+
 			Variant varCopy2;
-			if( ArgSize >= 2 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;
-				if(VariantChangeType(&varCopy2.Data, &(Arguments[1]), 0, VT_BSTR) != S_OK) return false;
+
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;
+				if(!VariantToBStr(varCopy2, Arguments[1])) return false;
 				int ret = View->GetDocument()->m_cCookie.DeleteCookie(varCopy.Data.bstrVal, varCopy2.Data.bstrVal);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETCOOKIENAMES:
 		{
-			if( ArgSize >= 1 ){
-				if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_BSTR) != S_OK) return false;
+			if (ArgSize < 1) return false;
+
+				if(!VariantToBStr(varCopy, Arguments[0])) return false;
 				SysString ret = View->GetDocument()->m_cCookie.GetCookieNames(varCopy.Data.bstrVal);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_SETDRAWSWITCH:
 		{
-			if( 1 <= ArgSize ){
+			if (ArgSize < 1) return false;
+
 				if( !VariantToI4(varCopy, Arguments[0]) ) return false;
 				int ret = (GetEditWnd().SetDrawSwitchOfAllViews(varCopy.Data.iVal != 0) ? 1: 0);
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETDRAWSWITCH:
 		{
@@ -2283,21 +2323,27 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		}
 	case F_GETSTRWIDTH:
 		{
+			if (ArgSize < 1) return false;
+
 			Variant varCopy2;
-			if( 1 <= ArgSize ){
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ){ return false; }
-				if( 2 <= ArgSize ){
-					if( !VariantToI4(varCopy2, Arguments[1]) ){ return false; }
-				}else{
-					varCopy2.Data.lVal = 1;
-				}
+
+				varCopy2.Data.vt = VT_I4;
+				varCopy2.Data.lVal = 1;
+
+				if (2 <= ArgSize &&
+					!VariantToI4(varCopy2, Arguments[1])) return false;
+
 				const wchar_t* pLine = varCopy.Data.bstrVal;
 				int nLen = ::SysStringLen(varCopy.Data.bstrVal);
-				if( 2 <= nLen ){
-					if( pLine[nLen-2] == WCODE::CR && pLine[nLen-1] == WCODE::LF ){
+				if (2 <= nLen &&
+					pLine[nLen-2] == WCODE::CR &&
+					pLine[nLen-1] == WCODE::LF)
+				{
 						nLen--;
-					}
 				}
+
 				const int nTabWidth = (Int)View->GetDocument()->m_cLayoutMgr.GetTabSpaceKetas();
 				int nPosX = varCopy2.Data.lVal - 1;
 				for( int i =0; i < nLen; ){
@@ -2311,19 +2357,22 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 				nPosX -=  varCopy2.Data.lVal - 1;
 				Wrap( &Result )->Receive( nPosX );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETSTRLAYOUTLENGTH:
 		{
+			if (ArgSize < 1) return false;
+
 			Variant varCopy2;
-			if( 1 <= ArgSize ){
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ){ return false; }
-				if( 2 <= ArgSize ){
-					if( !VariantToI4(varCopy2, Arguments[1]) ){ return false; }
-				}else{
-					varCopy2.Data.lVal = 1;
-				}
+
+				varCopy2.Data.vt = VT_I4;
+				varCopy2.Data.lVal = 1;
+
+				if (2 <= ArgSize &&
+					!VariantToI4(varCopy2, Arguments[1])) return false;
+
 				CDocLine tmpDocLine;
 				tmpDocLine.SetDocLineString(varCopy.Data.bstrVal, ::SysStringLen(varCopy.Data.bstrVal), GetDllShareData().m_Common.m_sEdit.m_bEnableExtEol);
 				const int tmpLenWithEol1 = tmpDocLine.GetLengthWithoutEOL() + (0 < tmpDocLine.GetEol().GetLen() ? 1: 0);
@@ -2339,8 +2388,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 				CLayoutXInt width = View->LineIndexToColumn(&tmpLayout, tmpDocLine.GetLengthWithEOL()) - offset;
 				Wrap( &Result )->Receive( (Int)width );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETDEFAULTCHARLENGTH:
 		{
@@ -2350,26 +2398,31 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		}
 	case F_ISINCLUDECLIPBOARDFORMAT:
 		{
-			if( 1 <= ArgSize ){
+			if (ArgSize < 1) return false;
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				CClipboard cClipboard(View->GetHwnd());
 				bool bret = cClipboard.IsIncludeClipboardFormat(varCopy.Data.bstrVal);
 				Wrap( &Result )->Receive( bret ? 1 : 0 );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETCLIPBOARDBYFORMAT:
 		{
-			Variant varCopy2, varCopy3;
-			if( 2 <= ArgSize ){
+			if (ArgSize < 2) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				if( !VariantToI4(varCopy2, Arguments[1]) ) return false;
-				if( 3 <= ArgSize ){
-					if( !VariantToI4(varCopy3, Arguments[2]) ) return false;
-				}else{
-					varCopy3.Data.lVal = -1;
-				}
+
+				varCopy3.Data.vt = VT_I4;
+				varCopy3.Data.lVal = -1;
+
+				if( 3 <= ArgSize &&
+					!VariantToI4(varCopy3, Arguments[2])) return false;
+
 				CClipboard cClipboard(View->GetHwnd());
 				CNativeW mem;
 				CEol cEol = View->m_pcEditDoc->m_cDocEditor.GetNewLineCode();
@@ -2377,28 +2430,32 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 				SysString ret = SysString(mem.GetStringPtr(), mem.GetStringLength());
 				Wrap( &Result )->Receive( ret );
 				return true;
-			}
-			return false;
+
 		}
 	case F_SETCLIPBOARDBYFORMAT:
 		{
-			Variant varCopy2, varCopy3, varCopy4;
-			if( 3 <= ArgSize ){
+			if (ArgSize < 3) return false;
+
+			Variant varCopy2;
+			Variant varCopy3;
+			Variant varCopy4;
+
 				if( !VariantToBStr(varCopy, Arguments[0]) ) return false;
 				if( !VariantToBStr(varCopy2, Arguments[1]) ) return false;
 				if( !VariantToI4(varCopy3, Arguments[2]) ) return false;
-				if( 3 <= ArgSize ){
-					if( !VariantToI4(varCopy4, Arguments[3]) ) return false;
-				}else{
-					varCopy4.Data.lVal = -1;
-				}
+
+				varCopy4.Data.vt = VT_I4;
+				varCopy4.Data.lVal = -1;
+
+				if (3 <= ArgSize &&
+					!VariantToI4(varCopy4, Arguments[3])) return false;
+
 				CClipboard cClipboard(View->GetHwnd());
 				CStringRef cstr(varCopy.Data.bstrVal, ::SysStringLen(varCopy.Data.bstrVal));
 				bool bret = cClipboard.SetClipboardByFormat(cstr, varCopy2.Data.bstrVal, varCopy3.Data.lVal, varCopy4.Data.lVal);
 				Wrap( &Result )->Receive( bret ? 1 : 0 );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETLINEATTRIBUTE:
 		{
@@ -2471,23 +2528,25 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 		}
 	case F_CREATEMENU:
 		{
+			if (ArgSize < 2) return false;
+
 			Variant varCopy2;
-			if( 2 <= ArgSize ){
+
 				if( !VariantToI4(varCopy, Arguments[0]) ) return false;
 				if( !VariantToBStr(varCopy2, Arguments[1]) ) return false;
 				std::vector<wchar_t> vStrMenu;
-				int nLen = (int)wcslen(varCopy2.Data.bstrVal);
-				vStrMenu.assign( nLen + 1, L'\0' );
-				wcscpy(&vStrMenu[0], varCopy2.Data.bstrVal);
+				auto nLen = (int)::SysStringLen(varCopy2.Data.bstrVal);
+				vStrMenu.resize(nLen + 1);
+				wcscpy_s(vStrMenu, varCopy2.Data.bstrVal);
 				HMENU hMenu = ::CreatePopupMenu();
 				std::vector<HMENU> vHmenu;
 				vHmenu.push_back( hMenu );
 				HMENU hMenuCurrent = hMenu;
 				int nPos = 0;
-				wchar_t* p;
 				int i = 1;
-				while ((p = my_strtok(&vStrMenu[0], nLen, &nPos, L","))) {
-					wchar_t* r = p;
+				while (const auto p = my_strtok(&vStrMenu[0], nLen, &nPos, L","))
+				{
+					auto r = p;
 					int nFlags = MF_STRING;
 					int nFlagBreak = 0;
 					bool bSpecial = false;
@@ -2558,8 +2617,9 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 					}
 				}
 				POINT pt;
-				int nViewPointType = varCopy.Data.lVal;
-				if( nViewPointType == 1 ){
+				if (const auto nViewPointType = varCopy.Data.lVal;
+					1 == nViewPointType)
+				{
 					// キャレット位置
 					pt = View->GetCaret().CalcCaretDrawPos( View->GetCaret().GetCaretLayoutPos() );
 					if ( View->GetTextArea().GetAreaLeft() <= pt.x && View->GetTextArea().GetAreaTop() <= pt.y
@@ -2568,21 +2628,32 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 					}else{
 						::GetCursorPos( &pt );
 					}
-				}else{
+				}
+				else
+				{
 					// マウス位置
 					::GetCursorPos( &pt );
 				}
 				RECT rcWork;
 				GetMonitorWorkRect( pt, &rcWork );
-				int nId = ::TrackPopupMenu( hMenu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_LEFTBUTTON | TPM_RETURNCMD,
+
+				const auto nId = GetEditWnd().TrackPopupMenu(
+					hMenu,
+					TPM_LEFTALIGN
+					| TPM_TOPALIGN
+					| TPM_LEFTBUTTON
+					| TPM_RETURNCMD
+					,
 											( pt.x > rcWork.left )? pt.x: rcWork.left,
 											( pt.y < rcWork.bottom )? pt.y: rcWork.bottom,
-											0, View->GetHwnd(), nullptr);
+					View->GetHwnd()
+				);
+
 				::DestroyMenu( hMenu );
+
 				Wrap( &Result )->Receive( nId );
 				return true;
-			}
-			return false;
+
 		}
 	case F_GETVIEWTOP:
 		{
@@ -2593,7 +2664,7 @@ bool CMacro::HandleFunction(CEditView *View, EFunctionCode ID, VARIANT *Argument
 	case F_CHGINSSPACE:
 		{
 			if( ArgSize != 1 ) return false;
-			if(VariantChangeType(&varCopy.Data, &(Arguments[0]), 0, VT_I4) != S_OK) return false;	// VT_I4として解釈
+			if(!VariantToI4(varCopy, Arguments[0])) return false;	// VT_I4として解釈
 			auto& bInsSpace = View->m_pcEditDoc->m_cDocType.GetDocumentAttributeWrite().m_bInsSpace;
 			Wrap( &Result )->Receive( bInsSpace ? 1 : 0 );
 			if (varCopy.Data.iVal == 0) bInsSpace = false;

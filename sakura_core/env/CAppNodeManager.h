@@ -15,6 +15,8 @@
 #include "util/design_template.h"
 #include "util/StaticType.h"
 
+#include <vector>
+
 class CAppNodeGroupHandle;
 
 //! 編集ウィンドウノード
@@ -110,6 +112,7 @@ public:
 
 	//総合情報
 	int GetOpenedWindowArr(EditNode** ppEditNode, BOOL bSort, BOOL bGSort = FALSE );				/* 現在開いている編集ウィンドウの配列を返す */
+	static std::vector<EditNode> GetOpenedWindows();													//!< 現在開いている編集ウィンドウの一覧の写しを返す(並べ替えない)
 
 private:
 	int _GetOpenedWindowArrCore(EditNode** ppEditNode, BOOL bSort, BOOL bGSort = FALSE );			/* 現在開いている編集ウィンドウの配列を返す（コア処理部） */

@@ -758,4 +758,8 @@ enum e_PM_SETCARETPOS_SELECTSTATE {
 
 //! 行数を取得
 #define MYWM_GETLINECOUNT (WM_APP+226)
+
+//! 文書に未保存の変更があるかを取得(共有データを使わず、戻り値で返す)
+// @retval 0:変更なし 0以外:変更あり
+#define MYWM_ISMODIFIED (WM_APP+227)
 #endif /* SAKURA_SYSTEM_CONSTANTS_DACC287C_DAC4_4FC7_8AEC_8DB5BE6BFB8B_H_ */
