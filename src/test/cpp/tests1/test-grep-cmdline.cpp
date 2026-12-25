@@ -359,6 +359,40 @@ TEST_F(GrepCommandLineTest, ExcludeFolderWithTrailingBackslash)
 	EXPECT_THAT(Contains(GetDocumentText(), L"d.txt"), IsFalse());
 }
 
+//! フォルダー部分のある除外ファイル・除外フォルダーは、サブフォルダーも検索するときに効く。どのフォルダーの下の sub でも同じ
+TEST_F(GrepCommandLineTest, ExcludeWithSubFolder)
+{
+	for (const auto name : { L"d.txt", LR"(sub\d.txt)", LR"(sub\e.txt)", LR"(sub\obj\f.txt)", LR"(obj\f.txt)", LR"(other\sub\d.txt)" }) {
+		folder.AddFile(name, "HIT\r\n");
+	}
+	EXPECT_THAT(Grep(L"HIT", LR"(*.txt;!sub\d.txt;#sub\obj)", L"XS"), Eq(3u));
+	const auto text = GetDocumentText();
+	EXPECT_THAT(LineContaining(text, LR"(sub\d.txt()"), IsEmpty());
+	EXPECT_THAT(LineContaining(text, LR"(sub\obj\f.txt()"), IsEmpty());
+	EXPECT_THAT(LineContaining(text, LR"(sub\e.txt()"), ::testing::Not(IsEmpty()));
+}
+
+//! サブフォルダーの名前の大文字・小文字がファイルの指定と違っても、同じファイルを 2 回検索しない
+TEST_F(GrepCommandLineTest, KeyWithFolderCaseSearchesOnce)
+{
+	AddBasicFiles();
+	EXPECT_THAT(Grep(L"HIT", LR"(*.txt;SUB\*.txt)", L"XS"), Eq(4u));
+}
+
+//! フォルダーを重ねて指定しても、同じファイルは 1 回だけ検索する(指定の順と、大文字・小文字によらない)
+TEST_F(GrepCommandLineTest, OverlappedFoldersSearchOnce)
+{
+	folder.AddFile(LR"(p\x.txt)", "HIT\r\n");
+	folder.AddFile(LR"(p\q\y.txt)", "HIT\r\n");
+	const auto outer = (folder.Path() / L"p").native();
+	const auto inner = (folder.Path() / LR"(P\Q)").native();
+	for (const auto& folders : { outer + L";" + inner, inner + L";" + outer, outer + L";" + outer }) {
+		ResetDocument();
+		const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" -GFOLDER="{}" -GOPT=XS)", folders);
+		EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(2u)) << folders;
+	}
+}
+
 //! 複数のフォルダー(; 区切り)と、; を含むフォルダー名(引用符付き)
 TEST_F(GrepCommandLineTest, MultipleFolders)
 {

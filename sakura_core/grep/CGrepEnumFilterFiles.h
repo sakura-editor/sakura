@@ -67,7 +67,9 @@ public:
 	int Enumerates( LPCWSTR lpBaseFolder, CGrepEnumKeys& cGrepEnumKeys, CGrepEnumOptions option, CGrepEnumFiles& pExcept ){
 		m_pGrepEnumKeys = &cGrepEnumKeys;
 		m_strBaseFolder = lpBaseFolder ? lpBaseFolder : L"";
-		m_cGrepEnumExceptFiles.Enumerates( lpBaseFolder, cGrepEnumKeys.m_vecExceptFileKeys, option, nullptr );
+		// フォルダー部分のある除外(!sub\*.bak など)に一致したものは、フルパスで pExcept に足される。
+	// サブフォルダー(sub)に入ってから、そこで見つけたファイルも除外できる
+	m_cGrepEnumExceptFiles.Enumerates( lpBaseFolder, cGrepEnumKeys.m_vecExceptFileKeys, option, &pExcept );
 		return CGrepEnumFiles::Enumerates( lpBaseFolder, cGrepEnumKeys.m_vecSearchFileKeys, option, &pExcept );
 	}
 };

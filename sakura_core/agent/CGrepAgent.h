@@ -240,7 +240,8 @@ private:
 		const WCHAR*			pszPath,
 		CGrepEnumKeys&			cGrepEnumKeys,
 		CGrepEnumFiles&			cGrepExceptAbsFiles,
-		const std::optional<grep::SGrepStdoutFile>&	optStdoutFile
+		const std::optional<grep::SGrepStdoutFile>&	optStdoutFile,
+		bool					bSkipSearched
 	);
 
 	//! Grep 1 回ぶんの検索の条件(全ファイルで共通。読み取り専用)
@@ -259,6 +260,7 @@ private:
 		CGrepEnumFiles&		cGrepExceptAbsFiles;	//!< 除外ファイル絶対パス
 		CGrepEnumFolders&	cGrepExceptAbsFolders;	//!< 除外フォルダー絶対パス
 		const std::optional<grep::SGrepStdoutFile>&	optStdoutFile;	//!< 標準出力を受けるファイル(-GOPT=U。検索・置換しない)
+		bool				bSkipSearched;			//!< 検索済みのファイルを飛ばすか(検索するフォルダーが複数のとき)
 	};
 
 	//! 見出し(ベースフォルダー名・フォルダー名)を出したか

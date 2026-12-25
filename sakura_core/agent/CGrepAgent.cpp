@@ -1256,7 +1256,9 @@ DWORD CGrepAgent::DoGrep(
 	const SGrepSearchCond cond{ gi.cmGrepKey.GetStringPtr(), cmemReplace, gi.sGrepSearchOption, sGrepOption, pattern, vWorkerRegexps };
 	// -GOPT=U で標準出力をファイルに受けるときは、そのファイルを検索・置換しない(書いている結果を検索するため)
 	const auto optStdoutFile = grep::GetStdoutFile( sGrepOption.bGrepStdout );
-	const SGrepEnumCond enumCond{ cGrepEnumKeys, cGrepExceptAbsFiles, cGrepExceptAbsFolders, optStdoutFile };
+	// フォルダーを重ねて指定したとき(C:\a;C:\a\b など)に、同じファイルを何度も検索しない
+	const bool bSkipSearched = 1 < vPaths.size();
+	const SGrepEnumCond enumCond{ cGrepEnumKeys, cGrepExceptAbsFiles, cGrepExceptAbsFolders, optStdoutFile, bSkipSearched };
 
 	int nGrepTreeResult = 0;
 
@@ -1372,15 +1374,17 @@ DWORD CGrepAgent::DoGrep(
 	@brief フォルダー 1 つの中から、Grep の対象ファイルを列挙する
 	@param[in]	pszPath				検索するフォルダー
 	@param[in]	cGrepEnumKeys		検索対象ファイル・除外のパターン
-	@param[in]	cGrepExceptAbsFiles	除外ファイル(絶対パス)
+	@param[in,out]	cGrepExceptAbsFiles	除外ファイル(絶対パス)。もう一度検索しないファイルも足す
 	@param[in]	optStdoutFile		標準出力を受けるファイル(-GOPT=U。対象にしない)
+	@param[in]	bSkipSearched		true なら、返すファイルを cGrepExceptAbsFiles に足し、次からは返さない
 	@return 対象ファイル(列挙した順)
 */
 std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 	const WCHAR*		pszPath,
 	CGrepEnumKeys&		cGrepEnumKeys,
 	CGrepEnumFiles&		cGrepExceptAbsFiles,
-	const std::optional<grep::SGrepStdoutFile>&	optStdoutFile
+	const std::optional<grep::SGrepStdoutFile>&	optStdoutFile,
+	bool				bSkipSearched
 )
 {
 	CGrepEnumOptions cGrepEnumOptions;
@@ -1395,6 +1399,9 @@ std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 		// 標準出力を受けるファイル(-GOPT=U)は、書いている結果を読むことになるので対象にしない
 		if( optStdoutFile && grep::IsStdoutFile( pszPath, pszFileName, *optStdoutFile ) ){
 			continue;
+		}
+		if( bSkipSearched ){
+			cGrepExceptAbsFiles.AddExceptPath( std::format( L"{}\\{}", pszPath, pszFileName ) );
 		}
 		vFiles.emplace_back( pszFileName, cGrepEnumFilterFiles.GetFileSize( i ) );
 	}
@@ -1814,7 +1821,7 @@ int CGrepAgent::DoGrepTree(
 	/*
 	 * カレントフォルダーのファイルを探索する。
 	 */
-	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile );
+	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile, enumCond.bSkipSearched );
 		-1 == DoGrepFiles( cond, pRegexp, out, vFiles, pszPath, pszBasePath ) ){
 		goto cancel_return;
 	}

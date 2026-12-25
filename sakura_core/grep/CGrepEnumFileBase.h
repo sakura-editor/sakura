@@ -15,8 +15,11 @@
 #define SAKURA_CGREPENUMFILEBASE_6B85547E_13E4_4183_AE06_B4D6395ABC88_H_
 #pragma once
 
+#include <algorithm>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 #include <windows.h>
@@ -44,9 +47,36 @@ public:
 
 class CGrepEnumFileBase {
 private:
-	VPGrepEnumItem m_vpItems;
+	//! m_compareKeys のハッシュ
+	struct SKeyHash {
+		using is_transparent = void;
+		size_t operator()( std::wstring_view key ) const noexcept
+		{
+			return std::hash<std::wstring_view>{}( key );
+		}
+	};
+
+	VPGrepEnumItem m_vpItems;	//!< 列挙した名前(列挙した順)
+	std::unordered_set<std::wstring, SKeyHash, std::equal_to<>> m_compareKeys;	//!< IsExist() で探す名前(MakeCompareKey() の形)
 
 	using Me = CGrepEnumFileBase;
+
+	/*!
+		@brief 同じファイル(フォルダー)かを比べるためのキーを作る
+
+		フォルダー部分は、利用者が書いたままのことがあるので、大文字・小文字の違いと、/ と \ の違いを無くす。
+		最後の名前は、FindFirstFile() が返す実際の名前なので、そのまま比べる。
+		. や .. は取り除かない(sub1\..\a.txt と sub2\..\a.txt は、別のものとして扱う)。
+	*/
+	static std::wstring MakeCompareKey( std::wstring_view name )
+	{
+		std::wstring key( name );
+		std::ranges::replace( key, L'/', L'\\' );
+		if( const auto nDelimiter = key.rfind( L'\\' ); std::wstring::npos != nDelimiter ){
+			::CharUpperBuffW( key.data(), static_cast<DWORD>( nDelimiter + 1 ) );
+		}
+		return key;
+	}
 
 public:
 	CGrepEnumFileBase() noexcept = default;
@@ -58,16 +88,18 @@ public:
 
 	void ClearItems( void ){
 		m_vpItems.clear();
+		m_compareKeys.clear();
 		return;
 	}
 
-	BOOL IsExist( std::wstring_view svFileName ) const {
-		for( const auto& item : m_vpItems ){
-			if( std::wstring_view( item.first ) == svFileName ){
-				return TRUE;
-			}
-		}
-		return FALSE;
+	//! 列挙した名前か、AddExceptPath() で足したパスか(フォルダー部分だけ、大文字・小文字と、/ と \ の違いを無視する)
+	bool IsExist( std::wstring_view svFileName ) const {
+		return m_compareKeys.contains( MakeCompareKey( svFileName ) );
+	}
+
+	//! 除外の一覧に、フルパスを足す(IsExist() で見つかる。GetCount()・GetFileName() の一覧には入れない)
+	void AddExceptPath( std::wstring_view svFullPath ){
+		m_compareKeys.insert( MakeCompareKey( svFullPath ) );
 	}
 
 	virtual BOOL IsValid( WIN32_FIND_DATA& w32fd, LPCWSTR pFile = nullptr ){
@@ -151,10 +183,11 @@ public:
 				// 4GB を超えるファイルもあるので、上位 32 ビットも合わせて持つ
 				const ULONGLONG nFileSize = ( static_cast<ULONGLONG>( w32fd.nFileSizeHigh ) << 32 ) | w32fd.nFileSizeLow;
 				m_vpItems.emplace_back( strName, nFileSize );
+				m_compareKeys.insert( MakeCompareKey( strName ) );
 				found++; // 2011.11.19
 				if( pExceptItems && nKeyDirLen ){
 					// フォルダーを含んだパスなら検索済みとして除外指定に追加する
-					pExceptItems->m_vpItems.emplace_back( strFullPath, nFileSize );
+					pExceptItems->AddExceptPath( strFullPath );
 				}
 			}while( ::FindNextFile( handle, &w32fd ) );
 		}
