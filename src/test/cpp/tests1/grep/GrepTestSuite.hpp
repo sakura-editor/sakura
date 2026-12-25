@@ -31,7 +31,10 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 #include <cstdio>
+
+#include <winioctl.h>	// FSCTL_SET_REPARSE_POINT
 
 namespace grep_test {
 
@@ -110,6 +113,60 @@ private:
 	}
 
 	std::filesystem::path m_path;
+};
+
+/*!
+	@brief テスト用のジャンクション
+
+	管理者の権限は要らない。先(target)のフォルダーは無くてもよい(中を読めないフォルダーになる)。
+	デストラクターで、ジャンクションだけを消す(先のフォルダーの中身は消さない)。一時フォルダーより先に消えるように使う。
+*/
+class Junction {
+public:
+	Junction(std::filesystem::path path, const std::filesystem::path& target)
+		: m_path(std::move(path))
+	{
+		std::filesystem::create_directories(m_path);
+		HANDLE hFolder = ::CreateFileW(m_path.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+		if (hFolder == INVALID_HANDLE_VALUE) {
+			return;
+		}
+		// REPARSE_DATA_BUFFER(MountPointReparseBuffer)の並び。構造体は WDK のヘッダーにしか無いので、WORD の列で作る
+		const std::wstring substituteName = LR"(\??\)" + target.native();
+		const std::wstring& printName = target.native();
+		const auto substituteBytes = WORD(substituteName.size() * sizeof(WCHAR));
+		const auto printBytes = WORD(printName.size() * sizeof(WCHAR));
+		const auto dataBytes = WORD(4 * sizeof(WORD) + substituteBytes + sizeof(WCHAR) + printBytes + sizeof(WCHAR));
+		std::vector<WORD> buffer{
+			LOWORD(IO_REPARSE_TAG_MOUNT_POINT), HIWORD(IO_REPARSE_TAG_MOUNT_POINT), dataBytes, 0,
+			0, substituteBytes, WORD(substituteBytes + sizeof(WCHAR)), printBytes
+		};
+		buffer.insert(buffer.end(), substituteName.begin(), substituteName.end());
+		buffer.push_back(0);
+		buffer.insert(buffer.end(), printName.begin(), printName.end());
+		buffer.push_back(0);
+		DWORD dwReturned = 0;
+		m_created = ::DeviceIoControl(hFolder, FSCTL_SET_REPARSE_POINT, buffer.data(), DWORD(buffer.size() * sizeof(WORD)), nullptr, 0, &dwReturned, nullptr) != FALSE;
+		::CloseHandle(hFolder);
+	}
+
+	~Junction()
+	{
+		::RemoveDirectoryW(m_path.c_str());
+	}
+
+	Junction(const Junction&) = delete;
+	Junction& operator=(const Junction&) = delete;
+
+	//! ジャンクションを作れたか
+	bool IsCreated() const noexcept
+	{
+		return m_created;
+	}
+
+private:
+	std::filesystem::path m_path;
+	bool m_created = false;
 };
 
 /*!

@@ -163,17 +163,39 @@ TEST(CGrepEnumFiles, KeyWithSubFolder)
 }
 
 /*!
-	@brief 存在しないフォルダーでは何も列挙されず、エラーにもならないこと
+	@brief 存在しないフォルダーでは何も列挙されず、列挙できなかったフォルダーとして覚えること
 */
 TEST(CGrepEnumFiles, NonexistentFolder)
 {
 	TempFolder folder;
+	const auto none = folder.Path() / L"none";
 
 	CGrepEnumFiles files;
 	auto keys = Keys({ L"*" });
 	CGrepEnumOptions options;
-	EXPECT_THAT(files.Enumerates((folder.Path() / L"none").c_str(), keys, options), Eq(0));
+	EXPECT_THAT(files.Enumerates(none.c_str(), keys, options), Eq(0));
 	EXPECT_THAT(files.GetCount(), Eq(0));
+	ASSERT_THAT(files.GetErrors().size(), Eq(1u));
+	EXPECT_THAT(files.GetErrors()[0].strFolder, StrEq(none.native()));
+	EXPECT_THAT(files.GetErrors()[0].dwError, Eq(DWORD(ERROR_PATH_NOT_FOUND)));
+
+	files.ClearItems();
+	EXPECT_THAT(files.GetErrors().size(), Eq(0u));
+}
+
+/*!
+	@brief 終わりまで列挙したとき・一致するものが無いだけのとき・キーのフォルダー部分がフォルダーでないときは、列挙できなかったことにしないこと
+*/
+TEST(CGrepEnumFiles, NoErrorWhenNothingMatches)
+{
+	TempFolder folder;
+	folder.AddFile(L"a.txt");
+
+	CGrepEnumFiles files;
+	auto keys = Keys({ L"*.txt", L"*.none", LR"(none\*)", LR"(a.txt\*)" });
+	CGrepEnumOptions options;
+	EXPECT_THAT(files.Enumerates(folder.Path().c_str(), keys, options), Eq(1));
+	EXPECT_THAT(files.GetErrors().size(), Eq(0u));
 }
 
 /*!

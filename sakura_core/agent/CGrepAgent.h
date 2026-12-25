@@ -30,6 +30,7 @@ class CSearchStringPattern;
 class CGrepEnumKeys;
 class CGrepEnumFiles;
 class CGrepEnumFolders;
+struct SGrepEnumError;
 struct GrepInfo;
 
 /*!
@@ -182,6 +183,9 @@ bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize );
 // 結果に出す「ファイルを開けなかった」行を作る(理由が取れたときは Windows のメッセージを付ける)
 std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError );
 
+// 結果に出す「フォルダーを読めなかった」行を作る(理由が取れたときは Windows のメッセージを付ける)
+std::wstring FormatFolderReadError( const WCHAR* pszFolder, DWORD dwError );
+
 // 編集中のテキストの検索で、対象が自分のウィンドウなら、自分の文書の今の行数を返す(ほかのウィンドウ・ファイルは空)
 std::optional<int> GetTargetLineCount( const HWND__* hWndTarget, const HWND__* hWndSelf, const CDocLineMgr& cDocLineMgr );
 
@@ -235,13 +239,14 @@ private:
 		ULONGLONG		nFileSize = 0;		//!< ファイルの大きさ(バイト。リアルタイム表示を早めるかと、並列に検索するかの目安)
 	};
 
-	// フォルダー 1 つの中から、Grep の対象ファイルを列挙する
-	static std::vector<SGrepTargetFile> EnumerateGrepTargetFiles(
+	// フォルダー 1 つの中から、Grep の対象ファイルを列挙する(読めなかったフォルダーは、出力していない結果の末尾に足す)
+	std::vector<SGrepTargetFile> EnumerateGrepTargetFiles(
 		const WCHAR*			pszPath,
 		CGrepEnumKeys&			cGrepEnumKeys,
 		CGrepEnumFiles&			cGrepExceptAbsFiles,
 		const std::optional<grep::SGrepStdoutFile>&	optStdoutFile,
-		bool					bSkipSearched
+		bool					bSkipSearched,
+		CNativeW&				cmemMessage
 	);
 
 	//! Grep 1 回ぶんの検索の条件(全ファイルで共通。読み取り専用)
@@ -323,6 +328,9 @@ private:
 
 	// 結果を出力先に足す(足す直前の時刻を覚える)
 	void AppendResult( IGrepOutputTarget& output, const CNativeW& cmem );
+
+	// 読めなかったフォルダーを、出力していない結果の末尾に足す(フォルダー 1 つに 1 行)
+	void AppendFolderErrors( CNativeW& cmemMessage, const std::vector<SGrepEnumError>& vErrors );
 
 	// Grep実行
 	int DoGrepTree(
@@ -425,6 +433,7 @@ private:
 		}
 	};
 	std::set<std::wstring, SPathLess>	m_replacedFiles;	//!< 今の Grep 置換で書き換えたファイルのフルパス
+	std::set<std::wstring, SPathLess>	m_reportedFolders;	//!< 今の Grep で、読めなかったことを結果に出したフォルダーのパス
 
 public: //$$ 仮
 	bool	m_bGrepMode = false;		//!< Grepモードか

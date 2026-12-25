@@ -358,19 +358,20 @@ bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize )
 }
 
 /*!
-	@brief 結果に出す「ファイルを開けなかった」行を作る
+	@brief 結果に出す、ファイル・フォルダーのエラーの行を作る
 
 	理由が取れたときは、文言の末尾の改行の前に、空白を挟んで Windows のメッセージを付ける。
 	メッセージは OS の言語で出る。理由が取れないとき(0、またはメッセージの無いコード)は付けない。
 
-	@param[in]	pszFullPath	開けなかったファイルのパス
-	@param[in]	dwError		開けなかった理由(Windows のエラーコード。取れなかったときは 0)
+	@param[in]	pszFormat	文言(%s にパスが入る。末尾に改行がある)
+	@param[in]	pszPath		ファイル・フォルダーのパス
+	@param[in]	dwError		理由(Windows のエラーコード。取れなかったときは 0)
 	@return	結果に足す 1 行(末尾の改行を含む)
 */
-std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
+static std::wstring FormatPathError( const WCHAR* pszFormat, const WCHAR* pszPath, DWORD dwError )
 {
-	CNativeW cmemLine( LS(STR_GREP_ERR_FILEOPEN) );
-	cmemLine.Replace( L"%s", pszFullPath );
+	CNativeW cmemLine( pszFormat );
+	cmemLine.Replace( L"%s", pszPath );
 	std::wstring strLine( cmemLine.GetStringPtr(), cmemLine.GetStringLength() );
 
 	std::array<WCHAR, 512> szReason{};
@@ -387,6 +388,18 @@ std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
 	}
 	strLine.insert( strLine.find_last_not_of( L"\r\n" ) + 1, std::wstring( L" " ).append( reason ) );
 	return strLine;
+}
+
+//! 結果に出す「ファイルを開けなかった」行を作る(理由の付け方は FormatPathError() を参照)
+std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
+{
+	return FormatPathError( LS(STR_GREP_ERR_FILEOPEN), pszFullPath, dwError );
+}
+
+//! 結果に出す「フォルダーを読めなかった」行を作る(理由の付け方は FormatPathError() を参照)
+std::wstring FormatFolderReadError( const WCHAR* pszFolder, DWORD dwError )
+{
+	return FormatPathError( LS(STR_GREP_ERR_FOLDERREAD), pszFolder, dwError );
 }
 
 /*!
@@ -735,6 +748,25 @@ void CGrepAgent::AppendResult( IGrepOutputTarget& output, const CNativeW& cmem )
 }
 
 /*!
+	@brief 読めなかったフォルダーを、出力していない結果の末尾に足す
+
+	同じフォルダーでも、ファイルの指定ごとに失敗し、サブフォルダーの列挙でも失敗する。
+	1 回の Grep で、フォルダー 1 つに 1 行だけ出す(理由は初めのもの)。
+
+	@param[in,out]	cmemMessage	出力していない結果
+	@param[in]		vErrors		読めなかったフォルダー(CGrepEnumFileBase::GetErrors() の結果)
+*/
+void CGrepAgent::AppendFolderErrors( CNativeW& cmemMessage, const std::vector<SGrepEnumError>& vErrors )
+{
+	for( const auto& [strFolder, dwError] : vErrors ){
+		if( m_reportedFolders.insert( strFolder ).second ){
+			const std::wstring strLine = grep::FormatFolderReadError( strFolder.c_str(), dwError );
+			cmemMessage.AppendString( strLine.c_str(), strLine.length() );
+		}
+	}
+}
+
+/*!
 	検索対象のフォルダーがすべて存在するフォルダーか
 
 	末尾の \ やルート(C:\)を含むパスでも判定できるよう、FindFirstFile 系の IsDirectory() ではなく
@@ -871,6 +903,7 @@ DWORD CGrepAgent::DoGrep(
 
 	this->m_bGrepRunning = true;
 	m_replacedFiles.clear();
+	m_reportedFolders.clear();
 
 	int			nHitCount = 0;
 	//	Jun. 27, 2001 genta	正規表現ライブラリの差し替え
@@ -1389,6 +1422,7 @@ DWORD CGrepAgent::DoGrep(
 	@param[in,out]	cGrepExceptAbsFiles	除外ファイル(絶対パス)。もう一度検索しないファイルも足す
 	@param[in]	optStdoutFile		標準出力を受けるファイル(-GOPT=U。対象にしない)
 	@param[in]	bSkipSearched		true なら、返すファイルを cGrepExceptAbsFiles に足し、次からは返さない
+	@param[in,out]	cmemMessage		出力していない結果。読めなかったフォルダーがあれば、末尾に足す
 	@return 対象ファイル(列挙した順)
 */
 std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
@@ -1396,12 +1430,14 @@ std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 	CGrepEnumKeys&		cGrepEnumKeys,
 	CGrepEnumFiles&		cGrepExceptAbsFiles,
 	const std::optional<grep::SGrepStdoutFile>&	optStdoutFile,
-	bool				bSkipSearched
+	bool				bSkipSearched,
+	CNativeW&			cmemMessage
 )
 {
 	CGrepEnumOptions cGrepEnumOptions;
 	CGrepEnumFilterFiles cGrepEnumFilterFiles;
 	cGrepEnumFilterFiles.Enumerates( pszPath, cGrepEnumKeys, cGrepEnumOptions, cGrepExceptAbsFiles );
+	AppendFolderErrors( cmemMessage, cGrepEnumFilterFiles.GetErrors() );
 
 	std::vector<SGrepTargetFile> vFiles;
 	const int count = cGrepEnumFilterFiles.GetCount();
@@ -1833,7 +1869,7 @@ int CGrepAgent::DoGrepTree(
 	/*
 	 * カレントフォルダーのファイルを探索する。
 	 */
-	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile, enumCond.bSkipSearched );
+	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile, enumCond.bSkipSearched, cmemMessage );
 		-1 == DoGrepFiles( cond, pRegexp, out, vFiles, pszPath, pszBasePath ) ){
 		goto cancel_return;
 	}
@@ -1845,6 +1881,7 @@ int CGrepAgent::DoGrepTree(
 		CGrepEnumOptions cGrepEnumOptionsDir;
 		CGrepEnumFilterFolders cGrepEnumFilterFolders;
 		cGrepEnumFilterFolders.Enumerates( pszPath, enumCond.cGrepEnumKeys, cGrepEnumOptionsDir, enumCond.cGrepExceptAbsFolders );
+		AppendFolderErrors( cmemMessage, cGrepEnumFilterFolders.GetErrors() );
 
 		count = cGrepEnumFilterFolders.GetCount();
 		for( int i = 0; i < count; i++ ){

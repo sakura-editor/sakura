@@ -33,6 +33,12 @@
 using PairGrepEnumItem = std::pair< std::wstring, ULONGLONG >;	// 名前と、ファイルの大きさ(バイト)
 using VPGrepEnumItem = std::vector< PairGrepEnumItem >;
 
+//! 列挙できなかったフォルダー
+struct SGrepEnumError {
+	std::wstring	strFolder;		//!< フォルダーのパス(末尾に区切りは付かない)
+	DWORD			dwError = 0;	//!< 理由(Windows のエラーコード)
+};
+
 class CGrepEnumOptions {
 public:
 	CGrepEnumOptions()
@@ -58,6 +64,7 @@ private:
 
 	VPGrepEnumItem m_vpItems;	//!< 列挙した名前(列挙した順)
 	std::unordered_set<std::wstring, SKeyHash, std::equal_to<>> m_compareKeys;	//!< IsExist() で探す名前(MakeCompareKey() の形)
+	std::vector<SGrepEnumError> m_errors;	//!< 列挙できなかったフォルダー(キーごとに足すので、同じフォルダーが重なることがある)
 
 	using Me = CGrepEnumFileBase;
 
@@ -78,6 +85,25 @@ private:
 		return key;
 	}
 
+	/*!
+		@brief 列挙できなかったフォルダーを、理由と一緒に覚える
+
+		一致するものが無いだけのときと、キーの側の理由(使えない文字がある、キーのフォルダー部分のフォルダーが無い)のときは、覚えない。
+
+		@param[in]	strPath		列挙したパス(フォルダーとキーをつないだもの)
+		@param[in]	dwError		FindFirstFile()・FindNextFile() のエラーコード
+		@param[in]	bKeyFolder	フォルダー部分のあるキー(sub\*.h など)で、列挙を始められなかったか
+	*/
+	void AddError( const std::wstring& strPath, DWORD dwError, bool bKeyFolder )
+	{
+		const bool bNoMatch = ERROR_FILE_NOT_FOUND == dwError || ERROR_NO_MORE_FILES == dwError || ERROR_INVALID_NAME == dwError;
+		const bool bNoKeyFolder = bKeyFolder && ( ERROR_PATH_NOT_FOUND == dwError || ERROR_DIRECTORY == dwError );
+		if( bNoMatch || bNoKeyFolder ){
+			return;
+		}
+		m_errors.emplace_back( strPath.substr( 0, strPath.find_last_of( L"\\/" ) ), dwError );
+	}
+
 public:
 	CGrepEnumFileBase() noexcept = default;
 	CGrepEnumFileBase(const Me&) = delete;
@@ -89,6 +115,7 @@ public:
 	void ClearItems( void ){
 		m_vpItems.clear();
 		m_compareKeys.clear();
+		m_errors.clear();
 		return;
 	}
 
@@ -107,6 +134,11 @@ public:
 			return TRUE;
 		}
 		return FALSE;
+	}
+
+	//! 列挙できなかったフォルダー(途中で失敗したものも含む)
+	const std::vector<SGrepEnumError>& GetErrors() const {
+		return m_errors;
 	}
 
 	int GetCount( void ) const {
@@ -149,6 +181,7 @@ public:
 			WIN32_FIND_DATA w32fd;
 			HANDLE handle = ::FindFirstFile( strPath.c_str(), &w32fd );
 			if( INVALID_HANDLE_VALUE == handle ){
+				AddError( strPath, ::GetLastError(), 0 < nKeyDirLen );
 				continue;
 			}
 			// 検索ハンドルをスマートポインタに入れる(途中で抜けても確実に閉じる)
@@ -190,6 +223,8 @@ public:
 					pExceptItems->AddExceptPath( strFullPath );
 				}
 			}while( ::FindNextFile( handle, &w32fd ) );
+			// 途中で失敗すると(ネットワークの切断など)、見つけた分だけになる。終わりまで列挙したときは、AddError() が覚えない
+			AddError( strPath, ::GetLastError(), false );
 		}
 		return found;
 	}

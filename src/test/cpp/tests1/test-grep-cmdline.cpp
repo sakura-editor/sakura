@@ -525,6 +525,27 @@ TEST_F(GrepCommandLineTest, FileOpenError)
 }
 
 /*!
+	読めなかったフォルダーは、理由を付けて結果に 1 行だけ出し、残りのフォルダーの検索を続ける
+
+	先の無いジャンクションは、フォルダーとして見つかるが、中を読めない。
+	ファイルの指定ごと(2 つ)と、サブフォルダーの列挙で失敗しても、出すのは 1 行。
+*/
+TEST_F(GrepCommandLineTest, FolderReadError)
+{
+	AddBasicFiles();
+	const Junction broken(folder.Path() / L"broken", folder.Path() / L"none");
+	ASSERT_THAT(broken.IsCreated(), IsTrue());
+
+	EXPECT_THAT(Grep(L"HIT", L"*.txt;*.none", L"XS"), Eq(4u));
+
+	const auto text = GetDocumentText();
+	const auto prefix = ResourcePrefix(STR_GREP_ERR_FOLDERREAD);
+	const auto expected = grep::FormatFolderReadError(L"broken", ERROR_PATH_NOT_FOUND).substr(prefix.length());
+	EXPECT_THAT(Contains(text, L"\\" + expected), IsTrue());
+	EXPECT_THAT(text.find(prefix), Eq(text.rfind(prefix)));	// 1 行だけ
+}
+
+/*!
 	「ファイルを開けなかった」行は、理由が取れたら、文言の末尾の改行の前に空白を挟んで Windows のメッセージを付ける
 
 	メッセージの文は OS の言語で決まるので、文そのものは比べない。
