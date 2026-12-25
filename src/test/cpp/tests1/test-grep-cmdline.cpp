@@ -3353,6 +3353,11 @@ public:
 		return drawing;
 	}
 
+	bool IsFailed() const override
+	{
+		return 0 < failAt && failAt <= chunks.size();
+	}
+
 	//! 足された文字列をつないだもの
 	std::wstring Text() const
 	{
@@ -3377,6 +3382,7 @@ public:
 
 	std::vector<std::wstring> chunks;	//!< 足された文字列
 	bool drawing = false;				//!< IsDrawing() が返す値
+	size_t failAt = 0;					//!< この数だけ足した後は、書けなくなったことにする(0 なら書ける)
 	std::chrono::milliseconds appendDelay{ 0 };	//!< 足すたびに待つ時間
 	std::function<void(size_t)> onAppend;	//!< 足す前に呼ぶ(引数は、それまでに足した数)。例外を投げると、足さずに DoGrep() から抜ける
 };
@@ -3467,6 +3473,63 @@ TEST_F(GrepOutputTargetTest, SuspendedMessageToTarget)
 	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"X")), &progress), Eq(0u));
 	EXPECT_THAT(Contains(output.Text(), LS(STR_GREP_SUSPENDED)), IsTrue());
 	EXPECT_THAT(GetDocumentText(), ::testing::IsEmpty());
+}
+
+//! 出力先に書けなくなったら、残りのファイルを検索しない(直列・並列とも)
+TEST_F(GrepOutputTargetTest, StopsWhenTargetFails)
+{
+	AddBasicFiles();
+	auto& maxThreads = CEditApp::getInstance()->m_pcGrepAgent->m_nMaxGrepThreads;
+	const auto savedMaxThreads = maxThreads;
+	for (const size_t threads : { size_t{ 1 }, size_t{ 4 } }) {
+		maxThreads = threads;
+		FakeGrepOutput output;
+		output.failAt = 1;	// 見出しを足した後
+		FakeGrepProgress progress;
+		EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XS")), &progress), Eq(0u)) << threads;
+		EXPECT_THAT(Contains(output.Text(), L"a.txt"), IsFalse()) << threads;
+	}
+	maxThreads = savedMaxThreads;
+}
+
+//! 編集中のテキストの検索(:HWND:)でも、見出しを書けなかったら検索しない
+TEST_F(GrepOutputTargetTest, StopsHwndTargetWhenTargetFails)
+{
+	FakeEditWindow window((folder.Path() / L"doc.txt").native(), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	FakeGrepOutput output;
+	output.failAt = 1;	// 見出しを足した後
+	FakeGrepProgress progress;
+	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", window.Target(), L"X")), &progress), Eq(0u));
+	EXPECT_THAT(Contains(output.Text(), L"(1,1)"), IsFalse());
+}
+
+//! Grep 置換でも、出力先に書けなくなったら、残りのファイルを置換しない(何を置換したかが残らないため)
+TEST_F(GrepOutputTargetTest, StopsReplaceWhenTargetFails)
+{
+	AddBasicFiles();
+	FakeGrepOutput output;
+	output.failAt = 1;
+	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"X", LR"(-GREPR="REP")"))), Eq(0u));
+	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT x HIT\r\nnone\r\nHIT\r\n"));
+}
+
+//! 標準出力(U)に書けないときは、検索しない(読み取り専用で開いたハンドルを標準出力にして、書き込みを失敗させる)
+TEST_F(GrepOutputTargetTest, StopsWhenStdoutFails)
+{
+	AddBasicFiles();
+	folder.AddFile(L"out.stdout", "");
+	const auto path = folder.Path() / L"out.stdout";
+	const HANDLE hFile = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	ASSERT_THAT(hFile, Ne(INVALID_HANDLE_VALUE));
+	const HANDLE hSaved = ::GetStdHandle(STD_OUTPUT_HANDLE);
+	::SetStdHandle(STD_OUTPUT_HANDLE, hFile);
+	const DWORD hitCount = Grep(L"HIT", L"*.txt", L"XU");
+	::SetStdHandle(STD_OUTPUT_HANDLE, hSaved);
+	::CloseHandle(hFile);
+
+	EXPECT_THAT(hitCount, Eq(0u));
 }
 
 //! 標準出力(U)で存在しないフォルダーを指定すると、メッセージを出力先に足して止まる
