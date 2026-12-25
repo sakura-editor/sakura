@@ -19,6 +19,7 @@
 #include "_main/CMutex.h"
 #include "env/CShareData.h"
 #include "env/CSakuraEnvironment.h"
+#include "env/CAppNodeManager.h"
 #include "cmd/COpeBlk.h"
 #include "window/CEditWnd.h"
 #include "charset/CCodeMediator.h"
@@ -32,6 +33,7 @@
 #include "util/window.h"
 #include "util/module.h"
 #include "util/string_ex2.h"
+#include "util/file.h"
 #include "grep/GrepMessageFormat.h"
 #include "debug/CRunningTimer.h"
 #include "apiwrap/StdApi.h"
@@ -42,6 +44,9 @@
 
 #include <filesystem>
 #include <numeric>
+#include <memory>
+#include <ranges>
+#include <span>
 
 #define UICHECK_INTERVAL_MILLISEC 100	// UI確認の時間間隔
 #define ADDTAIL_INTERVAL_MILLISEC 50	// 結果出力の時間間隔
@@ -2123,15 +2128,28 @@ public:
 /*!
 	@brief ファイルをサクラエディタのウィンドウで開いていて、未保存の変更があるか
 
-	答えないウィンドウ(応答なし)は、開いていないものとして扱う(IsPathOpened() の動き)。
+	置換するファイルごとに呼ぶので、編集ウィンドウの一覧にあるファイル名で絞り、同じファイルを開いているウィンドウにだけ聞く。
+	関係の無いウィンドウが応答しなくても、待たない。
+	答えは戻り値で受け取る。共有のワークバッファーは、ほかのプロセスの問い合わせで上書きされることがあるので使わない。
+	答えないウィンドウ(応答なし)は、未保存の変更が無いものとして扱う。
 */
 static bool IsModifiedInEditWindow( LPCWSTR pszPath )
 {
-	if( HWND hwndOwner = nullptr; !CShareData::getInstance()->IsPathOpened( pszPath, &hwndOwner ) ){
-		return false;
+	// 一覧のファイル名は長い名前なので、合わせてから比べる
+	WCHAR szLongPath[_MAX_PATH];
+	if( ::GetLongFileName( pszPath, szLongPath ) ){
+		pszPath = szLongPath;
 	}
-	// IsPathOpened() が見つけたウィンドウの情報が、共有のワークバッファーに残っている
-	return GetDllShareData().m_sWorkBuffer.m_EditInfo_MYWM_GETFILEINFO.m_bIsModified;
+	EditNode* pNodes = nullptr;
+	const int nNodes = CAppNodeManager::getInstance()->GetOpenedWindowArr( &pNodes, FALSE );
+	const std::unique_ptr<EditNode[]> nodes( pNodes );	// 一覧の写し。抜けるときに消す
+	return std::ranges::any_of( std::span<const EditNode>( pNodes, size_t( nNodes ) ), [pszPath]( const EditNode& node ){
+		if( 0 != _wcsicmp( node.m_szFilePath.c_str(), pszPath ) ){
+			return false;
+		}
+		DWORD_PTR dwModified = 0;
+		return 0 != ::SendMessageTimeoutW( node.m_hWnd, MYWM_ISMODIFIED, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 3000, &dwModified ) && 0 != dwModified;
+	} );
 }
 
 class CWriteData{

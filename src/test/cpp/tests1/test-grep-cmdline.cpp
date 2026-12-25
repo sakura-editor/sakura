@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <vector>
@@ -2509,6 +2510,15 @@ public:
 	//! 文書に未保存の変更があることにする
 	void SetModified() noexcept { m_bModified = true; }
 
+	//! 未保存の変更があるかを聞かれたとき(MYWM_ISMODIFIED)に、答える前に呼ぶ処理
+	void SetOnIsModified(std::function<void()> action) { m_onIsModified = std::move(action); }
+
+	//! 未保存の変更があるかを聞かれた回数(MYWM_ISMODIFIED)
+	int IsModifiedCount() const noexcept { return m_nIsModifiedCount; }
+
+	//! 文書の情報を聞かれた回数(MYWM_GETFILEINFO)
+	int FileInfoCount() const noexcept { return m_nFileInfoCount; }
+
 	//! 編集ウィンドウの一覧に、無題の番号 nId で載せる。ウィンドウを閉じるときに一覧から外す
 	void AddToEditNodes(int nId)
 	{
@@ -2517,6 +2527,7 @@ public:
 		node.m_nGroup = 1;
 		node.m_hWnd = m_hWnd;
 		node.m_nId = nId;
+		node.m_szFilePath.Assign(m_path.c_str());
 		nodes.m_pEditArr[nodes.m_nEditArrNum] = node;
 		++nodes.m_nEditArrNum;
 		m_bInEditNodes = true;
@@ -2533,7 +2544,14 @@ private:
 			switch (uMsg) {
 			case MYWM_GETLINECOUNT:
 				return LRESULT(self->m_lines.size());
+			case MYWM_ISMODIFIED:
+				++self->m_nIsModifiedCount;
+				if (self->m_onIsModified) {
+					self->m_onIsModified();
+				}
+				return self->m_bModified ? TRUE : FALSE;
 			case MYWM_GETFILEINFO:
+				++self->m_nFileInfoCount;
 				self->OnGetFileInfo();
 				if (self->m_bDestroyOnFileInfo) {
 					self->Destroy();
@@ -2598,6 +2616,9 @@ private:
 	size_t m_nErrorLine = SIZE_MAX;
 	bool m_bDestroyOnFileInfo = false;
 	bool m_bModified = false;
+	std::function<void()> m_onIsModified;
+	int m_nIsModifiedCount = 0;
+	int m_nFileInfoCount = 0;
 	bool m_bGrep = false;
 	std::wstring m_grepKey;
 	bool m_bInEditNodes = false;
@@ -2912,6 +2933,25 @@ TEST_F(GrepReplaceDetailTest, OpenedWithoutChangesIsReplaced)
 	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_MODIFIED)), IsFalse());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
+}
+
+/*!
+	未保存の変更があるかは、置換するファイルを開いているウィンドウにだけ聞く
+
+	関係の無いファイルの置換で聞くと、応答しないウィンドウの待ち時間が、置換するファイルの数だけ重なる。
+	文書の情報(MYWM_GETFILEINFO)は、答えを共有のワークバッファーに書くので、使わない。
+ */
+TEST_F(GrepReplaceDetailTest, AsksOnlyWindowWithSameFile)
+{
+	for (const auto name : { L"a.txt", L"b.txt", L"c.txt" }) {
+		folder.AddFile(name, "HIT\r\n");
+	}
+	FakeEditWindow window(LongPath(folder.Path() / L"b.txt"), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"X", LR"(-GREPR="REP")"), Eq(3u));
+	EXPECT_THAT(window.IsModifiedCount(), Eq(1));
+	EXPECT_THAT(window.FileInfoCount(), Eq(0));
 }
 
 // ---------------------------------------------------------------------------
