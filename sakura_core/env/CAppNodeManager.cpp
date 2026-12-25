@@ -549,6 +549,25 @@ int CAppNodeManager::GetOpenedWindowArr( EditNode** ppEditNode, BOOL bSort, BOOL
 	return nRet;
 }
 
+/*!
+	@brief 現在開いている編集ウィンドウの一覧の写しを返す
+
+	GetOpenedWindowArr() と違い、並べ替えない。m_nIndex も設定しない。
+	ロックは写す間だけなので、返した一覧のウィンドウには、メッセージを送ってよい。
+*/
+std::vector<EditNode> CAppNodeManager::GetOpenedWindows()
+{
+	std::vector<EditNode> nodes;
+	LockGuard guard( g_cEditArrMutex );
+	const auto& sNodes = GetDllShareData().m_sNodes;
+	for( int i = 0; i < sNodes.m_nEditArrNum; ++i ){
+		if( const auto& node = sNodes.m_pEditArr[i]; IsSakuraMainWindow( node.m_hWnd ) ){
+			nodes.push_back( node );
+		}
+	}
+	return nodes;
+}
+
 // GetOpenedWindowArr関数コア処理部
 int CAppNodeManager::_GetOpenedWindowArrCore( EditNode** ppEditNode, BOOL bSort, BOOL bGSort/* = FALSE */ )
 {

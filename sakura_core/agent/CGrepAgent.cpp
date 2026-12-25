@@ -42,11 +42,11 @@
 #include "sakura_rc.h"
 #include "config/system_constants.h"
 
+#include <array>
 #include <filesystem>
 #include <numeric>
 #include <memory>
 #include <ranges>
-#include <span>
 
 #define UICHECK_INTERVAL_MILLISEC 100	// UI確認の時間間隔
 #define ADDTAIL_INTERVAL_MILLISEC 50	// 結果出力の時間間隔
@@ -2136,15 +2136,10 @@ public:
 static bool IsModifiedInEditWindow( LPCWSTR pszPath )
 {
 	// 一覧のファイル名は長い名前なので、合わせてから比べる
-	WCHAR szLongPath[_MAX_PATH];
-	if( ::GetLongFileName( pszPath, szLongPath ) ){
-		pszPath = szLongPath;
-	}
-	EditNode* pNodes = nullptr;
-	const int nNodes = CAppNodeManager::getInstance()->GetOpenedWindowArr( &pNodes, FALSE );
-	const std::unique_ptr<EditNode[]> nodes( pNodes );	// 一覧の写し。抜けるときに消す
-	return std::ranges::any_of( std::span<const EditNode>( pNodes, size_t( nNodes ) ), [pszPath]( const EditNode& node ){
-		if( 0 != _wcsicmp( node.m_szFilePath.c_str(), pszPath ) ){
+	std::array<WCHAR, _MAX_PATH> szLongPath{};
+	const LPCWSTR pszLongPath = ::GetLongFileName( pszPath, szLongPath.data() ) ? szLongPath.data() : pszPath;
+	return std::ranges::any_of( CAppNodeManager::GetOpenedWindows(), [pszLongPath]( const EditNode& node ){
+		if( 0 != _wcsicmp( node.m_szFilePath.c_str(), pszLongPath ) ){
 			return false;
 		}
 		DWORD_PTR dwModified = 0;
