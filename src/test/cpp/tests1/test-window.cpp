@@ -2383,6 +2383,16 @@ TEST_F(EditWndTest, OnMyWmGetLineCount101)
 	EXPECT_THAT(lineCount, Ge(0));
 }
 
+//! 未保存の変更があるかを、戻り値で答える
+TEST_F(EditWndTest, OnMyWmIsModified101)
+{
+	HWND hWndEdit = nullptr;
+	pcEditDoc->m_cDocEditor.m_bIsDocModified = false;
+	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, MYWM_ISMODIFIED, 0L, 0L), Eq(0));
+	pcEditDoc->m_cDocEditor.m_bIsDocModified = true;	// TearDown() で戻る
+	EXPECT_THAT(pcEditWnd->DispatchEvent(hWndEdit, MYWM_ISMODIFIED, 0L, 0L), Ne(0));
+}
+
 #if defined(_MSC_VER) &&  defined(_DEBUG)
 
 TEST_F(EditWndTest, OnMyWmAddStringLenW101)
