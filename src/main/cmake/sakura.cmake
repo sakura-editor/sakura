@@ -658,12 +658,14 @@ if(MSVC)
     PUBLIC
       NOMINMAX
   )
-  # add compile options for sakura_core
-  target_compile_options(sakura_core
-    PRIVATE
-      /FAsu
-      /Fa"${CMAKE_BINARY_DIR}"
-  )
+  option(OUTPUT_ASM "Generate assembly listings (MSVC only)" OFF)
+  if(OUTPUT_ASM)
+    target_compile_options(sakura_core
+      PRIVATE
+        /FAsu
+        /Fa"${CMAKE_BINARY_DIR}"
+    )
+  endif()
 endif(MSVC)
 
 if(MINGW)
