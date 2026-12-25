@@ -440,6 +440,28 @@ bool IsValidGrepCharSet( ECodeType nCharSet )
 }
 
 /*!
+	@brief 開いているファイル・フォルダーの、実際のパスを返す
+
+	@param[in]	hFile	ファイル・フォルダーのハンドル
+	@param[in]	dwFlags	パスの形(GetFinalPathNameByHandleW() の dwFlags)
+	@return	実際のパス。取れないときは空
+*/
+static std::wstring GetFinalPath( HANDLE hFile, DWORD dwFlags )
+{
+	const DWORD cchPath = ::GetFinalPathNameByHandleW( hFile, nullptr, 0, dwFlags );
+	if( 0 == cchPath ){
+		return {};
+	}
+	std::wstring strPath( cchPath, L'\0' );
+	const DWORD cchCopied = ::GetFinalPathNameByHandleW( hFile, strPath.data(), cchPath, dwFlags );
+	if( 0 == cchCopied || cchPath <= cchCopied ){
+		return {};
+	}
+	strPath.resize( cchCopied );
+	return strPath;
+}
+
+/*!
 	@brief 標準出力がディスクのファイルなら、そのファイルの名前とボリューム・ファイルの番号を返す
 
 	-GOPT=U の結果を、検索するフォルダーの中のファイルに受けると、書いている結果をそのファイルから読んで検索する。
@@ -462,16 +484,10 @@ std::optional<SGrepStdoutFile> GetStdoutFile( bool bStdout )
 		return std::nullopt;
 	}
 	// ファイル名は、対象のファイルを開いて比べる前の絞り込みに使う
-	const DWORD cchPath = ::GetFinalPathNameByHandleW( hOut, nullptr, 0, FILE_NAME_NORMALIZED );
-	if( 0 == cchPath ){
+	const std::wstring strPath = GetFinalPath( hOut, FILE_NAME_NORMALIZED );
+	if( strPath.empty() ){
 		return std::nullopt;
 	}
-	std::wstring strPath( cchPath, L'\0' );
-	const DWORD cchCopied = ::GetFinalPathNameByHandleW( hOut, strPath.data(), cchPath, FILE_NAME_NORMALIZED );
-	if( 0 == cchCopied || cchPath <= cchCopied ){
-		return std::nullopt;
-	}
-	strPath.resize( cchCopied );
 	return SGrepStdoutFile{
 		strPath.substr( strPath.find_last_of( L'\\' ) + 1 ),
 		info.dwVolumeSerialNumber,
@@ -508,6 +524,47 @@ bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrep
 	return bGotInfo
 		&& info.dwVolumeSerialNumber == stdoutFile.dwVolumeSerialNumber
 		&& ( ( static_cast<ULONGLONG>( info.nFileIndexHigh ) << 32 ) | info.nFileIndexLow ) == stdoutFile.nFileIndex;
+}
+
+/*!
+	@brief フォルダーの実際のパスを返す(ジャンクション・シンボリックリンクは、たどった先のパスになる)
+
+	IsSameOrUpperFolder() で比べるためのもので、表示には使わない。
+	ドライブ文字の無いボリュームでも取れるように、\Device\ で始まる形で取る。
+
+	@param[in]	strFolder	フォルダー(末尾の \ は無い)
+	@return	実際のパス。取れないときは空
+*/
+static std::wstring GetRealFolderPath( const std::wstring& strFolder )
+{
+	// 末尾に \ を付ける(C: だけだと、C ドライブのカレントフォルダーになるため)
+	HANDLE hFolder = ::CreateFileW( ( strFolder + L"\\" ).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr );
+	if( INVALID_HANDLE_VALUE == hFolder ){
+		return {};
+	}
+	using FolderHandleHolder = cxx::ResourceHolder<&::CloseHandle>;
+	const FolderHandleHolder folderHolder{ hFolder };
+	return GetFinalPath( hFolder, FILE_NAME_NORMALIZED | VOLUME_NAME_NT );
+}
+
+/*!
+	@brief upper が folder と同じフォルダーか、その上のフォルダーかを返す
+
+	@param[in]	upper	フォルダーの実際のパス。空なら false を返す
+	@param[in]	folder	フォルダーの実際のパス
+*/
+bool IsSameOrUpperFolder( std::wstring_view upper, std::wstring_view folder )
+{
+	// ボリュームのルートだけは、末尾に \ が付く
+	if( upper.ends_with( L'\\' ) ){
+		upper.remove_suffix( 1 );
+	}
+	if( upper.empty() || folder.length() < upper.length() ){
+		return false;
+	}
+	const auto nLength = int( upper.length() );
+	return ( folder.length() == upper.length() || L'\\' == folder[upper.length()] )
+		&& CSTR_EQUAL == ::CompareStringOrdinal( upper.data(), nLength, folder.data(), nLength, TRUE );
 }
 
 } // namespace grep
@@ -767,6 +824,29 @@ void CGrepAgent::AppendFolderErrors( CNativeW& cmemMessage, const std::vector<SG
 }
 
 /*!
+	@brief ジャンクション・シンボリックリンクをたどってよいかを返す
+
+	先が、今いるフォルダーと同じかその上のフォルダーなら、たどらない(同じファイルを何度も検索し、終わらなくなるため)。
+	リンクを続けてたどっているときは、それぞれのリンクの元のフォルダーとも比べる(2 つのフォルダーが互いを指すとき)。
+	先の実際のパスを取れないときは、たどる(中を読めなければ、読めなかったフォルダーとして結果に出る)。
+
+	@param[in]	strParent	リンクのあるフォルダー
+	@param[in]	strLink		リンクのパス
+	@retval true	たどってよい。元のフォルダーを m_linkParents に足した(たどり終えたら、呼び出し元が取り除く)
+	@retval false	たどらない(m_linkParents は変えない)
+*/
+bool CGrepAgent::EnterLinkFolder( const std::wstring& strParent, const std::wstring& strLink )
+{
+	const std::wstring strTarget = grep::GetRealFolderPath( strLink );
+	m_linkParents.emplace_back( grep::GetRealFolderPath( strParent ) );
+	if( std::ranges::any_of( m_linkParents, [&strTarget]( const std::wstring& strFolder ){ return grep::IsSameOrUpperFolder( strTarget, strFolder ); } ) ){
+		m_linkParents.pop_back();
+		return false;
+	}
+	return true;
+}
+
+/*!
 	検索対象のフォルダーがすべて存在するフォルダーか
 
 	末尾の \ やルート(C:\)を含むパスでも判定できるよう、FindFirstFile 系の IsDirectory() ではなく
@@ -904,6 +984,7 @@ DWORD CGrepAgent::DoGrep(
 	this->m_bGrepRunning = true;
 	m_replacedFiles.clear();
 	m_reportedFolders.clear();
+	m_linkParents.clear();	// 中断・例外で抜けると、たどっていた分が残る
 
 	int			nHitCount = 0;
 	//	Jun. 27, 2001 genta	正規表現ライブラリの差し替え
@@ -1893,10 +1974,19 @@ int CGrepAgent::DoGrepTree(
 			currentPath += L"\\";
 			currentPath += lpFileName;
 
+			// 上のフォルダーに戻るジャンクション・シンボリックリンクは、たどらない
+			const bool bLink = cGrepEnumFilterFolders.IsLink( i );
+			if( bLink && !EnterLinkFolder( pszPath, currentPath ) ){
+				continue;
+			}
+
 			//サブフォルダーの探索を再帰呼び出し。中断されたら呼ばない
 			if( grep::IsGrepStopped( pProgress, pOutput )
 			 || -1 == DoGrepTree( cond, pRegexp, out, enumCond, currentPath.c_str(), pszBasePath, nNest + 1 ) ){
 				goto cancel_return;
+			}
+			if( bLink ){
+				m_linkParents.pop_back();
 			}
 			pProgress->SetFolder( pszPath );	//@@@ 2002.01.10 add サブフォルダーから戻ってきたら...
 		}

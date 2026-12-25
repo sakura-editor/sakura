@@ -205,6 +205,9 @@ std::optional<SGrepStdoutFile> GetStdoutFile( bool bStdout );
 // フォルダーの中のファイルが、標準出力を受けるファイルか
 bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrepStdoutFile& stdoutFile );
 
+// upper が folder と同じフォルダーか、その上のフォルダーか(どちらも実際のパス。大文字・小文字は区別しない)
+bool IsSameOrUpperFolder( std::wstring_view upper, std::wstring_view folder );
+
 } // namespace grep
 
 //	Jun. 26, 2001 genta	正規表現ライブラリの差し替え
@@ -332,6 +335,9 @@ private:
 	// 読めなかったフォルダーを、出力していない結果の末尾に足す(フォルダー 1 つに 1 行)
 	void AppendFolderErrors( CNativeW& cmemMessage, const std::vector<SGrepEnumError>& vErrors );
 
+	// ジャンクション・シンボリックリンクをたどってよいかを返す(たどるなら、元のフォルダーを m_linkParents に足す)
+	bool EnterLinkFolder( const std::wstring& strParent, const std::wstring& strLink );
+
 	// Grep実行
 	int DoGrepTree(
 		const SGrepSearchCond&	cond,
@@ -434,6 +440,7 @@ private:
 	};
 	std::set<std::wstring, SPathLess>	m_replacedFiles;	//!< 今の Grep 置換で書き換えたファイルのフルパス
 	std::set<std::wstring, SPathLess>	m_reportedFolders;	//!< 今の Grep で、読めなかったことを結果に出したフォルダーのパス
+	std::vector<std::wstring>	m_linkParents;	//!< 今たどっているジャンクション・シンボリックリンクの、元のフォルダーの実際のパス(たどった順)
 
 public: //$$ 仮
 	bool	m_bGrepMode = false;		//!< Grepモードか
