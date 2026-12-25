@@ -74,11 +74,13 @@ TEST(SplitLegacyCommandLine, test001)
 	EXPECT_THAT(args4[0], StrEq(L"exe"));
 	EXPECT_THAT(args4[1], StrEq(LR"("C:\path\to\file")"));
 
-	// "te\"st" は \" をエスケープとして扱い、トークン全体が1引数になる
-	const auto args5 = SplitLegacyCommandLine(LR"(exe "te\"st")");
-	EXPECT_THAT(args5, ::testing::SizeIs(2));
+	// \" はエスケープとして扱わない。（直後が空白でないと閉じ引用符と扱われない）
+	const auto args5 = SplitLegacyCommandLine(LR"(exe "te\"st" "tes\" "te")");
+	EXPECT_THAT(args5, ::testing::SizeIs(4));
 	EXPECT_THAT(args5[0], StrEq(L"exe"));
 	EXPECT_THAT(args5[1], StrEq(LR"("te\"st")"));
+	EXPECT_THAT(args5[2], StrEq(LR"("tes\")"));
+	EXPECT_THAT(args5[3], StrEq(LR"("te")"));
 
 	// 閉じ引用符なし → 残り全部を最後の引数として扱う
 	const auto args6 = SplitLegacyCommandLine(L"arg1 \"open here arg3");
