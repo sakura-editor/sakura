@@ -2954,6 +2954,60 @@ TEST_F(GrepReplaceDetailTest, AsksOnlyWindowWithSameFile)
 	EXPECT_THAT(window.FileInfoCount(), Eq(0));
 }
 
+/*!
+	置き換えの直前に元のファイルが無くなったら、置き換えの失敗として結果に出し、置換後の内容の .skrnew を残す(O の有無によらない)
+
+	未保存の変更があるかを聞かれたときに、ほかのアプリの代わりに消す(書き出した後で、置き換える前になる)。
+ */
+TEST_F(GrepReplaceDetailTest, OriginalRemovedJustBeforeReplace)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	const auto path = folder.Path() / L"a.txt";
+	FakeEditWindow window(LongPath(path), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	window.SetOnIsModified([&path] {
+		std::error_code ec;	// ウィンドウプロシージャーの中なので、例外を投げさせない
+		std::filesystem::remove(path, ec);
+	});
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"a.txt", "HIT\r\n");
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(0u));
+		EXPECT_THAT(Contains(GetDocumentText(), std::wstring(LS(STR_GREP_REP_ERR_REPLACE)) + L"["), IsTrue());
+		EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+		std::filesystem::remove(folder.Path() / L"a.txt.skrnew");	// 残っていると、次の置換が始まらない
+	}
+}
+
+//! 置き換えの直前に書き出した .skrnew が無くなったら、置き換えの失敗として結果に出し、元のファイルは変わらない(O の有無によらない)
+TEST_F(GrepReplaceDetailTest, NewFileRemovedJustBeforeReplace)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	const auto newPath = folder.Path() / L"a.txt.skrnew";
+	FakeEditWindow window(LongPath(folder.Path() / L"a.txt"), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	bool removed = false;
+	window.SetOnIsModified([&newPath, &removed] {
+		std::error_code ec;	// ウィンドウプロシージャーの中なので、例外を投げさせない
+		removed = std::filesystem::remove(newPath, ec);
+	});
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		removed = false;
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(0u));
+		EXPECT_THAT(removed, IsTrue());	// 前提
+		EXPECT_THAT(Contains(GetDocumentText(), std::wstring(LS(STR_GREP_REP_ERR_REPLACE)) + L"["), IsTrue());
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+	}
+}
+
 // ---------------------------------------------------------------------------
 // 中断と進み具合の表示
 // ---------------------------------------------------------------------------

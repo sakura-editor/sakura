@@ -2236,33 +2236,25 @@ public:
 			out->Close();
 			delete out;
 			out = nullptr;
-			// 元のファイルか書き出したファイルが無ければ、置き換えを呼ばない
-			const std::filesystem::path path{ fileName };
-			if( !fexist( path ) || !fexist( name ) ){
-				AppendReplaceError();
-				return false;
-			}
 			// ほかのウィンドウに未保存の変更があれば、置き換えない。
 			// 置き換えると、後でそのウィンドウから保存したときに、置換の結果が失われる
 			if( IsModifiedInEditWindow( fileName ) ){
-				AppendReplaceError( STR_GREP_REP_ERR_MODIFIED );
-				::DeleteFile( name.c_str() );
+				AbandonReplace( STR_GREP_REP_ERR_MODIFIED );
 				return false;
 			}
 			// バックアップは元のファイルと同じフォルダーに作る。ラッパーにはファイル名だけを渡す(既にあれば置き換わる)
 			std::optional<std::wstring> backupName;
 			if( bOldSave ){
-				backupName = path.filename().wstring() + L".skrold";
+				backupName = std::filesystem::path{ fileName }.filename().wstring() + L".skrold";
 			}
+			// 元のファイルと書き出したファイルがあるかは、ラッパーが置き換えの直前に確かめる
 			try{
 				cxx::ReplaceFileW( fileName, name, backupName );
 			}catch( const std::system_error& ){
-				AppendReplaceError();	// API が置き換えに失敗した
-				// 元の名前のファイルが残っていれば、書き出したファイルは要らないので消す。
-				// 元の名前のファイルが無くなったときは、置換後の内容がここにしか無いので残す
-				if( fexist( path ) ){
-					::DeleteFile( name.c_str() );
-				}
+				AbandonReplace( STR_GREP_REP_ERR_REPLACE );	// API が置き換えに失敗した
+				return false;
+			}catch( const std::invalid_argument& ){
+				AbandonReplace( STR_GREP_REP_ERR_REPLACE );	// 元のファイルか書き出したファイルが無い
 				return false;
 			}
 		}
@@ -2278,11 +2270,16 @@ public:
 		}
 	}
 private:
-	//! 置き換えなかったことを、理由の文言とファイルのパスで結果に出す
-	void AppendReplaceError( UINT nMessageId = STR_GREP_REP_ERR_REPLACE )
+	//! 置き換えをやめる。理由の文言とファイルのパスを結果に出し、書き出したファイルを消す
+	void AbandonReplace( UINT nMessageId )
 	{
 		memMessage.AppendString( LS(nMessageId) );
 		memMessage.AppendStringF( L"[%s]\r\n", fileName );
+		// 元の名前のファイルが残っていれば、書き出したファイルは要らないので消す。
+		// 元の名前のファイルが無くなったときは、置換後の内容がここにしか無いので残す
+		if( fexist( std::filesystem::path{ fileName } ) ){
+			::DeleteFile( name.c_str() );
+		}
 	}
 
 	int& nHitCount;
