@@ -17,6 +17,30 @@
 namespace cxx {
 
 /*!
+ * @brief コマンドライン引数を引用符で囲む（内部向け）
+ *
+ * @param arg [in] コマンドライン引数
+ * @return 引用符で囲まれたコマンドライン引数
+ */
+std::wstring _QuoteArg(const std::wstring_view arg)
+{
+	// 引数の末尾が \ で終わる場合
+	if (0 < arg.length() &&
+		L'\\' == arg.back())
+	{
+		// 末尾の \ を数える
+		if (const auto p0 = arg.find_last_not_of(L'\\');
+			std::wstring_view::npos == p0 ||
+			(arg.length() - p0 + 1) % 2)
+		{
+			// 奇数個なら1個増やして偶数個にする（Windowsの仕様で、そうしないとマズい。）
+			return std::format(LR"("{:s}\")", arg);
+		}
+	}
+	return std::format(LR"("{:s}")", arg);
+}
+
+/*!
  * @brief コマンドライン引数を引用符で囲む
  *
  * @param arg [in] コマンドライン引数
@@ -29,11 +53,11 @@ std::wstring QuoteArg(const std::wstring_view arg)
 	if (const auto needsEscape = std::wstring_view::npos != arg.find_first_of(L"\t ");
 		!endsWithQuote && containsQuotes)
 	{
-		return std::format(LR"("{:s}")", std::regex_replace(arg.data(), std::wregex(LR"(")"), LR"("")"));
+		return _QuoteArg(std::regex_replace(arg.data(), std::wregex(LR"(")"), LR"("")"));
 	}
 	else if (!endsWithQuote && needsEscape)
 	{
-		return std::format(LR"("{:s}")", arg);
+		return _QuoteArg(arg);
 	}
 	else
 	{

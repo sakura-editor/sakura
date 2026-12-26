@@ -303,6 +303,8 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 	void SetUp() override
 	{
 		ResetText();
+
+		User32::setInstance<MockUser32>();
 	}
 
 	/*!
@@ -312,6 +314,8 @@ struct MacroMgrTest : public ::testing::Test, public window::EditorTestSuite, pu
 	{
 		// 他のテストに影響しないよう、編集内容と選択範囲を初期化する
 		ResetText();
+
+		User32::resetInstance();
 
 		CDlgOpenFile::resetInstance();
 	}
@@ -468,6 +472,12 @@ TEST_F(MacroMgrTest, CKeyMacroMgr001)
 	for (const auto& eFunc : g_RecordableFunctions) {
 		EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, eFunc, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(eFunc);
 	}
+
+	const auto eFunc = F_EXECMD;
+	lparams[0] = LPARAM(LR"(C:\Windows\System32\notepad.exe)");
+	lparams[1] = LPARAM(1);
+	lparams[2] = LPARAM(LR"(C:\Windows)");
+	EXPECT_NO_THROW(pcSMacroMgr->Append(STAND_KEYMACRO, eFunc, std::data(lparams), &GetActiveView()))  << L"unexpected: " << ::testing::PrintToString(eFunc);
 }
 
 /*!
@@ -591,6 +601,30 @@ TEST_F(MacroMgrTest, CKeyMacroMgr_LoadKeyMacro106)
 }
 
 /*!
+ * マクロコマンド：SPACEの挿入を設定する
+ */
+TEST_F(MacroMgrTest, Command_CHGINSSPACE001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChangeInsertSpace(1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChangeInsertSpace(0);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
  * マクロコマンド：入力する改行コードを設定
  */
 TEST_F(MacroMgrTest, Command_CHGMOD_EOL001)
@@ -614,6 +648,122 @@ TEST_F(MacroMgrTest, Command_CHGMOD_EOL001)
 	// 後続に影響しないよう元に戻しておく
 	ExecEditorCommand(F_CHGMOD_EOL_CRLF);
 	EXPECT_THAT(GetDocEditor().GetNewLineCode().GetType(), Eq(EEolType::cr_and_lf));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：タブサイズを取得する
+ */
+TEST_F(MacroMgrTest, Command_CHGTABWIDTH001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChangeTabWidth(8)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChangeTabWidth(4)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：折り返し桁を設定する
+ */
+TEST_F(MacroMgrTest, Command_CHGWRAPCOLUMN001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto nTextWrapMethodCur_Old = GetDocument()->m_nTextWrapMethodCur;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChangeWrapColumn(9)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"ChangeWrapColumn(80)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	GetDocument()->m_nTextWrapMethodCur = nTextWrapMethodCur_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：COOKIE関連
+ */
+TEST_F(MacroMgrTest, Command_COOKIES001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetCookieDefault('window', 'myCookie', 'None');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"SetCookie('window', 'myCookie', 'Some');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetCookieNames('window');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetCookie('window', 'myCookie');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"DeleteCookie('window', 'myCookie');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -940,6 +1090,186 @@ TEST_F(MacroMgrTest, Command_FUNCLIST006)
 }
 
 /*!
+ * マクロコマンド：メニュー作成
+ */
+TEST_F(MacroMgrTest, Command_CREATEMENU001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return<int>(0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"CreateMenu(0, '[C]チェック項目(&A),[S]サブメニュー(&B),サブメニュー1, [E]サブメニュー2,-,[D]非活性');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_CALL(*pUser32, TrackPopupMenu(_, _, _, _, _, _, _))
+		.Times(1)
+		.WillOnce(Return<int>(0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"CreateMenu(1, '[C]チェック項目(&A),[S]サブメニュー(&B),サブメニュー1, [E]サブメニュー2,-,[D]非活性');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：行属性を取得する
+ */
+TEST_F(MacroMgrTest, Command_GETLINEATTRIBUTE001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineAttribute(1, 0);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineAttribute(1, 1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineAttribute(1, 2);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineAttribute(1, 3);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineAttribute(1, 4);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineAttribute(1, 5);"));
+	EXPECT_FALSE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：指定行論理データを取得する
+ */
+TEST_F(MacroMgrTest, Command_GETLINESTR001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetLineStr(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：文字列のレイアウト幅を取得する
+ */
+TEST_F(MacroMgrTest, Command_GETSTRLAYOUTLENGTH001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetStrLayoutLength('test');"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetStrLayoutLength('test', 4);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：選択した文字列を取得
+ */
+TEST_F(MacroMgrTest, Command_GETSELECTED001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"This is dummy string.\r\n", CLogicPoint(13, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(8, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"GetSelectedString(0)"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
  * マクロコマンド：カーソル位置にファイルを挿入
  */
 TEST_F(MacroMgrTest, Command_INSFILE001)
@@ -984,6 +1314,178 @@ TEST_F(MacroMgrTest, Command_INSFILE001)
 }
 
 /*!
+ * マクロコマンド：選択状態のロックを取得
+ */
+TEST_F(MacroMgrTest, Command_ISTEXTSELECTINGLOCK001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"abc\r\ndef", CLogicPoint(3, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	const auto bSelectingLock_Old = GetSelectionInfo().m_bSelectingLock;
+
+	GetSelectionInfo().m_bSelectingLock = false;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"IsTextSelectingLock()"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	GetSelectionInfo().m_bSelectingLock = true;
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"IsTextSelectingLock()"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	GetSelectionInfo().SetBoxSelect(true);
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"IsTextSelectingLock()"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	GetSelectionInfo().SetBoxSelect(false);
+
+	GetSelectionInfo().m_bSelectingLock = bSelectingLock_Old;
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：選択状態を取得
+ *
+ * 選択あり、通常選択
+ */
+TEST_F(MacroMgrTest, Command_ISTEXTSELECTED001)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"abc\r\ndef", CLogicPoint(3, 0));
+
+	CLayoutPoint ptSelectFrom;
+	GetLayoutMgr().LogicToLayout(
+		CLogicPoint(1, 0),
+		&ptSelectFrom
+	);
+	GetSelectionInfo().SetSelectArea( CLayoutRange(ptSelectFrom, GetCaret().GetCaretLayoutPos()) );	// 2009.07.25 ryoji
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"IsTextSelected()"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：選択状態を取得
+ *
+ * 選択あり、矩形選択
+ */
+TEST_F(MacroMgrTest, Command_ISTEXTSELECTED002)
+{
+	CWSHMacroManager::declare();
+
+	ResetText(L"abc\r\ndef", CLogicPoint(1, 0));
+
+	ExecEditorCommand(F_BEGIN_BOX);
+	ExecEditorCommand(F_DOWN_BOX);
+	ExecEditorCommand(F_RIGHT_BOX);
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"IsTextSelected()"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ロジック行番号を取得する
+ */
+TEST_F(MacroMgrTest, Command_LAYOUTTOLOGICLINENUM001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"LayoutToLogicLineNum(1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ロジック桁番号を取得する
+ */
+TEST_F(MacroMgrTest, Command_LINECOLUMNTOINDEX001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"LineColumnToIndex(1, 1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：レイアウト桁番号を取得する
+ */
+TEST_F(MacroMgrTest, Command_LINEINDEXTOCOLUMN001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"LineIndexToColumn(1, 1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
  * マクロコマンド：スリープ
  */
 TEST_F(MacroMgrTest, Command_MACROSLEEP001)
@@ -998,6 +1500,10 @@ TEST_F(MacroMgrTest, Command_MACROSLEEP001)
 
 	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"Sleep(10);"));
 	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -1013,8 +1519,6 @@ TEST_F(MacroMgrTest, Command_MESSAGEBOX001)
 
 	auto& view = pcEditWnd->GetActiveView();
 
-	User32::setInstance<MockUser32>();
-
 	auto pUser32 = (MockUser32*)User32::getInstance();
 	EXPECT_CALL(*pUser32, MessageBoxExW(_, _, _, _, _))
 		.Times(2)
@@ -1023,7 +1527,9 @@ TEST_F(MacroMgrTest, Command_MESSAGEBOX001)
 	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"MessageBox('test', 0x20); WarnMsg('test');"));
 	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
 
-	User32::resetInstance();
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -1067,6 +1573,10 @@ TEST_F(MacroMgrTest, Command_MSGBEEP001)
 
 		User32::resetInstance();
 	}
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -1107,6 +1617,10 @@ TEST_F(MacroMgrTest, Command_PUTFILE001)
 		std::istreambuf_iterator<char>{}
 	};
 	EXPECT_THAT(actual, StrEq("This is dummy file.\r\n"));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -1154,6 +1668,79 @@ TEST_F(MacroMgrTest, Command_PUTFILE002)
 		std::istreambuf_iterator<char>{}
 	};
 	EXPECT_THAT(actual, StrEq("This"));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：再描画スイッチを設定する
+ */
+TEST_F(MacroMgrTest, Command_SETDRAWSWITCH001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"SetDrawSwitch(0);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"SetDrawSwitch(1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ビューの左端の桁数をを設定する
+ */
+TEST_F(MacroMgrTest, Command_SETVIEWLEFT001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"SetViewLeft(1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"SetDrawSwitch(1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
+}
+
+/*!
+ * マクロコマンド：ビューの上の行数を設定する
+ */
+TEST_F(MacroMgrTest, Command_SETVIEWTOP001)
+{
+	CWSHMacroManager::declare();
+
+	auto mgr = std::unique_ptr<CMacroManagerBase>(CMacroFactory::getInstance()->Create(L"js"));
+
+	const HINSTANCE unusedArg1 = nullptr;
+
+	auto& view = pcEditWnd->GetActiveView();
+
+	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"SetViewTop(1);"));
+	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!
@@ -1171,6 +1758,10 @@ TEST_F(MacroMgrTest, Command_UNDOBUFFER001)
 
 	EXPECT_TRUE(mgr->LoadKeyMacroStr(unusedArg1, L"AddRefUndoBuffer(); AppendUndoBufferCursor(); CommitUndoBuffer(); SetUndoBuffer();"));
 	EXPECT_TRUE(mgr->ExecKeyMacro(&view, 0));
+
+	mgr = nullptr;
+
+	CMacroFactory::getInstance()->Unregister(CWSHMacroManager::Creator);
 }
 
 /*!

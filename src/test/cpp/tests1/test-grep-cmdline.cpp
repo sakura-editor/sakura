@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <vector>
@@ -451,6 +452,23 @@ TEST_F(GrepCommandLineTest, InvalidFolderStopsBeforeSearch)
 		const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" -GFOLDER="{}" -GOPT=X)", list);
 		EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(0u)) << list;
 		EXPECT_THAT(GetDocumentText().empty(), IsTrue()) << list;
+	}
+}
+
+//! フォルダーの指定が無い(-GFOLDER なし・空・; だけ)ときも、メッセージを出して検索しない
+TEST_F(GrepCommandLineTest, NoFolderStopsBeforeSearch)
+{
+	const std::vector<std::wstring> folderArgs{ L"", LR"(-GFOLDER="")", LR"(-GFOLDER=";")" };
+
+	auto pUser32 = (MockUser32*)User32::getInstance();
+	const std::wstring message = LS(STR_DLGGREP5);
+	EXPECT_CALL(*pUser32, MessageBoxExW(_, StrEq(message), _, _, _)).Times(int(folderArgs.size())).WillRepeatedly(Return(IDOK));
+
+	for (const auto& folderArg : folderArgs) {
+		ResetDocument();
+		const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.txt" {} -GOPT=X)", folderArg);
+		EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(0u)) << folderArg;
+		EXPECT_THAT(GetDocumentText().empty(), IsTrue()) << folderArg;
 	}
 }
 
@@ -2543,6 +2561,15 @@ public:
 	//! 文書に未保存の変更があることにする
 	void SetModified() noexcept { m_bModified = true; }
 
+	//! 未保存の変更があるかを聞かれたとき(MYWM_ISMODIFIED)に、答える前に呼ぶ処理
+	void SetOnIsModified(std::function<void()> action) { m_onIsModified = std::move(action); }
+
+	//! 未保存の変更があるかを聞かれた回数(MYWM_ISMODIFIED)
+	int IsModifiedCount() const noexcept { return m_nIsModifiedCount; }
+
+	//! 文書の情報を聞かれた回数(MYWM_GETFILEINFO)
+	int FileInfoCount() const noexcept { return m_nFileInfoCount; }
+
 	//! 編集ウィンドウの一覧に、無題の番号 nId で載せる。ウィンドウを閉じるときに一覧から外す
 	void AddToEditNodes(int nId)
 	{
@@ -2551,6 +2578,7 @@ public:
 		node.m_nGroup = 1;
 		node.m_hWnd = m_hWnd;
 		node.m_nId = nId;
+		node.m_szFilePath.Assign(m_path.c_str());
 		nodes.m_pEditArr[nodes.m_nEditArrNum] = node;
 		++nodes.m_nEditArrNum;
 		m_bInEditNodes = true;
@@ -2567,7 +2595,14 @@ private:
 			switch (uMsg) {
 			case MYWM_GETLINECOUNT:
 				return LRESULT(self->m_lines.size());
+			case MYWM_ISMODIFIED:
+				++self->m_nIsModifiedCount;
+				if (self->m_onIsModified) {
+					self->m_onIsModified();
+				}
+				return self->m_bModified ? TRUE : FALSE;
 			case MYWM_GETFILEINFO:
+				++self->m_nFileInfoCount;
 				self->OnGetFileInfo();
 				if (self->m_bDestroyOnFileInfo) {
 					self->Destroy();
@@ -2632,6 +2667,9 @@ private:
 	size_t m_nErrorLine = SIZE_MAX;
 	bool m_bDestroyOnFileInfo = false;
 	bool m_bModified = false;
+	std::function<void()> m_onIsModified;
+	int m_nIsModifiedCount = 0;
+	int m_nFileInfoCount = 0;
 	bool m_bGrep = false;
 	std::wstring m_grepKey;
 	bool m_bInEditNodes = false;
@@ -2884,6 +2922,16 @@ TEST_F(GrepHwndTargetTest, ReplaceIsRejected)
 	EXPECT_THAT(folder.Exists(L"doc.txt.skrold"), IsFalse());
 }
 
+//! 編集中のテキストの検索では、フォルダーの指定が無くてよい
+TEST_F(GrepHwndTargetTest, FolderIsNotRequired)
+{
+	FakeEditWindow window(DocPath(), { L"HIT a\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="{}" -GOPT=X)", window.Target());
+	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+}
+
 //! :HWND: の後ろが 16 進でなければ、0 件で結果にエラーを出す
 TEST_F(GrepHwndTargetTest, NonHexHandle)
 {
@@ -2946,6 +2994,79 @@ TEST_F(GrepReplaceDetailTest, OpenedWithoutChangesIsReplaced)
 	EXPECT_THAT(Grep(L"HIT", L"a.txt", L"X", LR"(-GREPR="REP")"), Eq(1u));
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_REP_ERR_MODIFIED)), IsFalse());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
+}
+
+/*!
+	未保存の変更があるかは、置換するファイルを開いているウィンドウにだけ聞く
+
+	関係の無いファイルの置換で聞くと、応答しないウィンドウの待ち時間が、置換するファイルの数だけ重なる。
+	文書の情報(MYWM_GETFILEINFO)は、答えを共有のワークバッファーに書くので、使わない。
+ */
+TEST_F(GrepReplaceDetailTest, AsksOnlyWindowWithSameFile)
+{
+	for (const auto name : { L"a.txt", L"b.txt", L"c.txt" }) {
+		folder.AddFile(name, "HIT\r\n");
+	}
+	FakeEditWindow window(LongPath(folder.Path() / L"b.txt"), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"X", LR"(-GREPR="REP")"), Eq(3u));
+	EXPECT_THAT(window.IsModifiedCount(), Eq(1));
+	EXPECT_THAT(window.FileInfoCount(), Eq(0));
+}
+
+/*!
+	置き換えの直前に元のファイルが無くなったら、置き換えの失敗として結果に出し、置換後の内容の .skrnew を残す(O の有無によらない)
+
+	未保存の変更があるかを聞かれたときに、ほかのアプリの代わりに消す(書き出した後で、置き換える前になる)。
+ */
+TEST_F(GrepReplaceDetailTest, OriginalRemovedJustBeforeReplace)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	const auto path = folder.Path() / L"a.txt";
+	FakeEditWindow window(LongPath(path), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	window.SetOnIsModified([&path] {
+		std::error_code ec;	// ウィンドウプロシージャーの中なので、例外を投げさせない
+		std::filesystem::remove(path, ec);
+	});
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		folder.AddFile(L"a.txt", "HIT\r\n");
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(0u));
+		EXPECT_THAT(Contains(GetDocumentText(), std::wstring(LS(STR_GREP_REP_ERR_REPLACE)) + L"["), IsTrue());
+		EXPECT_THAT(folder.Exists(L"a.txt"), IsFalse());
+		EXPECT_THAT(folder.ReadFile(L"a.txt.skrnew"), Eq("REP\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+		std::filesystem::remove(folder.Path() / L"a.txt.skrnew");	// 残っていると、次の置換が始まらない
+	}
+}
+
+//! 置き換えの直前に書き出した .skrnew が無くなったら、置き換えの失敗として結果に出し、元のファイルは変わらない(O の有無によらない)
+TEST_F(GrepReplaceDetailTest, NewFileRemovedJustBeforeReplace)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	const auto newPath = folder.Path() / L"a.txt.skrnew";
+	FakeEditWindow window(LongPath(folder.Path() / L"a.txt"), { L"HIT\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+	window.AddToEditNodes(1);
+	bool removed = false;
+	window.SetOnIsModified([&newPath, &removed] {
+		std::error_code ec;	// ウィンドウプロシージャーの中なので、例外を投げさせない
+		removed = std::filesystem::remove(newPath, ec);
+	});
+	for (const auto opt : { L"X", L"XO" }) {
+		SCOPED_TRACE(opt);
+		ResetDocument();
+		removed = false;
+		EXPECT_THAT(Grep(L"HIT", L"a.txt", opt, LR"(-GREPR="REP")"), Eq(0u));
+		EXPECT_THAT(removed, IsTrue());	// 前提
+		EXPECT_THAT(Contains(GetDocumentText(), std::wstring(LS(STR_GREP_REP_ERR_REPLACE)) + L"["), IsTrue());
+		EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT\r\n"));
+		EXPECT_THAT(folder.Exists(L"a.txt.skrold"), IsFalse());
+	}
 }
 
 // ---------------------------------------------------------------------------

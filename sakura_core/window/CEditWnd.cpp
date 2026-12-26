@@ -2084,6 +2084,10 @@ LRESULT CEditWnd::DispatchEvent(
 		return GetDocument()->m_cDocLineMgr.GetLineCount();
 	}
 
+	case MYWM_ISMODIFIED:
+		// 共有データに書くと、ほかのプロセスの問い合わせと混ざるので、戻り値だけで答える
+		return GetDocument()->m_cDocEditor.IsModified() ? TRUE : FALSE;
+
 	// 2010.05.11 Moca MYWM_ADDSTRINGLEN_Wを追加 NULセーフ
 	case MYWM_ADDSTRINGLEN_W:
 		{

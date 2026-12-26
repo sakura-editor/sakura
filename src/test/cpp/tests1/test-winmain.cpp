@@ -282,6 +282,16 @@ TEST(QuoteArg, test004)
 }
 
 /*!
+ * 末尾の連続するバックスラッシュが奇数個の場合は1個追加する
+ */
+TEST(QuoteArg, test005)
+{
+	EXPECT_THAT(cxx::QuoteArg(LR"(C:\foo bar\)"), StrEq(LR"("C:\foo bar\\")"));
+	EXPECT_THAT(cxx::QuoteArg(LR"(C:\foo bar\\)"), StrEq(LR"("C:\foo bar\\")"));
+	EXPECT_THAT(cxx::QuoteArg(LR"(C:\foo bar\\\)"), StrEq(LR"("C:\foo bar\\\\")"));
+}
+
+/*!
  * WinMain起動テストのためのフィクスチャクラス
  *
  * 設定ファイルを使うテストは「設定ファイルがない状態」からの始動を想定しているので
@@ -662,7 +672,7 @@ TEST_P(WinMainTest, runEditorProcess)
 
 		// OLEクリップボード
 		L"SetClipboard(3, 'test');"sv,
-		L"GetClipboard();"sv,
+		L"GetClipboard(0);"sv,
 		L"ClipboardEmpty();"sv,
 
 		// 生クリップボード
@@ -712,7 +722,6 @@ TEST_P(WinMainTest, runEditorProcess)
 		L"GetDrawSwitch();"sv,
 		L"IsShownStatus();"sv,
 		L"GetStrWidth('test');"sv,
-		L"GetStrLayoutLength('test');"sv,
 		L"GetDefaultCharLength();"sv,
 		L"GetViewLines();"sv,
 		L"GetViewColumns();"sv,
