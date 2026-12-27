@@ -1271,7 +1271,7 @@ TEST_F(WinMainFuncTest, CreateEditorProcess101)
 	SetUpLoadString();
 
 	// NULLを返して失敗させる
-	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, TRUE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, FALSE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
 		.WillOnce(Return(HANDLE(nullptr)));
 
 	// エディタプロセスを起動する
@@ -1297,7 +1297,7 @@ TEST_F(WinMainFuncTest, CreateEditorProcess102)
 	SetUpLoadString();
 
 	// デフォルト処理を呼んで成功させる
-	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, TRUE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, FALSE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
 		.WillRepeatedly(testing::DoDefault());
 
 	// エラーステータスを返して失敗させる
@@ -1305,7 +1305,7 @@ TEST_F(WinMainFuncTest, CreateEditorProcess102)
 		.WillOnce(Return(WAIT_TIMEOUT));
 
 	// ミューテックス作成
-	auto m1 = MutexHandle::CreateMutexW(nullptr, TRUE, GSTR_MUTEX_SAKURA_INIT);
+	auto m1 = MutexHandle::CreateMutexW(nullptr, FALSE, GSTR_MUTEX_SAKURA_INIT);
 
 	// エディタプロセスを起動する
 	const auto process = CProcessFactory().CreateInstance(LR"(-PROF="")");
@@ -1348,6 +1348,64 @@ TEST_F(WinMainFuncTest, CreateEditorProcess103)
 }
 
 /*!
+ * @brief エディタプロセス初期化中ミューテックスの取得と解放を確認するテスト
+ *
+ * 解放されないと、待っている次のエディタがビジー状態のエラーになる。
+ */
+TEST_F(WinMainFuncTest, CreateEditorProcess104)
+{
+	Kernel32::setInstance<MockKernel32>();
+
+	auto pKernel32 = (MockKernel32*)Kernel32::getInstance();
+
+	// エラーメッセージの取得を成功させる
+	SetUpLoadString();
+
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, CreateMutexW(_, _, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+		.WillOnce(testing::DoDefault());
+
+	// デフォルト処理を呼んで成功させる
+	EXPECT_CALL(*pKernel32, WaitForSingleObject(_, _))
+		.WillRepeatedly(testing::DoDefault());
+
+	// 次のエディタの代わりに、別のスレッドからミューテックスを取得できるか調べる
+	cxx::HandleHolder hMutex{};
+	const auto canLock = [&hMutex] {
+		bool ret = false;
+		std::thread([&hMutex, &ret] {
+			ret = WAIT_OBJECT_0 == ::WaitForSingleObject(hMutex, 0);
+			if (ret) ::ReleaseMutex(hMutex);
+		}).join();
+		return ret;
+	};
+
+	// 初期化の途中でミューテックスを開いてから、NULLを返して失敗させる
+	EXPECT_CALL(*pKernel32, OpenFileMappingW(_, _, _))
+		.WillOnce(Invoke([&hMutex, &canLock] (DWORD, BOOL, LPCWSTR) {
+			hMutex = ::OpenMutexW(SYNCHRONIZE, FALSE, GSTR_MUTEX_SAKURA_INIT);
+			EXPECT_THAT(hMutex, NotNull());
+
+			// 初期化の途中は取得できない
+			EXPECT_THAT(canLock(), IsFalse());
+
+			return HANDLE(nullptr);
+		}));
+
+	// エディタプロセスを起動する
+	const auto process = CProcessFactory().CreateInstance(LR"(-PROF="")");
+
+	EXPECT_THAT(([&process] {
+			process->InitializeProcess(SW_SHOWDEFAULT);
+		}),
+		ThrowsMessage<basis::initialization_error>(StartsWith("CreateFileMapping()"))
+	);
+
+	// 初期化を抜けた後は取得できる
+	EXPECT_THAT(canLock(), IsTrue());
+}
+
+/*!
  * @brief 共有メモリのファイルマッピングに失敗するパターンのテスト
  */
 TEST_F(WinMainFuncTest, CreateEditorProcess110)
@@ -1360,7 +1418,7 @@ TEST_F(WinMainFuncTest, CreateEditorProcess110)
 	SetUpLoadString();
 
 	// デフォルト処理を呼んで成功させる
-	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, TRUE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, FALSE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
 		.WillRepeatedly(testing::DoDefault());
 
 	// デフォルト処理を呼んで成功させる
@@ -1394,7 +1452,7 @@ TEST_F(WinMainFuncTest, CreateEditorProcess111)
 	SetUpLoadString();
 
 	// デフォルト処理を呼んで成功させる
-	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, TRUE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, FALSE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
 		.WillRepeatedly(testing::DoDefault());
 
 	// デフォルト処理を呼んで成功させる
@@ -1432,7 +1490,7 @@ TEST_F(WinMainFuncTest, CreateEditorProcess112)
 	SetUpLoadString();
 
 	// デフォルト処理を呼んで成功させる
-	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, TRUE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, FALSE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
 		.WillRepeatedly(testing::DoDefault());
 
 	// デフォルト処理を呼んで成功させる
@@ -1486,7 +1544,7 @@ static void SetUpCreateEditorStartup()
 	SetUpLoadString();
 
 	// デフォルト処理を呼んで成功させる
-	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, TRUE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
+	EXPECT_CALL(*pKernel32, CreateMutexW(nullptr, FALSE, StrEq(GSTR_MUTEX_SAKURA_INIT)))
 		.WillRepeatedly(testing::DoDefault());
 
 	// デフォルト処理を呼んで成功させる
