@@ -1036,26 +1036,38 @@ TEST(CNativeW, GetCharPrev_Bugs_Preview)
 	EXPECT_EQ(&text[1], CNativeW::GetCharPrev(text, int(std::size(text)) - 1, text + 3));
 	EXPECT_EQ(&text[3], CNativeW::GetCharPrev(text, int(std::size(text)) - 1, text + 4));
 
-	// 配列の一部を参照した、ないし、異常データを扱う場合に問題がある。
+	// 下位サロゲートから始まる部分文字列では、範囲外の上位サロゲートまで戻らない。
 	const auto *pText = &text[2];
-
-	// これがバグ。範囲外アドレスを返してはならない。
-	// EXPECT_EQ(&text[1], CNativeW::GetCharPrev(pText, 2, pText));
-
-	// 対処方法 関数コメントにある仕様通りに修正する。
-	ASSERT_EQ(&text[2], CNativeW::GetCharPrev(pText, 2, pText));
+	EXPECT_EQ(pText, CNativeW::GetCharPrev(pText, 2, pText));
+	EXPECT_EQ(pText, CNativeW::GetCharPrev(pText, 2, pText + 1));
 }
 
 /*!
  * @brief GetCharPrev: 行の先頭のサロゲートペアの次から戻ると、ペアの先頭を返す
- *
- * 今は動かないので DISABLED_ にしている(#2743 の 3)。今は nDataPrev が 1 のときにペアを判定しないので、下位サロゲート(text + 1)を返す。
- * 単語単位の検索(CWordParse::WhereCurrentWord_2() など)が、行の先頭のサロゲートペアを分けてしまう。
  */
-TEST(CNativeW, DISABLED_GetCharPrevPairAtTop)
+TEST(CNativeW, GetCharPrevPairAtTop)
 {
 	constexpr const wchar_t text[] = L"\U0001F6B9x";	// カラー絵文字「男性のシンボル」、x
 	EXPECT_THAT(CNativeW::GetCharPrev(text, 3, text + 2), Eq(text));
+}
+
+TEST(CNativeW, GetCharPrevPastEnd)
+{
+	constexpr const wchar_t text[] = L"a\U0001F6B9x";
+
+	// 現在位置が指定範囲を越えた場合は、範囲の末尾から戻る。
+	EXPECT_EQ(text + 1, CNativeW::GetCharPrev(text, 3, text + 4));
+	EXPECT_EQ(text, CNativeW::GetCharPrev(text, 1, text + 4));
+	EXPECT_EQ(text, CNativeW::GetCharPrev(text, 0, text + 4));
+}
+
+TEST(CNativeW, GetCharPrevUnpairedSurrogates)
+{
+	constexpr const wchar_t text[] = L"a\xd83d" L"x\xdeb9";
+
+	// 対になる文字がなければ、上位・下位ともに1コード単位だけ戻る。
+	EXPECT_EQ(text + 1, CNativeW::GetCharPrev(text, 4, text + 2));
+	EXPECT_EQ(text + 3, CNativeW::GetCharPrev(text, 4, text + 4));
 }
 
 TEST(CNativeW, length001)

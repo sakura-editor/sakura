@@ -347,23 +347,19 @@ const wchar_t* CNativeW::GetCharNext( const wchar_t* pData, size_t nDataLen, con
 /*!
 	ポインタで示した文字の直前にある文字の位置を返します
 	直前にある文字がバッファの先頭の位置を越える場合はpDataを返します
+	現在位置がバッファの末尾を越えている場合は末尾から戻ります
 
 	@date 2008/07/06 Uchi サロゲートペア対応
  */
 const wchar_t* CNativeW::GetCharPrev(const wchar_t* pData, size_t nDataLen, const wchar_t* pDataCurrent)
 {
-	if (const ptrdiff_t nDataPrev = pDataCurrent - pData - 1;
-		0 < nDataPrev)
-	{
-		std::wstring_view data(pData, nDataLen);
-		if (1 < nDataPrev &&
-			IsUTF16Low(data[nDataPrev]) &&
-			IsUTF16High(data[nDataPrev - 1]))
-		{
-			return &data[nDataPrev - 1];
-		}
-		return &data[nDataPrev];
+	if (nDataLen == 0 || pDataCurrent <= pData) {
+		return pData;
 	}
 
-	return pData;
+	const auto* pPrev = std::min(pDataCurrent, pData + nDataLen) - 1;
+	if (pPrev > pData && IsSurrogatePair({ pPrev - 1, 2 })) {
+		return pPrev - 1;
+	}
+	return pPrev;
 }
