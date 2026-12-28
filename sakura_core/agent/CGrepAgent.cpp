@@ -34,6 +34,7 @@
 #include "util/module.h"
 #include "util/string_ex2.h"
 #include "util/file.h"
+#include "util/file/FileHandle.hpp"
 #include "grep/GrepMessageFormat.h"
 #include "debug/CRunningTimer.h"
 #include "apiwrap/StdApi.h"
@@ -358,19 +359,20 @@ bool AddFileSizeKB( int& nWorkKB, ULONGLONG nFileSize )
 }
 
 /*!
-	@brief 結果に出す「ファイルを開けなかった」行を作る
+	@brief 結果に出す、ファイル・フォルダーのエラーの行を作る
 
 	理由が取れたときは、文言の末尾の改行の前に、空白を挟んで Windows のメッセージを付ける。
 	メッセージは OS の言語で出る。理由が取れないとき(0、またはメッセージの無いコード)は付けない。
 
-	@param[in]	pszFullPath	開けなかったファイルのパス
-	@param[in]	dwError		開けなかった理由(Windows のエラーコード。取れなかったときは 0)
+	@param[in]	pszFormat	文言(%s にパスが入る。末尾に改行がある)
+	@param[in]	pszPath		ファイル・フォルダーのパス
+	@param[in]	dwError		理由(Windows のエラーコード。取れなかったときは 0)
 	@return	結果に足す 1 行(末尾の改行を含む)
 */
-std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
+static std::wstring FormatPathError( const WCHAR* pszFormat, const WCHAR* pszPath, DWORD dwError )
 {
-	CNativeW cmemLine( LS(STR_GREP_ERR_FILEOPEN) );
-	cmemLine.Replace( L"%s", pszFullPath );
+	CNativeW cmemLine( pszFormat );
+	cmemLine.Replace( L"%s", pszPath );
 	std::wstring strLine( cmemLine.GetStringPtr(), cmemLine.GetStringLength() );
 
 	std::array<WCHAR, 512> szReason{};
@@ -387,6 +389,18 @@ std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
 	}
 	strLine.insert( strLine.find_last_not_of( L"\r\n" ) + 1, std::wstring( L" " ).append( reason ) );
 	return strLine;
+}
+
+//! 結果に出す「ファイルを開けなかった」行を作る(理由の付け方は FormatPathError() を参照)
+std::wstring FormatFileOpenError( const WCHAR* pszFullPath, DWORD dwError )
+{
+	return FormatPathError( LS(STR_GREP_ERR_FILEOPEN), pszFullPath, dwError );
+}
+
+//! 結果に出す「フォルダーを読めなかった」行を作る(理由の付け方は FormatPathError() を参照)
+std::wstring FormatFolderReadError( const WCHAR* pszFolder, DWORD dwError )
+{
+	return FormatPathError( LS(STR_GREP_ERR_FOLDERREAD), pszFolder, dwError );
 }
 
 /*!
@@ -427,6 +441,28 @@ bool IsValidGrepCharSet( ECodeType nCharSet )
 }
 
 /*!
+	@brief 開いているファイル・フォルダーの、実際のパスを返す
+
+	@param[in]	hFile	ファイル・フォルダーのハンドル
+	@param[in]	dwFlags	パスの形(GetFinalPathNameByHandleW() の dwFlags)
+	@return	実際のパス。取れないときは空
+*/
+static std::wstring GetFinalPath( HANDLE hFile, DWORD dwFlags )
+{
+	const DWORD cchPath = ::GetFinalPathNameByHandleW( hFile, nullptr, 0, dwFlags );
+	if( 0 == cchPath ){
+		return {};
+	}
+	std::wstring strPath( cchPath, L'\0' );
+	const DWORD cchCopied = ::GetFinalPathNameByHandleW( hFile, strPath.data(), cchPath, dwFlags );
+	if( 0 == cchCopied || cchPath <= cchCopied ){
+		return {};
+	}
+	strPath.resize( cchCopied );
+	return strPath;
+}
+
+/*!
 	@brief 標準出力がディスクのファイルなら、そのファイルの名前とボリューム・ファイルの番号を返す
 
 	-GOPT=U の結果を、検索するフォルダーの中のファイルに受けると、書いている結果をそのファイルから読んで検索する。
@@ -449,16 +485,10 @@ std::optional<SGrepStdoutFile> GetStdoutFile( bool bStdout )
 		return std::nullopt;
 	}
 	// ファイル名は、対象のファイルを開いて比べる前の絞り込みに使う
-	const DWORD cchPath = ::GetFinalPathNameByHandleW( hOut, nullptr, 0, FILE_NAME_NORMALIZED );
-	if( 0 == cchPath ){
+	const std::wstring strPath = GetFinalPath( hOut, FILE_NAME_NORMALIZED );
+	if( strPath.empty() ){
 		return std::nullopt;
 	}
-	std::wstring strPath( cchPath, L'\0' );
-	const DWORD cchCopied = ::GetFinalPathNameByHandleW( hOut, strPath.data(), cchPath, FILE_NAME_NORMALIZED );
-	if( 0 == cchCopied || cchPath <= cchCopied ){
-		return std::nullopt;
-	}
-	strPath.resize( cchCopied );
 	return SGrepStdoutFile{
 		strPath.substr( strPath.find_last_of( L'\\' ) + 1 ),
 		info.dwVolumeSerialNumber,
@@ -495,6 +525,47 @@ bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrep
 	return bGotInfo
 		&& info.dwVolumeSerialNumber == stdoutFile.dwVolumeSerialNumber
 		&& ( ( static_cast<ULONGLONG>( info.nFileIndexHigh ) << 32 ) | info.nFileIndexLow ) == stdoutFile.nFileIndex;
+}
+
+/*!
+	@brief フォルダーの実際のパスを返す(ジャンクション・シンボリックリンクは、たどった先のパスになる)
+
+	IsSameOrUpperFolder() で比べるためのもので、表示には使わない。
+	ドライブ文字の無いボリュームでも取れるように、\Device\ で始まる形で取る。
+
+	@param[in]	strFolder	フォルダー(末尾の \ は無い)
+	@return	実際のパス。取れないときは空
+*/
+static std::wstring GetRealFolderPath( const std::wstring& strFolder )
+{
+	// 末尾に \ を付ける(C: だけだと、C ドライブのカレントフォルダーになるため)
+	try{
+		const auto hFolder = cxx::FileHandle::CreateFileW( strFolder + L"\\", FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr );
+		return GetFinalPath( hFolder.get(), FILE_NAME_NORMALIZED | VOLUME_NAME_NT );
+	}catch( const std::system_error& ){
+		// 開けない(先のフォルダーが無い、アクセス拒否、パスが長すぎるなど)
+		return {};
+	}
+}
+
+/*!
+	@brief upper が folder と同じフォルダーか、その上のフォルダーかを返す
+
+	@param[in]	upper	フォルダーの実際のパス。空なら false を返す
+	@param[in]	folder	フォルダーの実際のパス
+*/
+bool IsSameOrUpperFolder( std::wstring_view upper, std::wstring_view folder )
+{
+	// ボリュームのルートだけは、末尾に \ が付く
+	if( upper.ends_with( L'\\' ) ){
+		upper.remove_suffix( 1 );
+	}
+	if( upper.empty() || folder.length() < upper.length() ){
+		return false;
+	}
+	const auto nLength = int( upper.length() );
+	return ( folder.length() == upper.length() || L'\\' == folder[upper.length()] )
+		&& CSTR_EQUAL == ::CompareStringOrdinal( upper.data(), nLength, folder.data(), nLength, TRUE );
 }
 
 } // namespace grep
@@ -735,6 +806,48 @@ void CGrepAgent::AppendResult( IGrepOutputTarget& output, const CNativeW& cmem )
 }
 
 /*!
+	@brief 読めなかったフォルダーを、出力していない結果の末尾に足す
+
+	同じフォルダーでも、ファイルの指定ごとに失敗し、サブフォルダーの列挙でも失敗する。
+	1 回の Grep で、フォルダー 1 つに 1 行だけ出す(理由は初めのもの)。
+
+	@param[in,out]	cmemMessage	出力していない結果
+	@param[in]		vErrors		読めなかったフォルダー(CGrepEnumFileBase::GetErrors() の結果)
+*/
+void CGrepAgent::AppendFolderErrors( CNativeW& cmemMessage, const std::vector<SGrepEnumError>& vErrors )
+{
+	for( const auto& [strFolder, dwError] : vErrors ){
+		if( m_reportedFolders.insert( strFolder ).second ){
+			const std::wstring strLine = grep::FormatFolderReadError( strFolder.c_str(), dwError );
+			cmemMessage.AppendString( strLine.c_str(), strLine.length() );
+		}
+	}
+}
+
+/*!
+	@brief ジャンクション・シンボリックリンクをたどってよいかを返す
+
+	先が、今いるフォルダーと同じかその上のフォルダーなら、たどらない(同じファイルを何度も検索し、終わらなくなるため)。
+	リンクを続けてたどっているときは、それぞれのリンクの元のフォルダーとも比べる(2 つのフォルダーが互いを指すとき)。
+	先の実際のパスを取れないときは、たどる(中を読めなければ、読めなかったフォルダーとして結果に出る)。
+
+	@param[in]	strParent	リンクのあるフォルダー
+	@param[in]	strLink		リンクのパス
+	@retval true	たどってよい。元のフォルダーを m_linkParents に足した(たどり終えたら、呼び出し元が取り除く)
+	@retval false	たどらない(m_linkParents は変えない)
+*/
+bool CGrepAgent::EnterLinkFolder( const std::wstring& strParent, const std::wstring& strLink )
+{
+	const std::wstring strTarget = grep::GetRealFolderPath( strLink );
+	m_linkParents.emplace_back( grep::GetRealFolderPath( strParent ) );
+	if( std::ranges::any_of( m_linkParents, [&strTarget]( const std::wstring& strFolder ){ return grep::IsSameOrUpperFolder( strTarget, strFolder ); } ) ){
+		m_linkParents.pop_back();
+		return false;
+	}
+	return true;
+}
+
+/*!
 	検索対象のフォルダーがすべて存在するフォルダーか
 
 	末尾の \ やルート(C:\)を含むパスでも判定できるよう、FindFirstFile 系の IsDirectory() ではなく
@@ -871,6 +984,8 @@ DWORD CGrepAgent::DoGrep(
 
 	this->m_bGrepRunning = true;
 	m_replacedFiles.clear();
+	m_reportedFolders.clear();
+	m_linkParents.clear();	// 中断・例外で抜けると、たどっていた分が残る
 
 	int			nHitCount = 0;
 	//	Jun. 27, 2001 genta	正規表現ライブラリの差し替え
@@ -1389,6 +1504,7 @@ DWORD CGrepAgent::DoGrep(
 	@param[in,out]	cGrepExceptAbsFiles	除外ファイル(絶対パス)。もう一度検索しないファイルも足す
 	@param[in]	optStdoutFile		標準出力を受けるファイル(-GOPT=U。対象にしない)
 	@param[in]	bSkipSearched		true なら、返すファイルを cGrepExceptAbsFiles に足し、次からは返さない
+	@param[in,out]	cmemMessage		出力していない結果。読めなかったフォルダーがあれば、末尾に足す
 	@return 対象ファイル(列挙した順)
 */
 std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
@@ -1396,12 +1512,14 @@ std::vector<CGrepAgent::SGrepTargetFile> CGrepAgent::EnumerateGrepTargetFiles(
 	CGrepEnumKeys&		cGrepEnumKeys,
 	CGrepEnumFiles&		cGrepExceptAbsFiles,
 	const std::optional<grep::SGrepStdoutFile>&	optStdoutFile,
-	bool				bSkipSearched
+	bool				bSkipSearched,
+	CNativeW&			cmemMessage
 )
 {
 	CGrepEnumOptions cGrepEnumOptions;
 	CGrepEnumFilterFiles cGrepEnumFilterFiles;
 	cGrepEnumFilterFiles.Enumerates( pszPath, cGrepEnumKeys, cGrepEnumOptions, cGrepExceptAbsFiles );
+	AppendFolderErrors( cmemMessage, cGrepEnumFilterFiles.GetErrors() );
 
 	std::vector<SGrepTargetFile> vFiles;
 	const int count = cGrepEnumFilterFiles.GetCount();
@@ -1833,7 +1951,7 @@ int CGrepAgent::DoGrepTree(
 	/*
 	 * カレントフォルダーのファイルを探索する。
 	 */
-	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile, enumCond.bSkipSearched );
+	if( const std::vector<SGrepTargetFile> vFiles = EnumerateGrepTargetFiles( pszPath, enumCond.cGrepEnumKeys, enumCond.cGrepExceptAbsFiles, enumCond.optStdoutFile, enumCond.bSkipSearched, cmemMessage );
 		-1 == DoGrepFiles( cond, pRegexp, out, vFiles, pszPath, pszBasePath ) ){
 		goto cancel_return;
 	}
@@ -1845,6 +1963,7 @@ int CGrepAgent::DoGrepTree(
 		CGrepEnumOptions cGrepEnumOptionsDir;
 		CGrepEnumFilterFolders cGrepEnumFilterFolders;
 		cGrepEnumFilterFolders.Enumerates( pszPath, enumCond.cGrepEnumKeys, cGrepEnumOptionsDir, enumCond.cGrepExceptAbsFolders );
+		AppendFolderErrors( cmemMessage, cGrepEnumFilterFolders.GetErrors() );
 
 		count = cGrepEnumFilterFolders.GetCount();
 		for( int i = 0; i < count; i++ ){
@@ -1856,10 +1975,19 @@ int CGrepAgent::DoGrepTree(
 			currentPath += L"\\";
 			currentPath += lpFileName;
 
+			// 上のフォルダーに戻るジャンクション・シンボリックリンクは、たどらない
+			const bool bLink = cGrepEnumFilterFolders.IsLink( i );
+			if( bLink && !EnterLinkFolder( pszPath, currentPath ) ){
+				continue;
+			}
+
 			//サブフォルダーの探索を再帰呼び出し。中断されたら呼ばない
 			if( grep::IsGrepStopped( pProgress, pOutput )
 			 || -1 == DoGrepTree( cond, pRegexp, out, enumCond, currentPath.c_str(), pszBasePath, nNest + 1 ) ){
 				goto cancel_return;
+			}
+			if( bLink ){
+				m_linkParents.pop_back();
 			}
 			pProgress->SetFolder( pszPath );	//@@@ 2002.01.10 add サブフォルダーから戻ってきたら...
 		}
