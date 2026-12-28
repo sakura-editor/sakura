@@ -428,6 +428,24 @@ private:
 		const SGrepFilePath&	path
 	);
 
+	/*!
+		@brief 検索・置換したファイルを 1 つ数える
+
+		メインスレッドだけが呼ぶ(ワーカーが検索したファイルは、メインスレッドが結果を受け取ったときに数える)。
+
+		@param[in]	bMatched	一致したか(そのファイルで件数が増えたか)
+	*/
+	void CountGrepFile( bool bMatched )
+	{
+		++m_nTargetFiles;
+		if( bMatched ){
+			++m_nMatchedFiles;
+		}
+	}
+
+	int	m_nTargetFiles = 0;		//!< 今の Grep で検索・置換を始めたファイルの数(開けなかったファイル・途中で中断したファイルも入る)
+	int	m_nMatchedFiles = 0;	//!< そのうち、一致したファイルの数(Grep 置換では、書き換えたファイルの数)
+
 	ULONGLONG m_lastAddTailTime = 0;	// AppendResult() を呼び出した時間
 
 	//! パスを、大文字・小文字を区別せずに比べる

@@ -440,6 +440,15 @@ struct GrepTestSuite : public ::testing::Test, public window::EditorTestSuite, p
 		return CEditApp::getInstance()->m_pcGrepAgent->DoGrep(&pcEditWnd->GetActiveView(), gi);
 	}
 
+	//! 処理時間の行を除く(時間は実行のたびに変わるので、結果の全文を比べる前に使う)
+	static std::wstring RemoveTimerLine(std::wstring text)
+	{
+		if (const auto pos = text.rfind(ResourcePrefix(STR_GREP_TIMER)); pos != std::wstring::npos) {
+			text.erase(pos, text.find(L'\n', pos) - pos + 1);
+		}
+		return text;
+	}
+
 	//! 「%d 個が検索されました」の文言
 	static std::wstring MatchCountText(int count)
 	{
@@ -448,6 +457,18 @@ struct GrepTestSuite : public ::testing::Test, public window::EditorTestSuite, p
 			text.replace(pos, 2, std::to_wstring(count));
 		}
 		return text;
+	}
+
+	/*!
+		ファイル数の行の文言
+
+		@param[in]	id			STR_GREP_MATCH_FILES(検索)か STR_GREP_REPLACE_FILES(置換)
+		@param[in]	matched		一致した(置換した)ファイルの数
+		@param[in]	target		対象のファイルの数
+	*/
+	static std::wstring FileCountText(UINT id, int matched, int target)
+	{
+		return strprintf(LS(id), matched, target);
 	}
 };
 
