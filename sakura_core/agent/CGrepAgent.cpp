@@ -34,6 +34,7 @@
 #include "util/module.h"
 #include "util/string_ex2.h"
 #include "util/file.h"
+#include "util/file/FileHandle.hpp"
 #include "grep/GrepMessageFormat.h"
 #include "debug/CRunningTimer.h"
 #include "apiwrap/StdApi.h"
@@ -538,13 +539,13 @@ bool IsStdoutFile( std::wstring_view folder, std::wstring_view file, const SGrep
 static std::wstring GetRealFolderPath( const std::wstring& strFolder )
 {
 	// 末尾に \ を付ける(C: だけだと、C ドライブのカレントフォルダーになるため)
-	HANDLE hFolder = ::CreateFileW( ( strFolder + L"\\" ).c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr );
-	if( INVALID_HANDLE_VALUE == hFolder ){
+	try{
+		const auto hFolder = cxx::FileHandle::CreateFileW( strFolder + L"\\", FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr );
+		return GetFinalPath( hFolder.get(), FILE_NAME_NORMALIZED | VOLUME_NAME_NT );
+	}catch( const std::system_error& ){
+		// 開けない(先のフォルダーが無い、アクセス拒否、パスが長すぎるなど)
 		return {};
 	}
-	using FolderHandleHolder = cxx::ResourceHolder<&::CloseHandle>;
-	const FolderHandleHolder folderHolder{ hFolder };
-	return GetFinalPath( hFolder, FILE_NAME_NORMALIZED | VOLUME_NAME_NT );
 }
 
 /*!

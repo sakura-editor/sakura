@@ -95,18 +95,21 @@ private:
 
 		一致するものが無いだけのときと、キーの側の理由(使えない文字がある、キーのフォルダー部分のフォルダーが無い)のときは、覚えない。
 
-		@param[in]	strPath		列挙したパス(フォルダーとキーをつないだもの)
+		@param[in]	svPath		列挙したパス(フォルダーとキーをつないだもの)
 		@param[in]	dwError		FindFirstFile()・FindNextFile() のエラーコード
 		@param[in]	bKeyFolder	フォルダー部分のあるキー(sub\*.h など)で、列挙を始められなかったか
 	*/
-	void AddError( const std::wstring& strPath, DWORD dwError, bool bKeyFolder )
+	void AddError( std::wstring_view svPath, DWORD dwError, bool bKeyFolder )
 	{
-		const bool bNoMatch = ERROR_FILE_NOT_FOUND == dwError || ERROR_NO_MORE_FILES == dwError || ERROR_INVALID_NAME == dwError;
-		const bool bNoKeyFolder = bKeyFolder && ( ERROR_PATH_NOT_FOUND == dwError || ERROR_DIRECTORY == dwError );
-		if( bNoMatch || bNoKeyFolder ){
+		// 一致するものが無いだけか、キーに使えない文字がある
+		if( ERROR_FILE_NOT_FOUND == dwError || ERROR_NO_MORE_FILES == dwError || ERROR_INVALID_NAME == dwError ){
 			return;
 		}
-		m_errors.emplace_back( strPath.substr( 0, strPath.find_last_of( L"\\/" ) ), dwError );
+		// キーのフォルダー部分のフォルダーが無い
+		if( bKeyFolder && ( ERROR_PATH_NOT_FOUND == dwError || ERROR_DIRECTORY == dwError ) ){
+			return;
+		}
+		m_errors.emplace_back( std::wstring( svPath.substr( 0, svPath.find_last_of( L"\\/" ) ) ), dwError );
 	}
 
 public:
