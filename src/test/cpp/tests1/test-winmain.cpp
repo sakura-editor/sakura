@@ -7,6 +7,7 @@
 #include "pch.h"
 #include "_main/CProcessFactory.h"
 
+#include "_main/CCommandLine.h"
 #include "_main/CControlProcess.h"
 
 #include <atomic>
@@ -468,6 +469,32 @@ TEST_P(WinMainTest, runWithNoWin)
 
 	// コントロールプロセスが終了すると、INIファイルが作成される
 	ASSERT_THAT(fexist(iniPath), IsTrue());
+}
+
+/*!
+ * @brief プロファイル名を省略してコントロールプロセスを起動するテスト
+ *
+ * プロセスのプロファイル名で起動し、初期化が終わるのを待ってから戻る。
+ */
+TEST_P(WinMainTest, runWithNoWinWithoutProfileName)
+{
+	// テスト用プロファイル名
+	const auto profileName(GetParam());
+
+	// プロセスのプロファイル名を設定する
+	CCommandLine cCommandLine;
+	cCommandLine.SetProfileName(profileName);
+
+	// コントロールプロセスを起動する（初期化完了を受け取れないと、タイムアウトの例外になる）
+	EXPECT_NO_THROW(cxx::ProcessHolder::CreateControlProcess());
+
+	// 初期化が終わっているので、トレイウインドウがある
+	std::wstring trayWndClassName{ GSTR_CEDITAPP };
+	trayWndClassName += profileName;
+	EXPECT_THAT(cxx::FindWindowW(trayWndClassName, trayWndClassName), NotNull());
+
+	// コントロールプロセスに終了指示を出して終了を待つ
+	testing::TerminateControlProcess(profileName);
 }
 
 /*!
