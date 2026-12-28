@@ -78,7 +78,7 @@ void SetGrepResult(
 	}
 	/* WZ風 */
 	else if( 2 == gi.nGrepOutputStyle ){
-		::auto_sprintf( strWork, L"・(%6I64d,%-5d): ", nLine, nColumn );
+		::auto_sprintf_s( strWork, L"・(%6I64d,%-5d): ", nLine, nColumn );
 		cmemBuf.AppendString( strWork );
 		nMaxOutStr = 2500; // 2003.06.10 Moca 最大長変更
 	}

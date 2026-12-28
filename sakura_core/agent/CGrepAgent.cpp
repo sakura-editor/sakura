@@ -874,7 +874,20 @@ enum class EGrepHwndTarget {
 	Valid,		//!< :HWND: の指定で、対象のウィンドウがある
 };
 
-EGrepHwndTarget GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWindowName, WCHAR* pszWindowPath, const WCHAR* pszFile)
+/*!
+	@brief Grep の対象ファイルの指定が編集中のテキスト(:HWND:)なら、対象のウィンドウと、結果に出す名前・フォルダーを取る
+
+	@param[out]	hWndTarget	対象のウィンドウ
+	@param[out]	pmemTitle	見出しの検索対象に出す文字列(「Window:[名前]」)。要らなければ nullptr
+	@param[out]	windowName	結果に出すファイル名。パスが空のウィンドウ(無題・Grep の結果など)では「:HWND:[ハンドル]名前」。
+							入りきらないときは後ろを切る(先頭のハンドルは残るので、タグジャンプはできる)
+	@param[out]	windowPath	結果に出すフォルダー。パスが空のウィンドウでは空
+	@param[in]	pszFile		Grep の対象ファイルの指定
+
+	@note windowName と windowPath を _MAX_PATH に固定するのは、SplitPath_FolderAndFile() が出力先の大きさを確かめないため。
+	      これより小さい配列を渡すと、コンパイルエラーになる
+*/
+EGrepHwndTarget GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, std::span<WCHAR, _MAX_PATH> windowName, std::span<WCHAR, _MAX_PATH> windowPath, const WCHAR* pszFile)
 {
 	hWndTarget = nullptr;	//out引数をクリアする
 
@@ -908,18 +921,18 @@ EGrepHwndTarget GetHwndTitle(HWND& hWndTarget, CNativeW* pmemTitle, WCHAR* pszWi
 		}
 		CFileNameManager::getInstance()->GetMenuFullLabel_WinListNoEscape(szTitle, int(std::size(szTitle)), editInfo, node->m_nId, -1, nullptr );
 #ifdef _WIN64
-		auto_sprintf(pszWindowName, L":HWND:[%016I64x]%s", hWndTarget, pszTagName);
+		auto_sprintf_s(windowName, L":HWND:[%016I64x]%s", hWndTarget, pszTagName);
 #else
-		auto_sprintf(pszWindowName, L":HWND:[%08x]%s", hWndTarget, pszTagName);
+		auto_sprintf_s(windowName, L":HWND:[%08x]%s", hWndTarget, pszTagName);
 #endif
 		if( pmemTitle ){
 			pmemTitle->AppendString(szTitle);
 		}
-		pszWindowPath[0] = L'\0';
+		windowPath[0] = L'\0';
 	}else{
-		SplitPath_FolderAndFile(editInfo->m_szPath, pszWindowPath, pszWindowName);
+		SplitPath_FolderAndFile(editInfo->m_szPath, windowPath.data(), windowName.data());
 		if( pmemTitle ){
-			pmemTitle->AppendString(pszWindowName);
+			pmemTitle->AppendString(windowName.data());
 		}
 	}
 	if( pmemTitle ){
@@ -1418,9 +1431,6 @@ DWORD CGrepAgent::DoGrep(
 		}
 		if( 0 < cmemMessage.GetStringLength() ){
 			AppendResult( *pcOutput, cmemMessage );
-			pcViewDst->GetCommander().Command_GOFILEEND( false );
-			if( !CEditWnd::getInstance()->UpdateTextWrap() )
-				CEditWnd::getInstance()->RedrawAllViews( pcViewDst );
 			cmemMessage.Clear();
 		}
 		// 件数は DoGrepFile() が nHitCount に足している。中断しても(nGrepTreeResult が -1 でも)、見つけた数を返す
@@ -1449,15 +1459,15 @@ DWORD CGrepAgent::DoGrep(
 	if( sGrepOption.bGrepHeader ){
 		WCHAR szBuffer[128];
 		if( gi.bGrepReplace ){
-			auto_sprintf( szBuffer, LS(STR_GREP_REPLACE_COUNT), nHitCount );
+			auto_sprintf_s( szBuffer, LS(STR_GREP_REPLACE_COUNT), nHitCount );
 		}else{
-			auto_sprintf( szBuffer, LS( STR_GREP_MATCH_COUNT ), nHitCount );
+			auto_sprintf_s( szBuffer, LS( STR_GREP_MATCH_COUNT ), nHitCount );
 		}
 		CNativeW cmemOutput;
 		cmemOutput.SetString( szBuffer );
 		AppendResult( *pcOutput, cmemOutput );
 #if defined(_DEBUG) && defined(TIME_MEASURE)
-		auto_sprintf( szBuffer, LS(STR_GREP_TIMER), cRunningTimer.Read() );
+		auto_sprintf_s( szBuffer, LS(STR_GREP_TIMER), cRunningTimer.Read() );
 		cmemOutput.SetString( szBuffer );
 		AppendResult( *pcOutput, cmemOutput );
 #endif
@@ -2104,20 +2114,19 @@ int CGrepAgent::DoGrepFile(
 			X / O  :                  (D)Folder(Abs) -> (G)RelPath(File)
 			X / X  : (H)FullPath
 */
-			auto pszWork = std::make_unique<wchar_t[]>(wcslen(pszFullPath) + wcslen(pszCodeName) + 10);
-			wchar_t* szWork0 = &pszWork[0];
+			// 表示するパスはフルパスより長くならない。10 は、書式の記号・改行・終端の分(多くて 6 文字)より大きい
+			std::vector<wchar_t> vWork( std::wstring_view( pszFullPath ).size() + std::wstring_view( pszCodeName ).size() + 10 );
 			if( sGrepOption.bGrepOutputBaseFolder || sGrepOption.bGrepSeparateFolder ){
 				// (A), (B) ベースフォルダー名、(C), (D) フォルダー名
 				AppendFolderHeadings( cmemMessage, sGrepOption, pszBaseFolder, pszFolder, heading.bBaseFolder, heading.bFolderName );
-				auto_sprintf( szWork0,
+				auto_sprintf_s( vWork,
 					(sGrepOption.bGrepSeparateFolder ? pszFormatFilePath // (E)
 						: pszFormatFilePath2),	// (F), (G)
 					pszDispFilePath, pszCodeName );
-				cmemMessage.AppendString( szWork0 );
 			}else{
-				auto_sprintf( szWork0, pszFormatFullPath, pszFullPath, pszCodeName );	// (H)
-				cmemMessage.AppendString( szWork0 );
+				auto_sprintf_s( vWork, pszFormatFullPath, pszFullPath, pszCodeName );	// (H)
 			}
+			cmemMessage.AppendString( vWork.data() );
 		}
 		++(*pnHitCount);
 		pProgress->SetHitCount( *pnHitCount );
