@@ -19,12 +19,12 @@
 
 #include "basis/GrepInfo.h"	//GrepInfo
 #include "mem/CNativeW.h"	//CNativeW
-#include "util/string_ex.h"	//auto_sprintf
+#include "util/string_ex.h"	//auto_sprintf_s
 #include "util/string_ex2.h"	//int2dec
 
 /*!	@brief マッチした行番号と桁番号をGrep結果に出力する為に文字列化
 
-	auto_sprintf 関数を 書式文字列 "(%I64d,%d)" で実行するのと同等の処理結果を生成
+	auto_sprintf_s 関数を 書式文字列 "(%I64d,%d)" で実行するのと同等の処理結果を生成
 	高速化の為に自前実装に置き換え
 
 	@param[out]	strWork		出力先。必要な長さは static_assert で検証する
@@ -34,7 +34,7 @@
 
 	@note 出力先を配列参照で受け取るのは、テンプレート引数で長さを取得して
 	      static_assert に使うため。ポインタで受けると長さ検証ができない。
-	@note Debug 版では auto_sprintf の結果と一致することを assert で確認する。
+	@note Debug 版では auto_sprintf_s の結果と一致することを assert で確認する。
 */
 template <size_t nCapacity>
 inline
@@ -65,7 +65,7 @@ wchar_t* lineColumnToString(
 #ifdef _DEBUG
 	// Debug 版に限って両方実行して、両者が一致することを確認
 	wchar_t strWork2[requiredMinimumCapacity];
-	::auto_sprintf( strWork2, L"(%I64d,%d)", nLine, nColumn );
+	::auto_sprintf_s( strWork2, L"(%I64d,%d)", nLine, nColumn );
 	assert(wcscmp(strWork, strWork2) == 0);
 #endif
 	return strWork;
