@@ -75,7 +75,6 @@ public:
 	LPCWSTR GetMacro() const noexcept { return m_cmMacro.GetStringPtr(); }
 	LPCWSTR GetMacroType() const noexcept { return m_cmMacroType.GetStringPtr(); }
 	LPCWSTR GetProfileName() const noexcept { return m_ProfileName.c_str(); }
-	auto& GetProfileNameRef() noexcept { return m_ProfileName; }
 	bool IsSetProfile() const noexcept { return m_bSetProfile; }
 	void	SetProfileName(std::wstring_view newProfileName);
 	bool IsProfileMgr() const noexcept { return m_bProfileMgr; }

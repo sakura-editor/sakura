@@ -122,10 +122,14 @@ bool CProcessFactory::ProfileSelect(
 	{
 		// プロファイルマネージャを表示して選択させる
 		CDlgProfileMgr dlgProf;
+		SProfileName profileName{};
 		if (HWND hWndParent = nullptr;
-			!dlgProf.DoModal(hWndParent, pCommandLine->GetProfileNameRef())) {
+			!dlgProf.DoModal(hWndParent, profileName)) {
 			return false; // プロファイルマネージャで「閉じる」を選んだ。プロセス終了
 		}
+
+		// 選ばれたプロファイルが、コマンドラインで指定されたものとして動作する
+		pCommandLine->SetProfileName(profileName.c_str());
 	}
 	return true;
 }
