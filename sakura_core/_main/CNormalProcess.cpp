@@ -91,7 +91,7 @@ bool CNormalProcess::InitializeProcess(
 	// エディタ初期化中ミューテックスを用意する（エディタの初期化は排他制御する）
 	std::wstring strMutexInitName = GSTR_MUTEX_SAKURA_INIT;
 	strMutexInitName += GetProfileName();
-	CMutex hMutex{ strMutexInitName, nullptr, true };
+	CMutex hMutex{ strMutexInitName };
 
 	// エディタ初期化中ミューテックス
 	try
