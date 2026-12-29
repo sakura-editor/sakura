@@ -242,7 +242,26 @@ TEST_F(GrepCommandLineTest, NoHeader)
 	const auto text = GetDocumentText();
 	EXPECT_THAT(Contains(text, LS(STR_GREP_EXCLUDE_FILE)), IsFalse());
 	EXPECT_THAT(Contains(text, MatchCountText(3)), IsFalse());
+	EXPECT_THAT(Contains(text, FileCountText(STR_GREP_MATCH_FILES, 1, 2)), IsFalse());
+	EXPECT_THAT(Contains(text, ResourcePrefix(STR_GREP_TIMER)), IsFalse());
 	EXPECT_THAT(Contains(text, L"a.txt"), IsTrue());
+}
+
+//! 件数の行の次に、一致したファイルと対象のファイルの数(検索キーが空なら出さない)、最後に処理時間を出す
+TEST_F(GrepCommandLineTest, FileCountAndTimeAfterMatchCount)
+{
+	AddBasicFiles();
+	Grep(L"HIT", L"*.txt", L"XS");
+	auto text = GetDocumentText();
+	EXPECT_THAT(LineContaining(text, ResourcePrefix(STR_GREP_TIMER)), ::testing::Not(IsEmpty()));
+	EXPECT_THAT(text, ::testing::EndsWith(LineContaining(text, ResourcePrefix(STR_GREP_TIMER)) + L"\n"));
+	EXPECT_THAT(RemoveTimerLine(text), ::testing::EndsWith(MatchCountText(4) + FileCountText(STR_GREP_MATCH_FILES, 2, 3)));
+
+	ResetDocument();
+	Grep(L"", L"*.txt", L"XS");
+	text = GetDocumentText();
+	EXPECT_THAT(LineContaining(text, ResourcePrefix(STR_GREP_TIMER)), ::testing::Not(IsEmpty()));
+	EXPECT_THAT(RemoveTimerLine(text), ::testing::EndsWith(MatchCountText(3)));
 }
 
 //! U: 標準出力に出し、文書には出さない
@@ -2194,6 +2213,7 @@ TEST_F(GrepReplaceDetailTest, BackupIsNotReplaced)
 
 	ResetDocument();
 	EXPECT_THAT(Grep(L"HIT", L"*.*", L"XO", LR"(-GREPR="REP")"), Eq(0u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_REPLACE_FILES, 0, 1)), IsTrue());	// 対象は a.txt だけ
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"a.txt.skrold.skrold"), IsFalse());
@@ -2238,6 +2258,7 @@ TEST_F(GrepReplaceDetailTest, SameFolderTwiceReplacesOnce)
 	const auto path = folder.Path().native();
 	const auto args = std::format(LR"(-GREPMODE -GKEY="HIT" -GFILE="*.*" -GFOLDER="{}\;{}" -GOPT=XO -GREPR="HIT!")", path, path);
 	EXPECT_THAT(RunGrep(ParseGrepCommandLine(args)), Eq(1u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_REPLACE_FILES, 1, 1)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("HIT!\r\n"));
 	EXPECT_THAT(folder.ReadFile(L"a.txt.skrold"), Eq("HIT\r\n"));
 	EXPECT_THAT(folder.Exists(L"a.txt.skrold.skrold"), IsFalse());
@@ -2413,6 +2434,7 @@ TEST_F(GrepReplaceDetailTest, FailedReplaceIsNotCounted)
 	folder.AddFile(L"ro.txt", "HIT HIT\r\n", FILE_ATTRIBUTE_READONLY);
 	folder.AddFile(L"z.txt", "HIT\r\n");
 	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"X", LR"(-GREPR="REP")"), Eq(2u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_REPLACE_FILES, 2, 3)), IsTrue());
 	EXPECT_THAT(folder.ReadFile(L"a.txt"), Eq("REP\r\n"));
 	EXPECT_THAT(folder.ReadFile(L"ro.txt"), Eq("HIT HIT\r\n"));
 	EXPECT_THAT(folder.ReadFile(L"z.txt"), Eq("REP\r\n"));
@@ -2984,6 +3006,19 @@ TEST_F(GrepHwndTargetTest, ClosedWindowIsFileOpenError)
 	EXPECT_THAT(Contains(text, L"HWND handle error."), IsFalse());
 }
 
+//! 編集中のテキストは、1 ファイルと数える。一致しなければ、一致は 0 になる
+TEST_F(GrepHwndTargetTest, CountsWindowAsOneFile)
+{
+	FakeEditWindow window(DocPath(), { L"HIT a\r\n", L"HIT b\r\n" });
+	ASSERT_THAT(window.GetHwnd(), Ne(nullptr));
+
+	EXPECT_THAT(Grep(L"HIT", window.Target(), L"X"), Eq(2u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_MATCH_FILES, 1, 1)), IsTrue());
+	ResetDocument();
+	EXPECT_THAT(Grep(L"NONE", window.Target(), L"X"), Eq(0u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_MATCH_FILES, 0, 1)), IsTrue());
+}
+
 //! 置換(-GREPR)は、:HWND: では受け付けない(Grep 置換ダイアログと同じ)。検索せず、文書と同じ名前のファイルも書き換えない
 TEST_F(GrepHwndTargetTest, ReplaceIsRejected)
 {
@@ -3285,6 +3320,7 @@ TEST_F(GrepProgressTest, CancelInsideFile)
 	AddLinesFile(L"many.txt", 64);
 	FakeGrepProgress progress(3);
 	EXPECT_THAT(GrepWith(progress, L"HIT", L"many.txt", L"X"), Eq(31u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_MATCH_FILES, 1, 1)), IsTrue());
 	EXPECT_THAT(Contains(GetDocumentText(), LS(STR_GREP_SUSPENDED)), IsTrue());
 }
 
@@ -3304,6 +3340,7 @@ TEST_F(GrepProgressTest, CancelHwndTargetReturnsFoundCount)
 	const auto text = GetDocumentText();
 	EXPECT_THAT(Contains(text, LS(STR_GREP_SUSPENDED)), IsTrue());
 	EXPECT_THAT(Contains(text, MatchCountText(31)), IsTrue());
+	EXPECT_THAT(Contains(text, FileCountText(STR_GREP_MATCH_FILES, 1, 1)), IsTrue());
 	EXPECT_THAT(progress.checkCount, Eq(2));
 }
 
@@ -3476,6 +3513,7 @@ TEST_F(GrepProgressTest, CancelReplaceIsNotCounted)
 	folder.AddFile(L"r.txt", "HIT\r\nHIT\r\n");
 	FakeGrepProgress progress(4);
 	EXPECT_THAT(GrepWith(progress, L"HIT", L"r.txt", L"X", LR"(-GREPR="REP")"), Eq(0u));
+	EXPECT_THAT(Contains(GetDocumentText(), FileCountText(STR_GREP_REPLACE_FILES, 0, 1)), IsTrue());
 }
 
 //! ファイル名だけを返す(検索キーが空)ときは、ファイルごとにヒット数を表示する。最後はファイル名を消す
@@ -3655,7 +3693,20 @@ TEST_F(GrepOutputTargetTest, SameTextAsDocument)
 	FakeGrepOutput output;
 	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"XSP"))), Eq(3u));
 	EXPECT_THAT(Grep(L"HIT", L"*.txt", L"XSP"), Eq(3u));
-	EXPECT_THAT(output.Text(), StrEq(GetDocumentText()));
+	EXPECT_THAT(RemoveTimerLine(output.Text()), StrEq(RemoveTimerLine(GetDocumentText())));
+}
+
+//! 処理時間は、Grep を始めてから件数の行を足す前までの時間(出力先が、見出しと結果を足すたびに 100ms ずつ待つ)
+TEST_F(GrepOutputTargetTest, ShowsElapsedTime)
+{
+	AddBasicFiles();
+	FakeGrepOutput output;
+	output.appendDelay = std::chrono::milliseconds(100);
+	EXPECT_THAT(GrepTo(output, ParseGrepCommandLine(Args(L"HIT", L"*.txt", L"X"))), Eq(3u));
+	const auto prefix = ResourcePrefix(STR_GREP_TIMER);
+	const auto timerLine = LineContaining(output.Text(), prefix);
+	ASSERT_THAT(timerLine, StartsWith(prefix));
+	EXPECT_THAT(std::stoi(timerLine.substr(prefix.length())), Ge(100));
 }
 
 /*!
@@ -3696,7 +3747,7 @@ TEST_F(GrepOutputTargetTest, FlushesEarlyAfterLargeFile)
 	// 出力した後はヒット数の基準を戻すので、c3 と d4 はまとめて出力する
 	EXPECT_THAT(drawing.ChunkOf(L"c3.txt"), Eq(drawing.ChunkOf(L"d4.txt")));
 	// 出力される文字列は同じ
-	EXPECT_THAT(drawing.Text(), StrEq(notDrawing.Text()));
+	EXPECT_THAT(RemoveTimerLine(drawing.Text()), StrEq(RemoveTimerLine(notDrawing.Text())));
 }
 
 //! 中断したときの「中断しました」も出力先に足される
@@ -3941,7 +3992,7 @@ struct GrepParallelTest : public GrepOutputTargetTest {
 		@param[in]	key			検索キー
 		@param[in]	opt			-GOPT の値
 		@param[in]	extra		ほかの引数(-GCODE など)
-		@return 出力先に足された文字列
+		@return 出力先に足された文字列(処理時間の行は除く)
 	*/
 	std::wstring GrepText(size_t maxThreads, std::wstring_view key, std::wstring_view opt, std::wstring_view extra = L"") const
 	{
@@ -3951,7 +4002,7 @@ struct GrepParallelTest : public GrepOutputTargetTest {
 		FakeGrepOutput output;
 		GrepTo(output, ParseGrepCommandLine(Args(key, L"*.txt", opt, extra)), &progress);
 		agent.m_nMaxGrepThreads = oldMaxThreads;
-		return output.Text();
+		return RemoveTimerLine(output.Text());
 	}
 };
 
@@ -3961,6 +4012,15 @@ TEST_F(GrepParallelTest, SameAsSerial)
 	AddManyFiles();
 	for (const auto opt : { L"XS", L"XS1BD", L"XS2D", L"XS2B", L"XS3BD", L"XSF", L"XSN", L"XSP", L"XSL", L"XSRL" }) {
 		EXPECT_THAT(GrepText(4, L"HIT", opt), StrEq(GrepText(1, L"HIT", opt))) << opt;
+	}
+}
+
+//! 直列でも並列でも、一致したファイルと対象のファイルの数を数える(30 個のうち 22 個に HIT がある。サブフォルダーも同じ)
+TEST_F(GrepParallelTest, CountsFiles)
+{
+	AddManyFiles();
+	for (const size_t threads : { size_t{ 1 }, size_t{ 4 } }) {
+		EXPECT_THAT(Contains(GrepText(threads, L"HIT", L"XS"), FileCountText(STR_GREP_MATCH_FILES, 44, 60)), IsTrue()) << threads;
 	}
 }
 
@@ -4006,7 +4066,8 @@ TEST_F(GrepParallelTest, LargeFileOnMainThread)
 	agent.m_nMaxGrepThreads = oldMaxThreads;
 	const auto serialText = GrepText(1, L"HIT", L"XS");
 	agent.m_nMaxParallelFileSize = oldMaxFileSize;
-	EXPECT_THAT(output.Text(), StrEq(serialText));
+	EXPECT_THAT(RemoveTimerLine(output.Text()), StrEq(serialText));
+	EXPECT_THAT(Contains(serialText, FileCountText(STR_GREP_MATCH_FILES, 45, 61)), IsTrue());	// big.txt の分だけ増える
 	EXPECT_THAT(progress.hitCounts, ::testing::Contains(31));
 }
 

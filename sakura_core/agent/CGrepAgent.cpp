@@ -984,6 +984,7 @@ DWORD CGrepAgent::DoGrep(
 )
 {
 	MY_RUNNINGTIMER( cRunningTimer, L"CEditView::DoGrep" );
+	const auto startTime = std::chrono::steady_clock::now();	// 処理時間の行に使う
 
 	// 再入不可
 	if( this->m_bGrepRunning ){
@@ -1001,6 +1002,8 @@ DWORD CGrepAgent::DoGrep(
 	m_linkParents.clear();	// 中断・例外で抜けると、たどっていた分が残る
 
 	int			nHitCount = 0;
+	m_nTargetFiles = 0;
+	m_nMatchedFiles = 0;
 	//	Jun. 27, 2001 genta	正規表現ライブラリの差し替え
 	CBregexp	cRegexp;
 	CNativeW	cmemMessage;
@@ -1423,6 +1426,7 @@ DWORD CGrepAgent::DoGrep(
 			};
 			// 見出しを出力先に書けなかったら、検索しない(中断は DoGrepFile() の中で確かめる)
 			int nTreeRet = pcOutput->IsFailed() ? -1 : DoGrepFile( cond, &cRegexp, out, hwnd, path, optTargetLineCount );
+			CountGrepFile( nGrepTreeResult < nHitCount );
 			if( nTreeRet == -1 ){
 				nGrepTreeResult = -1;
 				break;
@@ -1465,12 +1469,13 @@ DWORD CGrepAgent::DoGrep(
 		}
 		CNativeW cmemOutput;
 		cmemOutput.SetString( szBuffer );
+		// 検索キーが空(ファイルの一覧)のときは、件数がファイルの数なので、ファイル数の行は出さない
+		if( 0 < gi.cmGrepKey.GetStringLength() ){
+			cmemOutput.AppendStringF( LS( gi.bGrepReplace ? STR_GREP_REPLACE_FILES : STR_GREP_MATCH_FILES ), m_nMatchedFiles, m_nTargetFiles );
+		}
+		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - startTime );
+		cmemOutput.AppendStringF( LS(STR_GREP_TIMER), int( elapsed.count() ) );
 		AppendResult( *pcOutput, cmemOutput );
-#if defined(_DEBUG) && defined(TIME_MEASURE)
-		auto_sprintf_s( szBuffer, LS(STR_GREP_TIMER), cRunningTimer.Read() );
-		cmemOutput.SetString( szBuffer );
-		AppendResult( *pcOutput, cmemOutput );
-#endif
 	}
 	pcViewDst->GetCaret().MoveCursor( CLayoutPoint(CLayoutInt(0), tmp_PosY_Layout), true );	//	カーソルをGrep直前の位置に戻す。
 
@@ -1645,6 +1650,7 @@ int CGrepAgent::DoGrepTargetFile(
 		}
 		const int nHitCountBefore = *out.pnHitCount;
 		const int nRet = DoGrepReplaceFile( cond, pRegexp, out, path );
+		CountGrepFile( 0 < nRet );	// 書き換えたときだけ、件数が増える
 		if( nRet <= 0 ){
 			// 書き換えなかったファイル(中断・失敗)の一致は、置換した数に入れない
 			*out.pnHitCount = nHitCountBefore;
@@ -1653,7 +1659,11 @@ int CGrepAgent::DoGrepTargetFile(
 		m_replacedFiles.insert( strNormalPath );
 		return nRet;
 	}
-	return DoGrepFile( cond, pRegexp, out, nullptr, path );
+	// 途中で中断すると戻り値は -1 になるので、一致したかは件数が増えたかで見る
+	const int nHitCountBefore = *out.pnHitCount;
+	const int nRet = DoGrepFile( cond, pRegexp, out, nullptr, path );
+	CountGrepFile( nHitCountBefore < *out.pnHitCount );
+	return nRet;
 }
 
 /*!
@@ -1774,6 +1784,7 @@ int CGrepAgent::DoGrepFilesParallel(
 		queue.workers.pop_front();
 
 		MergeGrepFileResult( out, cond.sGrepOption, folder.pszBasePath, folder.pszFolder, result );
+		CountGrepFile( 0 < result.nHitCount );
 		pProgress->SetHitCount( *out.pnHitCount );
 		AppendResultIfDue( out, cond.pszKey, target.nFileSize, nWork, nHitCountOld );
 		// ワーカーがやめたら(-1)、直列と同じく次のファイルに進まない(次の確認で抜ける)

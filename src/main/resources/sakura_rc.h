@@ -1863,13 +1863,15 @@
 #define STR_GREP_PASTE_LINECOPY         35066
 #define STR_GREP_REP_ERR_MODIFIED       35067
 #define STR_GREP_ERR_FOLDERREAD         35068
+#define STR_GREP_MATCH_FILES            35069
+#define STR_GREP_REPLACE_FILES          35070
 #define IDC_STATIC                      -1
 
 // Next default values for new objects
 // 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE        35069
+#define _APS_NEXT_RESOURCE_VALUE        35071
 #define _APS_NEXT_COMMAND_VALUE         101
 #define _APS_NEXT_CONTROL_VALUE         1743
 #define _APS_NEXT_SYMED_VALUE           10000

@@ -3521,6 +3521,7 @@ BEGIN
     STR_GREP_SHOW_MATCH_AREA "    (Matching Area only displayed)\r\n"
     STR_GREP_SUSPENDED      "suspended.\r\n"
     STR_GREP_MATCH_COUNT    "%d items were checked.\r\n"
+    STR_GREP_MATCH_FILES    "%d files matched / %d files searched\r\n"
     STR_GREP_RUNNINNG       "Grep Running.\n"
     STR_GREP_TIMER          "Processing time: %dms\r\n"
     STR_GREP_SHOW_FIRST_MATCH 
@@ -3541,6 +3542,7 @@ BEGIN
     STR_GREP_SHOW_FIRST_LINE 
                             "    (Matching line first position only displayed)\r\n"
     STR_GREP_REPLACE_COUNT  "%d items replaced.\r\n"
+    STR_GREP_REPLACE_FILES  "%d files replaced / %d files searched\r\n"
     STR_GREP_REP_ERR_DELETE "failed file delete."
     STR_GREP_REP_ERR_REPLACE "failed file replace."
     STR_GREP_REP_ERR_MODIFIED "not replaced: another window has unsaved changes."
