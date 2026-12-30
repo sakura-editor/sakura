@@ -62,7 +62,14 @@ public:
 		bool bResponse = true
 	);
 
-	void ParseOptionArg(int opt, std::wstring_view arg);
+	void ParseKanjiCodeFromFileName(
+		const std::filesystem::path& exeFileName
+	);
+
+	void ParseOptionArg(
+		int opt,
+		std::wstring_view arg
+	);
 
 	void SalvageUnquotedPath(
 		std::wstring_view& cmdline
@@ -97,7 +104,6 @@ public:
 	LPCWSTR GetDocType() const noexcept { return m_fi.m_szDocType; }
 	void	SetDocType(std::wstring_view newDocType);
 	ECodeType GetDocCode() const noexcept { return m_fi.m_nCharCode; }
-	void ParseKanjiCodeFromFileName( LPWSTR pszExeFileName, int cchExeFileName );
 
 // member valiables
 private:

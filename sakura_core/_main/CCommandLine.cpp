@@ -399,27 +399,22 @@ void CCommandLine::AddPath(
 /*!
  * 実行ファイル名に含まれる数値により文字コードを決定する．
  *
- * @param pszExeFileName 実行ファイル名
- * @param cchExeFileName 実行ファイル名の長さ
+ * @param[in] exeFileName 実行ファイル名
  */
-void CCommandLine::ParseKanjiCodeFromFileName(LPWSTR pszExeFileName, int cchExeFileName)
+void CCommandLine::ParseKanjiCodeFromFileName(
+	const std::filesystem::path& exeFileName
+)
 {
-	for (int i = cchExeFileName - 1; 0 <= i; i--) {
-		if (pszExeFileName[i] == L'.') {
-			pszExeFileName[i] = L'\0';
-			int k = i - 1;
-			for (; 0 < k && WCODE::Is09(pszExeFileName[k]); k--) {}
-			if (k < 0 || !WCODE::Is09(pszExeFileName[k])) {
-				k++;
-			}
-			if (WCODE::Is09(pszExeFileName[k])) {
-				ECodeType n = (ECodeType)_wtoi(&pszExeFileName[k]);
-				if (IsValidCodeOrCPType(n)) {
-					m_fi.m_nCharCode = n;
-				}
-			}
-			break;
-		}
+	const auto fileName = exeFileName.stem().native();
+
+	const auto p0 = fileName.find_last_not_of(L"0123456789");
+	if (std::wstring::npos == p0) return;
+
+	const auto numeric = fileName.substr(p0 + 1);
+	if (const auto nCharCode = ECodeType(std::stoi(numeric));
+		IsValidCodeOrCPType(nCharCode))
+	{
+		m_fi.m_nCharCode = nCharCode;
 	}
 }
 
@@ -445,8 +440,10 @@ void CCommandLine::ParseCommandLine(
 {
 	MY_RUNNINGTIMER( cRunningTimer, L"CCommandLine::Parse" );
 
+	// 先頭にあるパスを拾う
 	SalvageUnquotedPath(cmdline);
 
+	// 残りのコマンドラインを引数に分割し、各個処理する
 	for (const auto& token : SplitLegacyCommandLine(cmdline))
 	{
 		DEBUG_TRACE( L"OPT=[%s]\n", token.data() );
@@ -482,7 +479,7 @@ void CCommandLine::ParseCommandLine(
 		if (!m_ParseOptDisabled &&
 			work.starts_with(L'-'))
 		{
-			// 先頭の '-' を除去して解析をカンタンにする
+			// 先頭の '-' を除去して処理する
 			work.remove_prefix(1);
 
 			std::wstring_view arg{};
@@ -594,7 +591,10 @@ void CCommandLine::SalvageUnquotedPath(
  * @param[in] opt オプション番号
  * @param[in] arg オプションの引数
  */
-void CCommandLine::ParseOptionArg(int opt, std::wstring_view arg)
+void CCommandLine::ParseOptionArg(
+	int opt,
+	std::wstring_view arg
+)
 {
 	using enum _CommandLineOptions;
 

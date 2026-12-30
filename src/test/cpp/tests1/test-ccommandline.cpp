@@ -444,9 +444,7 @@ TEST(CCommandLine, ParseDocCode)
 	EXPECT_EQ(CODE_UTF8, cCommandLine.GetDocCode());
 
 	// 実行ファイル名に1(=JIS)を含む場合の例
-	wchar_t szExeFileName[MAX_PATH] = L"sakura1.exe";
-	const int cchExeFileName = ::wcsnlen(szExeFileName, int(std::size(szExeFileName)));
-	cCommandLine.ParseKanjiCodeFromFileName(szExeFileName, cchExeFileName);
+	cCommandLine.ParseKanjiCodeFromFileName(L"sakura1.exe");
 	cCommandLine.ParseCommandLine(L"", false);
 	EXPECT_EQ(CODE_JIS, cCommandLine.GetDocCode());
 
