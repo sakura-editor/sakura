@@ -76,6 +76,7 @@ public:
 	const DataType* GetItem( int nIndex ) const;
 	DataType* GetItem( int nIndex ){ return const_cast<DataType*>(static_cast<const Me*>(this)->GetItem(nIndex)); }
 	int FindItem( ReceiveType pItemData ) const;
+
 	bool MoveItem( int nSrcIndex, int nDstIndex );	//アイテムを移動
 
 	//オーバーライド用インターフェース
@@ -114,6 +115,18 @@ public:
 			*dst = src;
 		}
 		return true;
+	}
+
+	const WCHAR* GetItemText(int nIndex) const override
+	{
+		if constexpr (std::convertible_to<const DataType&, const WCHAR*>) {
+			// インデックスが範囲外でも0なら空を返す
+			if (GetItemCount() <= nIndex && 0 == nIndex) return L"";
+			return *GetItem(nIndex);
+		}
+		else {
+			return nullptr;
+		}
 	}
 
 	virtual bool TextToDataType(
