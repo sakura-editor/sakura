@@ -156,6 +156,7 @@ public:
 				m_bFailed = !::WriteFile(out, cmemOut.GetRawPtr(), dwLength, &dwWrite, nullptr) || dwWrite != dwLength;
 			}
 		}else{
+			m_pcEditView->CancelMouseSelect();	// マウスによる範囲選択中は足せない
 			m_pcEditView->GetCommander().Command_ADDTAIL( cmem.GetStringPtr(), cmem.GetStringLength() );
 			m_pcEditView->GetCommander().Command_GOFILEEND( false );
 			if( !CEditWnd::getInstance()->UpdateTextWrap() ){	// 折り返し方法関連の更新

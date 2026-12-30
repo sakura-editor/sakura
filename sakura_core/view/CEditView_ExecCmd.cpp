@@ -636,6 +636,7 @@ finish:
 void COutputAdapterDefault::OutputBuf(const WCHAR* pBuf, int size)
 {
 	if( m_bWindow ){
+		m_view->CancelMouseSelect();	// マウスによる範囲選択中は足せない
 		m_pCommander->Command_INSTEXT( false, pBuf, CLogicInt(size), true);
 	}else{
 		m_pCShareData->TraceOutString( pBuf , size );

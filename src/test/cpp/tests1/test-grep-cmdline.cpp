@@ -3289,6 +3289,40 @@ struct GrepProgressTest : public GrepCommandLineTest {
 	}
 };
 
+//! 中断の確認のたびに、結果の画面で左ボタンが押されたことにする(中断はしない)
+class MouseSelectProgress : public FakeGrepProgress {
+public:
+	explicit MouseSelectProgress(CViewSelect& selectionInfo)
+		: m_selectionInfo(selectionInfo)
+	{
+	}
+
+	bool IsCancelRequested() override
+	{
+		m_selectionInfo.SelectBeginNazo();
+		return FakeGrepProgress::IsCancelRequested();
+	}
+
+private:
+	CViewSelect& m_selectionInfo;
+};
+
+//! 結果の画面で左ボタンが押されていても、選択をやめて結果を最後まで足す
+TEST_F(GrepProgressTest, MouseSelectingKeepsResults)
+{
+	folder.AddFile(L"a.txt", "HIT\r\n");
+	folder.AddFile(L"b.txt", "HIT\r\n");
+	auto& selectionInfo = pcEditWnd->GetActiveView().GetSelectionInfo();
+	MouseSelectProgress progress(selectionInfo);
+	EXPECT_THAT(GrepWith(progress, L"HIT", L"*.txt", L"X"), Eq(2u));
+	EXPECT_THAT(progress.checkCount, ::testing::Gt(0));	// 前提
+	EXPECT_THAT(selectionInfo.IsMouseSelecting(), IsFalse());
+	const auto text = GetDocumentText();
+	EXPECT_THAT(Contains(text, L"a.txt"), IsTrue());
+	EXPECT_THAT(Contains(text, L"b.txt"), IsTrue());
+	EXPECT_THAT(Contains(text, MatchCountText(2)), IsTrue());
+}
+
 //! 最初のファイルの前に中断すると、どのファイルも探さず「中断しました」を出す
 TEST_F(GrepProgressTest, CancelBeforeFirstFile)
 {

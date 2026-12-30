@@ -2093,6 +2093,7 @@ LRESULT CEditWnd::DispatchEvent(
 		{
 			EDIT_CHAR* pWork = m_pShareData->m_sWorkBuffer.GetWorkBuffer<EDIT_CHAR>();
 			size_t addSize = t_min((size_t)wParam, m_pShareData->m_sWorkBuffer.GetWorkBufferCount<EDIT_CHAR>() );
+			GetActiveView().CancelMouseSelect();	// マウスによる範囲選択中は F_ADDTAIL_W が利用できず、出力が捨てられる
 			GetActiveView().GetCommander().HandleCommand( F_ADDTAIL_W, true, (LPARAM)pWork, (LPARAM)addSize, 0, 0 );
 			GetActiveView().GetCommander().HandleCommand( F_GOFILEEND, true, 0, 0, 0, 0 );
 		}

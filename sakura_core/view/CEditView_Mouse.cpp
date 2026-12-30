@@ -1508,6 +1508,25 @@ void CEditView::OnLBUTTONUP( [[maybe_unused]] WPARAM fwKeys, [[maybe_unused]] in
 	return;
 }
 
+/*!
+	@brief マウスによる範囲選択を途中でやめる
+
+	Grep や外部コマンドの出力は、左ボタンが押されている間にも届く。
+	マウスによる範囲選択中はテキストを足せないので、出力を足す前に呼ぶ。
+	選択範囲も消す(残すと、選択した文字列が出力で置き換わる)。
+	マウスで選択中でなければ何もしない。
+*/
+void CEditView::CancelMouseSelect()
+{
+	if( !GetSelectionInfo().IsMouseSelecting() ){
+		return;
+	}
+	OnLBUTTONUP( 0, 0, 0 );	// ここで左ボタンアップしたことにする
+	if( GetSelectionInfo().IsTextSelected() ){
+		GetSelectionInfo().DisableSelectArea( true );
+	}
+}
+
 /* ShellExecuteを呼び出すプロシージャ */
 static unsigned __stdcall ShellExecuteProc( LPVOID lpParameter )
 {
