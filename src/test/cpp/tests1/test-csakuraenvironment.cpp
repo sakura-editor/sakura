@@ -458,7 +458,6 @@ struct CRecentPathTest final : public CRecentImp<CPathString, LPCWSTR> {
 	using CRecentImp::TextToDataType;
 
 	const WCHAR* GetItemText(int) const override { return L""; }
-	bool DataToReceiveType(LPCWSTR*, const CPathString*) const override { return false; }
 };
 
 //! 編集情報を保存する履歴項目をテストするためのダミークラス
@@ -466,7 +465,6 @@ struct CRecentEditInfoTest final : public CRecentImp<EditInfo> {
 	using CRecentImp::TextToDataType;
 
 	const WCHAR* GetItemText(int) const override { return L""; }
-	bool DataToReceiveType(const EditInfo**, const EditInfo*) const override { return false; }
 };
 
 TEST(CRecentImp, TextToDataType001)
@@ -495,6 +493,12 @@ TEST(CRecentImp, TextToDataType002)
 
 	// 固定値 0 を返す（必要あればオーバーライドして実装する仕様）
 	EXPECT_THAT(recent.CompareItem(&ei1, &ei2), Eq(0));
+
+	const EditInfo* p1 = &ei1;
+	const EditInfo* p2 = &ei2;
+	EXPECT_THAT(p1, Ne(p2));
+	recent.DataToReceiveType(&p1, p2);
+	EXPECT_THAT(p1, Eq(p2));
 
 	// 固定値 false を返す
 	EXPECT_FALSE(recent.TextToDataType(nullptr, L"text"));
