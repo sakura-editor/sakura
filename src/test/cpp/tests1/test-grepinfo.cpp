@@ -209,7 +209,7 @@ TEST(GrepInfo, Normalized_KeepsOtherMembers)
 	gi.bGrepHeader = false;
 	gi.nGrepCharSet = CODE_EUC;
 	gi.nGrepOutputLineType = 1;
-	gi.nGrepOutputStyle = 3;
+	gi.nGrepOutputStyle = 2;
 	gi.bGrepOutputFileOnly = true;
 	gi.bGrepOutputBaseFolder = true;
 	gi.bGrepSeparateFolder = true;
@@ -224,7 +224,7 @@ TEST(GrepInfo, Normalized_KeepsOtherMembers)
 	EXPECT_THAT(normalized.bGrepHeader, IsFalse());
 	EXPECT_THAT(normalized.nGrepCharSet, Eq(CODE_EUC));
 	EXPECT_THAT(normalized.nGrepOutputLineType, Eq(1));
-	EXPECT_THAT(normalized.nGrepOutputStyle, Eq(3));
+	EXPECT_THAT(normalized.nGrepOutputStyle, Eq(2));
 	EXPECT_THAT(normalized.bGrepOutputFileOnly, IsTrue());
 	EXPECT_THAT(normalized.bGrepOutputBaseFolder, IsTrue());
 	EXPECT_THAT(normalized.bGrepSeparateFolder, IsTrue());
@@ -278,6 +278,26 @@ TEST(GrepInfo, Normalized_KeepsNoHitLineWhenNotReplace)
 
 	EXPECT_THAT(normalized.bGrepReplace, IsFalse());
 	EXPECT_THAT(normalized.nGrepOutputLineType, Eq(2));
+}
+
+/*!
+ * @brief GrepInfo::Normalized() のテスト
+ *  結果出力形式が「結果のみ」のときだけ、ベースフォルダー表示・フォルダー毎に表示が外れること
+ */
+TEST(GrepInfo, Normalized_ResultOnlyDisablesFolderHeadings)
+{
+	for (const int style : { 1, 2, 3 }) {
+		GrepInfo gi;
+		gi.nGrepOutputStyle = style;
+		gi.bGrepOutputBaseFolder = true;
+		gi.bGrepSeparateFolder = true;
+
+		const GrepInfo normalized = gi.Normalized();
+
+		EXPECT_THAT(normalized.nGrepOutputStyle, Eq(style));
+		EXPECT_THAT(normalized.bGrepOutputBaseFolder, Eq(style != 3)) << style;
+		EXPECT_THAT(normalized.bGrepSeparateFolder, Eq(style != 3)) << style;
+	}
 }
 
 /*!
