@@ -44,7 +44,7 @@ std::wstring GetLocalPath(const std::wstring_view& filename)
 
 	LPWSTR pszResolvedPath = pathBuf.get();
 	::wcscpy_s(pszResolvedPath, cchBufSize, filename.data());
-	CSakuraEnvironment::ResolvePath(pszResolvedPath);
+	CSakuraEnvironment::ResolvePath(std::span{ pszResolvedPath, cchBufSize });
 	return pszResolvedPath;
 }
 

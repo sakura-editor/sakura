@@ -2,12 +2,13 @@
 /*
 	Copyright (C) 2008, kobake, ryoji
 	Copyright (C) 2012, Uchi
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
 */
 #include "StdAfx.h"
-#include "CSakuraEnvironment.h"
+#include "env/CSakuraEnvironment.h"
+
 #include "env/CShareData.h"
 #include "env/DLLSHAREDATA.h"
 #include "env/CFormatManager.h"
@@ -751,27 +752,40 @@ std::wstring CSakuraEnvironment::GetDlgInitialDir(bool bControlProcess)
 	}
 }
 
-void CSakuraEnvironment::ResolvePath(WCHAR* pszPath)
+bool CSakuraEnvironment::ResolvePath(
+	std::span<WCHAR> path
+)
 {
 	// pszPath -> pSrc
-	WCHAR* pSrc = pszPath;
+	std::wstring src = std::data(path);
 
 	// ショートカット(.lnk)の解決: pSrc -> szBuf -> pSrc
-	WCHAR szBuf[_MAX_PATH];
-	if( ResolveShortcutLink( nullptr, pSrc, szBuf ) ){
-		pSrc = szBuf;
+	if (SFilePath szBuf{};
+		!src.empty() &&
+		ResolveShortcutLink(nullptr, std::data(src), szBuf))	//この関数は _MAX_PATH超 に非対応
+	{
+		src = szBuf;
 	}
 
 	// ロングファイル名を取得する: pSrc -> szBuf2 -> pSrc
-	WCHAR szBuf2[_MAX_PATH];
-	if( ::GetLongFileName( pSrc, szBuf2 ) ){
-		pSrc = szBuf2;
+	if (SFilePath szBuf2{};
+		!src.empty() &&
+		::GetLongFileName(std::data(src), szBuf2))
+	{
+		src = szBuf2;
 	}
 
+	bool bRet = false;
+
 	// pSrc -> pszPath
-	if(pSrc != pszPath){
-		wcscpy_s(pszPath, _MAX_PATH, pSrc);
+	if (!src.empty() &&
+		src != std::data(path) &&
+		STRUNCATE != wcscpy_s(path, src))
+	{
+		bRet = true;
 	}
+
+	return bRet;
 }
 
 // -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
