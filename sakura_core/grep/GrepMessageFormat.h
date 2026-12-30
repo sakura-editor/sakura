@@ -118,8 +118,8 @@ void SetGrepResult(
 	@param[in,out]	bOutputBaseFolder	ベースフォルダー名を出力済みか(出したら true にする)
 	@param[in,out]	bOutputFolderName	フォルダー名を出力済みか(出したら true にする)
 
-	@note 出力形式3(結果のみ)でも出す。一致した行の前の見出し(OutputPathInfo())は出力形式3では出さず、
-	      検索キーが空のときのファイル名の一覧では出す。
+	@note 出力形式3(結果のみ)では、GrepInfo::Normalized() がベースフォルダー表示・フォルダー毎に表示を外すので、
+	      何も出さない(検索キーが空のときのファイル名の一覧でも同じ)。
 */
 void AppendFolderHeadings(
 	CNativeW&			cmemMessage,

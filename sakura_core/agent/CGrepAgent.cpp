@@ -2113,10 +2113,8 @@ int CGrepAgent::DoGrepFile(
 				pszFormatFilePath   = L"◆\"%s\"%s\r\n";
 				pszFormatFilePath2  = L"■\"%s\"%s\r\n";
 			}else if( 3 == sGrepOption.nGrepOutputStyle ){
-				// 結果のみ
+				// 結果のみ(GrepInfo::Normalized() が Base/Sep を外すので、いつも (H))
 				pszFormatFullPath   = L"%s%s\r\n";
-				pszFormatFilePath   = L"%s\r\n";
-				pszFormatFilePath2  = L"%s\r\n";
 			}
 /*
 			Base/Sep

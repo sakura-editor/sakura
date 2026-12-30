@@ -598,11 +598,11 @@ TEST_F(CGrepResultWriterTest, ResultOnlyStyleNoHeading)
 
 /*!
  * @brief AppendFolderHeadings のテスト
- *  フォルダー毎に表示しないとき、ベースフォルダー名の印は出力形式2(WZ風)だけ「◎」、ほかは「■」。出力形式3でも出す
+ *  フォルダー毎に表示しないとき、ベースフォルダー名の印は出力形式2(WZ風)だけ「◎」、ノーマルは「■」
  */
 TEST(GrepMessageFormat, AppendFolderHeadingsBaseFolderMark)
 {
-	for (const auto& [style, expected] : { std::pair{ 1, L"■\"C:\\work\"\r\n" }, std::pair{ 2, L"◎\"C:\\work\"\r\n" }, std::pair{ 3, L"■\"C:\\work\"\r\n" } }) {
+	for (const auto& [style, expected] : { std::pair{ 1, L"■\"C:\\work\"\r\n" }, std::pair{ 2, L"◎\"C:\\work\"\r\n" } }) {
 		GrepInfo gi;
 		gi.nGrepOutputStyle = style;
 		gi.bGrepOutputBaseFolder = true;
@@ -618,12 +618,12 @@ TEST(GrepMessageFormat, AppendFolderHeadingsBaseFolderMark)
 
 /*!
  * @brief AppendFolderHeadings のテスト
- *  フォルダー毎に表示するときは、出力形式3でもベースフォルダー名(「◎」)とフォルダー名(「■」)を出す
+ *  フォルダー毎に表示するときは、出力形式2(WZ風)でもベースフォルダー名(「◎」)とフォルダー名(「■」)を出す
  */
-TEST(GrepMessageFormat, AppendFolderHeadingsSeparateFolderResultOnly)
+TEST(GrepMessageFormat, AppendFolderHeadingsSeparateFolderWzStyle)
 {
 	GrepInfo gi;
-	gi.nGrepOutputStyle = 3;
+	gi.nGrepOutputStyle = 2;
 	gi.bGrepOutputBaseFolder = true;
 	gi.bGrepSeparateFolder = true;
 	CNativeW cmemMessage(L"");

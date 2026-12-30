@@ -186,7 +186,7 @@ TEST_F(GrepCommandLineTest, OutputStyles)
 	}
 }
 
-//! 空の検索キー: ベースフォルダー名・フォルダー名の見出しは、出力形式3(結果のみ)でも出す
+//! 空の検索キー: ベースフォルダー名・フォルダー名の見出しは、出力形式3(結果のみ)では出さない
 TEST_F(GrepCommandLineTest, EmptyKeyFolderHeadings)
 {
 	AddBasicFiles();
@@ -214,10 +214,11 @@ TEST_F(GrepCommandLineTest, EmptyKeyFolderHeadings)
 		return result;
 	};
 	EXPECT_THAT(headings(L"XS1B"), ::testing::ElementsAre(L"■base"));
-	EXPECT_THAT(headings(L"XS3B"), ::testing::ElementsAre(L"■base"));
 	EXPECT_THAT(headings(L"XS1BD"), ::testing::ElementsAre(L"◎base", L"■", L"■sub"));
-	EXPECT_THAT(headings(L"XS3BD"), ::testing::ElementsAre(L"◎base", L"■", L"■sub"));
-	EXPECT_THAT(headings(L"XS3D"), ::testing::ElementsAre(L"■base", L"■sub"));
+	EXPECT_THAT(headings(L"XS1D"), ::testing::ElementsAre(L"■base", L"■sub"));
+	for (const auto opt : { L"XS3B", L"XS3BD", L"XS3D" }) {
+		EXPECT_THAT(headings(opt), IsEmpty()) << opt;
+	}
 }
 
 //! 出力形式と行単位・ファイル名のみの組み合わせ
@@ -1692,6 +1693,24 @@ TEST_F(GrepOutputSnapshotTest, Style3LineTypes)
 	EXPECT_THAT(GrepStdout(L"needle", L"snap.txt", L"3P"), Eq(L"alpha needle one\r\n"));
 }
 
+//! 形式 3(結果のみ)で検索キーが空: B・D を付けても見出しを出さず、付けないときと同じフルパスの一覧になる
+TEST_F(GrepOutputSnapshotTest, Style3EmptyKeyListsFullPath)
+{
+	folder.AddFile(L"snap.txt", std::string(Utf8Bom) + std::string(SNAPSHOT_TEXT));
+	folder.AddFile(LR"(sub\snap.txt)", std::string(Utf8Bom) + std::string(SNAPSHOT_TEXT));
+	const auto path = LongPath(folder.Path() / L"snap.txt");
+	const auto subPath = LongPath(folder.Path() / L"sub" / L"snap.txt");
+
+	const std::wstring expected = path + L"\r\n" + subPath + L"\r\n";
+	const std::wstring expectedWithCode = path + L"  [UTF-8]\r\n" + subPath + L"  [UTF-8]\r\n";	// K(自動判別)
+	for (const std::wstring_view opt : { L"3S", L"3SB", L"3SD", L"3SBD" }) {
+		DWORD hitCount = 0;
+		EXPECT_THAT(GrepStdout(L"", L"*.txt", opt, &hitCount), Eq(expected));
+		EXPECT_THAT(hitCount, Eq(2u));
+		EXPECT_THAT(GrepStdout(L"", L"*.txt", std::format(L"{}K", opt)), Eq(expectedWithCode));
+	}
+}
+
 /*!
 	K(文字コードの自動判別): 文字コード名が付いた結果の行の全体
 
@@ -2917,6 +2936,9 @@ TEST_F(GrepHwndTargetTest, EmptyKeyListsDocumentName)
 	const std::wstring expected = DocPath() + L"\r\n";
 	DWORD hitCount = 0;
 	EXPECT_THAT(GrepStdout(L"", window.Target(), L"1", &hitCount), StrEq(expected));
+	EXPECT_THAT(hitCount, Eq(1u));
+	// 結果のみ(3)では、ベースフォルダー表示(B)・フォルダー毎に表示(D)は効かない
+	EXPECT_THAT(GrepStdout(L"", window.Target(), L"3BD", &hitCount), StrEq(expected));
 	EXPECT_THAT(hitCount, Eq(1u));
 }
 

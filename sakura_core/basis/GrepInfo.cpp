@@ -22,6 +22,8 @@ GrepInfo::GrepInfo() noexcept
 
 	@return 出力・置換の挙動が矛盾しないよう補正した複製
 	@note Grep置換では「一致しなかった行を出力」が成立しないため、行単位出力に落とす。
+	@note 結果出力形式が「結果のみ」のときは見出しを出さないので、見出しと組で使う
+	      「ベースフォルダー表示」「フォルダー毎に表示」を外す。検索キーが空のときのファイル名の一覧は、フルパスになる。
 */
 GrepInfo GrepInfo::Normalized() const
 {
@@ -29,6 +31,11 @@ GrepInfo GrepInfo::Normalized() const
 	// Grep否定行はGrep置換では無効
 	if( gi.bGrepReplace && gi.nGrepOutputLineType == 2 ){
 		gi.nGrepOutputLineType = 1; // 行単位
+	}
+	// 結果のみでは、見出しも、見出しからの相対パスも出さない
+	if( gi.nGrepOutputStyle == 3 ){
+		gi.bGrepOutputBaseFolder = false;
+		gi.bGrepSeparateFolder = false;
 	}
 	return gi;
 }
