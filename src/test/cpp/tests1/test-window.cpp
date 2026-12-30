@@ -5608,6 +5608,99 @@ TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable003)
 }
 
 /*!
+ * マウスによる範囲選択中は無効とする機能（中で切り取り・貼り付け・文字入力の関数を直接呼ぶコマンド）
+ */
+TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable004)
+{
+	const auto& commander = GetActiveView().GetCommander();
+	for (const auto nCommand : {
+		F_CTRL_CODE,
+		F_HOKAN,
+		F_INDENT_SPACE,
+		F_INDENT_TAB,
+		F_INS_DATE,
+		F_INS_FILE_USED_RECENTLY,
+		F_INS_FOLDER_USED_RECENTLY,
+		F_INS_TIME,
+		F_INSFILE,
+		F_LineCutToEnd,
+		F_LineCutToStart,
+		F_REPLACE,
+		F_REPLACE_ALL,
+		F_UNINDENT_SPACE,
+		F_UNINDENT_TAB,
+		F_WordCut
+	}) {
+		SCOPED_TRACE(static_cast<int>(nCommand));
+
+		GetSelectionInfo().SelectBeginNazo();
+		EXPECT_THAT(commander.IsCommandUnavailable(nCommand), IsTrue());
+
+		GetSelectionInfo().SelectEnd();
+		EXPECT_THAT(commander.IsCommandUnavailable(nCommand), IsFalse());
+	}
+}
+
+/*!
+ * マウスによる範囲選択中のTABインデントは、文書を変えずに戻る
+ */
+TEST_F(EditWndTest, Command_INDENT_TAB_MouseSelecting)
+{
+	ResetText(L"abc", CLogicPoint(1, 0));
+
+	GetSelectionInfo().SelectBeginNazo();
+	ExecEditorCommand(F_INDENT_TAB);
+	GetSelectionInfo().SelectEnd();
+
+	EXPECT_THAT(GetAllText(), StrEq(L"abc"));
+}
+
+/*!
+ * マウスによる範囲選択を途中でやめると、選択範囲も矩形選択の状態も消える
+ */
+TEST_F(EditWndTest, CancelMouseSelect001)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(0, 0));
+	ExecEditorCommand(F_SELECTALL);
+	GetSelectionInfo().SelectBeginBox();
+	ASSERT_THAT(GetSelectionInfo().IsTextSelected(), IsTrue());
+
+	GetActiveView().CancelMouseSelect();
+
+	EXPECT_THAT(GetSelectionInfo().IsMouseSelecting(), IsFalse());
+	EXPECT_THAT(GetSelectionInfo().IsBoxSelecting(), IsFalse());
+	EXPECT_THAT(GetSelectionInfo().IsTextSelected(), IsFalse());
+	EXPECT_THAT(GetAllText(), StrEq(L"abc\r\ndef"));
+}
+
+/*!
+ * マウスで選択中でなければ、選択範囲を変えない
+ */
+TEST_F(EditWndTest, CancelMouseSelect002)
+{
+	ResetText(L"abc\r\ndef", CLogicPoint(0, 0));
+	ExecEditorCommand(F_SELECTALL);
+
+	GetActiveView().CancelMouseSelect();
+
+	EXPECT_THAT(GetSelectionInfo().IsTextSelected(), IsTrue());
+}
+
+/*!
+ * アウトプットウィンドウへの出力は、マウスによる範囲選択中に届いても捨てない
+ */
+TEST_F(EditWndTest, OnMyWmAddStringLenW_MouseSelecting)
+{
+	ResetText(L"abc\r\n", CLogicPoint(0, 0));
+	GetSelectionInfo().SelectBeginNazo();
+
+	AddString(L"def");
+
+	EXPECT_THAT(GetSelectionInfo().IsMouseSelecting(), IsFalse());
+	EXPECT_THAT(GetAllText(), StrEq(L"abc\r\ndef"));
+}
+
+/*!
  * 対象外機能
  */
 TEST_F(EditWndTest, CViewCommander_IsCommandUnavailable101)
