@@ -74,9 +74,14 @@ void ltrim(
 {
 	if (const auto p0 = work.find_first_not_of(L"\t ");
 		std::wstring_view::npos != p0 &&
-		p0)
+		0 < p0)
 	{
 		work.remove_prefix(p0);
+	}
+	else if (std::wstring_view::npos == p0 &&
+		!work.empty())
+	{
+		work = std::wstring_view{};
 	}
 }
 

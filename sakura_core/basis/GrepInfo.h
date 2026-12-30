@@ -54,5 +54,10 @@ struct GrepInfo {
 
 	//! -GOPT に指定する文字列を作る
 	std::wstring MakeCommandLineOptions() const;
+
+	void ParseGOpts(
+		const std::wstring_view gopt
+	);
 };
+
 #endif /* SAKURA_GREPINFO_9A59ABAF_04F9_4D29_B216_0B0784DD2290_H_ */

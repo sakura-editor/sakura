@@ -8,6 +8,8 @@
 #include "StdAfx.h"
 #include "basis/GrepInfo.h"
 
+#include "util/exec/QuoteArg.hpp"
+
 #include <format>
 #include <string_view>
 
@@ -16,7 +18,9 @@
  */
 GrepInfo::GrepInfo() noexcept
 {
+	return;
 }
+
 
 /*!	正規化した GrepInfo を返す
 
@@ -40,18 +44,7 @@ namespace {
 */
 std::wstring QuoteForCommandLine( const CNativeW& cmValue )
 {
-	std::wstring quoted = L"\"";
-	if( cmValue.IsValid() ){
-		const std::wstring_view value( cmValue.GetStringPtr(), size_t( cmValue.GetStringLength() ) );
-		for( const auto ch : value ){
-			quoted += ch;
-			if( ch == L'"' ){
-				quoted += ch;
-			}
-		}
-	}
-	quoted += L'"';
-	return quoted;
+	return cxx::QuoteArg(cmValue);
 }
 
 } // namespace
@@ -104,4 +97,118 @@ std::wstring GrepInfo::MakeCommandLineOptions() const
 	if( bGrepStdout ){ options += L'U'; }							// 標準出力
 	if( !bGrepHeader ){ options += L'H'; }							// ヘッダー・フッターを出力しない
 	return options;
+}
+
+/*!
+ * @brief Grepオプションの解析
+ *
+ * @param[in] gopt オプション文字列
+ *
+ * @note 矛盾するオプションが指定された場合「後勝ち」になる
+ */
+void GrepInfo::ParseGOpts(
+	const std::wstring_view gopt
+)
+{
+	using enum ECodeType;
+
+	bGrepCurFolder = false;
+	bGrepStdout = false;
+	bGrepHeader = true;
+	bGrepSubFolder = false;
+
+	sGrepSearchOption = SSearchOption{};
+
+	nGrepOutputStyle = 1;
+	nGrepOutputLineType = 0;
+	bGrepOutputFileOnly = false;
+	bGrepOutputBaseFolder = false;
+	bGrepSeparateFolder = false;
+
+	bGrepPaste = false;
+	bGrepBackup = false;
+	bGrepExceptFileRegexp = false;
+
+	for(const auto& flagCh : gopt) {
+		switch (flagCh) {
+		case 'X':
+			bGrepCurFolder = true;
+			break;
+
+		case 'U':
+			bGrepStdout = true;
+			break;
+
+		case 'H':
+			bGrepHeader = false;
+			break;
+
+		case 'S':	// サブフォルダーからも検索する
+			bGrepSubFolder = true;
+			break;
+
+		case 'L':	// 英大文字と英小文字を区別する
+			sGrepSearchOption.bLoHiCase = true;
+			break;
+
+		case 'R':	// 正規表現
+			sGrepSearchOption.bRegularExp = true;
+			break;
+
+		case 'W':	// 単語単位で探す
+			sGrepSearchOption.bWordOnly = true;
+			break;
+
+		case 'K':	// 文字コード自動判別
+			nGrepCharSet = CODE_AUTODETECT;
+			break;
+
+		case '1':	// Grep: 出力形式
+			nGrepOutputStyle = 1;
+			break;
+
+		case '2':	// Grep: 出力形式
+			nGrepOutputStyle = 2;
+			break;
+
+		case '3':	// Grep: 出力形式
+			nGrepOutputStyle = 3;
+			break;
+
+		case 'P':	// 結果出力：[行を出力]/該当部分/否マッチ行
+			nGrepOutputLineType = 1;
+			break;
+
+		case 'N':	// 結果出力：行を出力/該当部分/[否マッチ行]
+			nGrepOutputLineType = 2;
+			break;
+
+		case 'F':
+			bGrepOutputFileOnly = true;
+			break;
+
+		case 'B':
+			bGrepOutputBaseFolder = true;
+			break;
+
+		case 'D':
+			bGrepSeparateFolder = true;
+			break;
+
+		case 'C':
+			bGrepPaste = true;
+			break;
+
+		case 'O':
+			bGrepBackup = true;
+			break;
+
+		case 'E':	// 除外ファイルを正規表現で指定する
+			bGrepExceptFileRegexp = true;
+			break;
+
+		default:
+			break;
+		}
+	}
 }

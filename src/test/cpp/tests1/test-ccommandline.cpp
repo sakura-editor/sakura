@@ -8,6 +8,8 @@
 #include "_main/CCommandLine.h"
 
 #include "env/CSakuraEnvironment.h"
+#include "util/exec/ParseArg.hpp"
+#include "util/exec/QuoteArg.hpp"
 #include "util/os/MockUser32.hpp"
 #include "util/string_ex.h"
 
@@ -48,6 +50,10 @@ std::wstring GetLocalPath(const std::wstring_view& filename)
 	return pszResolvedPath;
 }
 
+namespace winmain {
+
+using namespace cxx;
+
 /*!
  * @brief コマンドライン文字列を分割する関数のテスト
  */
@@ -76,11 +82,10 @@ TEST(SplitLegacyCommandLine, test001)
 
 	// \" はエスケープとして扱わない。（直後が空白でないと閉じ引用符と扱われない）
 	const auto args5 = SplitLegacyCommandLine(LR"(exe "te\"st" "tes\" "te")");
-	EXPECT_THAT(args5, ::testing::SizeIs(4));
+	EXPECT_THAT(args5, ::testing::SizeIs(3));
 	EXPECT_THAT(args5[0], StrEq(L"exe"));
 	EXPECT_THAT(args5[1], StrEq(LR"("te\"st")"));
-	EXPECT_THAT(args5[2], StrEq(LR"("tes\")"));
-	EXPECT_THAT(args5[3], StrEq(LR"("te")"));
+	EXPECT_THAT(args5[2], StrEq(LR"("tes\" "te")"));
 
 	// 閉じ引用符なし → 残り全部を最後の引数として扱う
 	const auto args6 = SplitLegacyCommandLine(L"arg1 \"open here arg3");
@@ -126,6 +131,9 @@ TEST(CCommandLine, ConstructWithoutParam)
 	EXPECT_FALSE(cCommandLine.IsProfileMgr());
 	EXPECT_EQ(0, cCommandLine.GetFileNum());
 	EXPECT_EQ(NULL, cCommandLine.GetFileName(0));
+
+	// 呼ぶだけ
+	cCommandLine.ParseOptionArg(0, L"");
 }
 
 /*!
@@ -353,7 +361,7 @@ TEST(CCommandLine, ParseWindowSizeX)
 	cCommandLine.ParseCommandLine(L"", false);
 	ASSERT_EQ(-1, cCommandLine.GetWindowSize().cx);
 	cCommandLine.ParseCommandLine(L"-SX=123", false);
-	ASSERT_EQ(122, cCommandLine.GetWindowSize().cx);
+	ASSERT_THAT(cCommandLine.GetWindowSize().cx, Eq(123));
 }
 
 /*!
@@ -367,7 +375,7 @@ TEST(CCommandLine, ParseWindowSizeY)
 	cCommandLine.ParseCommandLine(L"", false);
 	ASSERT_EQ(-1, cCommandLine.GetWindowSize().cy);
 	cCommandLine.ParseCommandLine(L"-SY=123", false);
-	ASSERT_EQ(122, cCommandLine.GetWindowSize().cy);
+	ASSERT_THAT(cCommandLine.GetWindowSize().cy, Eq(123));
 }
 
 /*!
@@ -856,6 +864,16 @@ TEST(CCommandLine, ParseFromResponseFile101)
 }
 
 /*!
+ * @brief パラメータ解析(-@)の仕様
+ * @remark -@に指定するレスポンスファイルは _MAX_PATH より短いパスでなければならない
+ */
+TEST(CCommandLine, ParseFromResponseFile102)
+{
+	CCommandLine cCommandLine;
+	cCommandLine.ParseCommandLine(std::format(L"-@={}", std::wstring(size_t(SFilePath::size()), L'a')));
+}
+
+/*!
  * @brief オプションの仕様
  * @remark オプションはダブルクォートで囲んでもよい
  */
@@ -1117,3 +1135,62 @@ TEST(CCommandLine, ParseMaxFilePath)
 }
 
 #endif // if defined(_MSC_VER) &&  defined(_DEBUG)
+
+/*!
+ * @brief コマンドライン引数テストのためのパラメータ型
+ *
+ * @param inner コマンドライン引数の内部表現
+ * @param outer コマンドライン引数の外部表現（実際には "" で囲まれるが、省略して登録する）
+ */
+using CommandLineArgTestParam = std::tuple<std::wstring, std::wstring>;
+
+//! コマンドライン引数テストのためのフィクスチャクラス
+class CommandLineArgTest : public ::testing::TestWithParam<CommandLineArgTestParam> {};
+
+/*!
+ * @brief コマンドライン引数テスト：文字列パラメータの書き出し
+ *
+ * エスケープが必要な文字はエスケープし、引用符で囲む
+ */
+TEST_P(CommandLineArgTest, write001)
+{
+	const auto& inner = std::get<0>(GetParam());
+	const auto& outer = std::get<1>(GetParam());
+
+	const auto data = std::format(LR"("{}")", outer);
+
+	ASSERT_THAT(cxx::QuoteArg(inner), StrEq(data));
+}
+
+/*!
+ * @brief コマンドライン引数テスト：文字列パラメータの読み取り
+ *
+ * 引用符の囲みを外し、エスケープされた文字の復元を行う
+ */
+TEST_P(CommandLineArgTest, read001)
+{
+	const auto& inner = std::get<0>(GetParam());
+	const auto& outer = std::get<1>(GetParam());
+
+	const auto data = std::format(LR"("{}")", outer);
+
+	ASSERT_THAT(cxx::ParseArg(data), StrEq(inner));
+}
+
+/*!
+ * @brief パラメータテストをインスタンス化する
+ */
+INSTANTIATE_TEST_SUITE_P(CommandLineArgCases
+	, CommandLineArgTest
+	, ::testing::Values(
+		CommandLineArgTestParam{ LR"(途中に"を含む)",	LR"(途中に""を含む)" },
+		CommandLineArgTestParam{ LR"(途中に を含む)",	LR"(途中に を含む)" },
+		CommandLineArgTestParam{ LR"(途中に\tを含む)",	LR"(途中に\tを含む)" },
+		CommandLineArgTestParam{ LR"(途中に\"を含む)",	LR"(途中に\\\"を含む)" },
+		CommandLineArgTestParam{ LR"(途中に\\"を含む)",	LR"(途中に\\\\\"を含む)" },
+		CommandLineArgTestParam{ LR"(末尾に\)",			LR"(末尾に\\\)" },
+		CommandLineArgTestParam{ LR"(末尾に\\)",		LR"(末尾に\\\\\)" }
+	)
+);
+
+} // namespace winmain

@@ -23,12 +23,15 @@
 
 #include "basis/EditInfo.h"
 #include "basis/GrepInfo.h"
+#include "basis/primitive.h"
 #include "charset/charcode.h"
 #include "dlg/CDlgProfileMgr.h"
 #include "global.h"
 #include "mem/CNativeW.h"
 #include "util/design_template.h"
 
+#include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -42,26 +45,30 @@
  */
 class CCommandLine : public TInstanceHolder<CCommandLine> {
 public:
-	CCommandLine() noexcept;
-
-private:
-	static int CheckCommandLine(
-		LPWSTR	str,		//!< [in] 検証する文字列（先頭の-は含まない）
-		WCHAR**	arg,		//!< [out] 引数がある場合はその先頭へのポインタ
-		int*	arglen		//!< [out] 引数の長さ
+	static int CheckOptionArg(
+		std::wstring_view str,	//!< [in] 検証する文字列（先頭の-は含まない）
+		bool unquoted,
+		std::wstring_view& arg	//!< [out] 引数がある場合はその先頭へのポインタ	
 	);
 
-	/*!
-		引用符で囲まれている数値を認識するようにする
-		@date 2002.12.05 genta
-	*/
-	static int AtoiOptionInt(const WCHAR* arg){
-		return ( arg[0] == L'"' || arg[0] == L'\'' ) ?
-			_wtoi( arg + 1 ) : _wtoi( arg );
-	}
+	CCommandLine() noexcept;
+
+	void AddPath(
+		SFilePath& szPath
+	);
+
+	void ParseCommandLine(
+		std::wstring_view cmdline,
+		bool bResponse = true
+	);
+
+	void ParseOptionArg(int opt, std::wstring_view arg);
+
+	void SalvageUnquotedPath(
+		std::wstring_view& cmdline
+	);
 
 // member accessor method
-public:
 	bool IsNoWindow() const noexcept { return m_bNoWindow; }
 	bool IsGrepMode() const noexcept { return m_bGrepMode; }
 	bool IsGrepDlg() const noexcept { return m_bGrepDlg; }
@@ -91,7 +98,6 @@ public:
 	void	SetDocType(std::wstring_view newDocType);
 	ECodeType GetDocCode() const noexcept { return m_fi.m_nCharCode; }
 	void ParseKanjiCodeFromFileName( LPWSTR pszExeFileName, int cchExeFileName );
-	void ParseCommandLine( LPCWSTR pszCmdLineSrc, bool bResponse = true );
 
 // member valiables
 private:
@@ -109,6 +115,10 @@ private:
 	CNativeW	m_cmMacroType;		//! [out] マクロ種別
 	SProfileName	m_ProfileName{};		//! プロファイル名
 	std::vector<std::wstring> m_vFiles;	//!< ファイル名(複数)
+
+	bool m_ParseOptDisabled = false;
+
+	std::filesystem::path m_ResponseFile{};
 };
 
 namespace cxx {
