@@ -85,7 +85,21 @@ Python 3.14以降が必要です。
 例えば、x64ビルド用には次のコマンドで導入できます。
 
 ```powershell
-winget install --id Python.Python.3.14 --exact --architecture x64
+winget install --id Python.Python.3.14 --exact --architecture x64 --source winget
+```
+
+Win32ビルド用には次のコマンドを使用します。
+
+```powershell
+winget install --id Python.Python.3.14 --exact --architecture x86 --source winget --force
+```
+
+64bit版と32bit版はwingetのIDが同じです。片方を導入済みの場合、`--force`を付けないと「Found an existing package already installed」と表示され、もう片方は導入されません。
+
+導入後は新しいターミナルで確認してください。両方を導入した場合は、`-V:3.14`と`-V:3.14-32`の2行が表示されます。
+
+```powershell
+py --list-paths
 ```
 
 Pythonマクロのテストを実行する場合は、`python3.dll`があるPythonのインストールフォルダーをPATHに追加してください。
@@ -95,6 +109,7 @@ PATHの変更後はVisual Studioとターミナルを起動し直してくださ
 #### uvの準備
 
 uvはテストを実行しない場合でも、ビルド時のCMake設定で必要です。
+管理者として起動したPowerShellではwingetでの導入を拒否される場合があるため、管理者でないPowerShellで実行してください。
 例えば、次のコマンドで導入できます。
 
 ```powershell
@@ -140,6 +155,7 @@ git submodule update --init --recursive
 
 サブモジュールを取得すると、Visual Studioまたは`build-sln.bat`による初回ビルド時にvcpkgが自動で初期化され、必要な外部ライブラリが取得・ビルドされます。
 通常は`bootstrap-vcpkg.bat`を手動実行する必要はありません。
+環境変数`TEMP`や`TMP`のパスに日本語が含まれていると、vcpkgの`onigmo`のビルドが`C1083`で失敗する場合があります。どちらも英数字だけのパスにしてください。
 テスト用のminiz-cppもローカルレジストリのvcpkgポートでインストールします。
 ソースは`externals/miniz-cpp`サブモジュールを使用し、ヘッダーは`vcpkg_installed/<triplet>/include/miniz-cpp/zip_file.hpp`に配置されます。
 ヘッダーオンリーのため、リンク用のライブラリファイルは生成されません。
