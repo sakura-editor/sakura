@@ -38,13 +38,6 @@ private:
 public:
 	explicit CMutex(
 		std::wstring_view name,
-		LPSECURITY_ATTRIBUTES psa = nullptr,
-		bool bInitialOwner = false
-	);
-
-	CMutex(
-		BOOL bInitialOwner,
-		LPCWSTR pszName,
 		LPSECURITY_ATTRIBUTES psa = nullptr
 	);
 
@@ -74,7 +67,6 @@ public:
 private:
 	std::wstring_view m_Name;
 	LPSECURITY_ATTRIBUTES m_pSa;
-	bool m_bInitialOwner;
 
 	MutexHandle m_hObj{};
 	LockHolder	m_Lock{};
