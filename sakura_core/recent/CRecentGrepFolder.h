@@ -22,7 +22,6 @@ public:
 	CRecentGrepFolder();
 
 	//オーバーライド
-	int				CompareItem( const CGrepFolderString* p1, LPCWSTR p2 ) const override;
 	const WCHAR*	GetItemText( int nIndex ) const override;
 	bool			DataToReceiveType( LPCWSTR* dst, const CGrepFolderString* src ) const override;
 };

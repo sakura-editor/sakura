@@ -46,8 +46,3 @@ bool CRecentExceptMRU::DataToReceiveType( LPCWSTR* dst, const CMetaPath* src ) c
 	return true;
 }
 
-int CRecentExceptMRU::CompareItem( const CMetaPath* p1, LPCWSTR p2 ) const
-{
-	return _wcsicmp(*p1,p2);
-}
-

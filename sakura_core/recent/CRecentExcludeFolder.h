@@ -21,7 +21,6 @@ public:
 	CRecentExcludeFolder();
 
 	//オーバーライド
-	int				CompareItem( const CExcludeFolderString* p1, LPCWSTR p2 ) const override;
 	const WCHAR*	GetItemText( int nIndex ) const override;
 	bool			DataToReceiveType( LPCWSTR* dst, const CExcludeFolderString* src ) const override;
 };

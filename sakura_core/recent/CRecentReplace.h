@@ -21,7 +21,6 @@ public:
 	CRecentReplace();
 
 	//オーバーライド
-	int				CompareItem( const CReplaceString* p1, LPCWSTR p2 ) const override;
 	const WCHAR*	GetItemText( int nIndex ) const override;
 	bool			DataToReceiveType( LPCWSTR* dst, const CReplaceString* src ) const override;
 };

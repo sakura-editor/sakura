@@ -44,8 +44,3 @@ bool CRecentExcludeFile::DataToReceiveType( LPCWSTR* dst, const CExcludeFileStri
 	return true;
 }
 
-int CRecentExcludeFile::CompareItem( const CExcludeFileString* p1, LPCWSTR p2 ) const
-{
-	return _wcsicmp(*p1,p2);
-}
-

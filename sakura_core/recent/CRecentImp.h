@@ -79,7 +79,15 @@ public:
 	bool MoveItem( int nSrcIndex, int nDstIndex );	//アイテムを移動
 
 	//オーバーライド用インターフェース
-	virtual int  CompareItem( const DataType* p1, ReceiveType p2 ) const = 0;
+	virtual int CompareItem(const DataType* lhs, ReceiveType rhs) const
+	{
+		if constexpr (requires { lhs->compare(rhs); }) {
+			return lhs->compare(rhs);
+		}
+		else {
+			return 0;
+		}
+	}
 
 	void CopyItem(
 		DataType* dst,

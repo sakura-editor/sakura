@@ -457,7 +457,6 @@ struct CRecentPathTest final : public CRecentImp<CPathString, LPCWSTR> {
 
 	using CRecentImp::TextToDataType;
 
-	int CompareItem(const CPathString*, LPCWSTR) const override { return 0; }
 	const WCHAR* GetItemText(int) const override { return L""; }
 	bool DataToReceiveType(LPCWSTR*, const CPathString*) const override { return false; }
 };
@@ -466,7 +465,6 @@ struct CRecentPathTest final : public CRecentImp<CPathString, LPCWSTR> {
 struct CRecentEditInfoTest final : public CRecentImp<EditInfo> {
 	using CRecentImp::TextToDataType;
 
-	int CompareItem(const EditInfo*, const EditInfo*) const override { return 0; }
 	const WCHAR* GetItemText(int) const override { return L""; }
 	bool DataToReceiveType(const EditInfo**, const EditInfo*) const override { return false; }
 };
@@ -488,6 +486,15 @@ TEST(CRecentImp, TextToDataType002)
 {
 	// ダミー型を使ってテストする
 	CRecentEditInfoTest recent;
+
+	EditInfo ei1{};
+	EditInfo ei2{};
+
+	ei1.m_nTypeId = 1;
+	ei2.m_nTypeId = 2;
+
+	// 固定値 0 を返す（必要あればオーバーライドして実装する仕様）
+	EXPECT_THAT(recent.CompareItem(&ei1, &ei2), Eq(0));
 
 	// 固定値 false を返す
 	EXPECT_FALSE(recent.TextToDataType(nullptr, L"text"));

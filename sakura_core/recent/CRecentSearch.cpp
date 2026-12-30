@@ -49,8 +49,3 @@ bool CRecentSearch::DataToReceiveType( LPCWSTR* dst, const CSearchString* src ) 
 	return true;
 }
 
-int CRecentSearch::CompareItem( const CSearchString* p1, LPCWSTR p2 ) const
-{
-	return wcscmp(*p1,p2);
-}
-
