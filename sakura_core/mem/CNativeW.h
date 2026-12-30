@@ -421,6 +421,32 @@ public:
 	void Replace( const wchar_t* pszFrom, size_t nFromLen, const wchar_t* pszTo, size_t nToLen );   //!< 文字列置換
 
 	/*!
+	 * @brief バッファの内容を置き換える
+	 *
+	 * @tparam A [in] 代入する文字列の型（NUL終端文字列に変換できる型）
+	 * @param rhs [in, opt] 代入する文字列
+	 * @return 自分自身への参照
+	 */
+	template <basis::NullTerminatedStringConstructible<WCHAR> A>
+	constexpr Me& operator = (const A& rhs)
+	{
+		// 入力元をNUL終端文字列とみなす
+		const auto _Rhs = cxx::NullTerminatedString<WCHAR>{ rhs };
+
+		if (const auto optStr = _Rhs.optStr();
+			optStr.has_value())
+		{
+			const auto& data = optStr.value();
+			SetString(data.data(), data.length());
+		}
+		else {
+			Reset();
+		}
+
+		return *this;
+	}
+
+	/*!
 	 * @brief バッファの最後にデータを追加する
 	 *
 	 * @param rhs [in] 追加する文字列
