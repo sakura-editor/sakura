@@ -25,29 +25,3 @@ CRecentCurDir::CRecentCurDir()
 		nullptr
 	);
 }
-
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-//                      オーバーライド                         //
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-
-/*
-	アイテムの比較要素を取得する。
-
-	@note	取得後のポインタはユーザー管理の構造体にキャストして参照してください。
-*/
-const WCHAR* CRecentCurDir::GetItemText( int nIndex ) const
-{
-	return *GetItem(nIndex);
-}
-
-bool CRecentCurDir::DataToReceiveType( LPCWSTR* dst, const CCurDirString* src ) const
-{
-	*dst = *src;
-	return true;
-}
-
-int CRecentCurDir::CompareItem( const CCurDirString* p1, LPCWSTR p2 ) const
-{
-	return wcscmp(*p1,p2);
-}
-

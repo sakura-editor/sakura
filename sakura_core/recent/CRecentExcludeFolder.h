@@ -19,11 +19,6 @@ class CRecentExcludeFolder final : public CRecentImp<CExcludeFolderString, LPCWS
 public:
 	//生成
 	CRecentExcludeFolder();
-
-	//オーバーライド
-	int				CompareItem( const CExcludeFolderString* p1, LPCWSTR p2 ) const override;
-	const WCHAR*	GetItemText( int nIndex ) const override;
-	bool			DataToReceiveType( LPCWSTR* dst, const CExcludeFolderString* src ) const override;
 };
 
 #endif /* SAKURA_CRECENTEXCLUDEFOLDER_D933B071_8956_4B13_A01D_A5075CCE2A05_H_ */

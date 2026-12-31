@@ -19,11 +19,6 @@ class CRecentTagjumpKeyword final : public CRecentImp<CTagjumpKeywordString, LPC
 public:
 	//生成
 	CRecentTagjumpKeyword();
-
-	//オーバーライド
-	int				CompareItem( const CTagjumpKeywordString* p1, LPCWSTR p2 ) const override;
-	const WCHAR*	GetItemText( int nIndex ) const override;
-	bool			DataToReceiveType( LPCWSTR* dst, const CTagjumpKeywordString* src ) const override;
 };
 
 #endif /* SAKURA_CRECENTTAGJUMPKEYWORD_1416AC30_3714_4760_A313_76588D26A0A1_H_ */

@@ -25,32 +25,3 @@ CRecentSearch::CRecentSearch()
 		nullptr
 	);
 }
-
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-//                      オーバーライド                         //
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-
-/*
-	アイテムの比較要素を取得する。
-
-	@note	取得後のポインタはユーザー管理の構造体にキャストして参照してください。
-*/
-const WCHAR* CRecentSearch::GetItemText( int nIndex ) const
-{
-	// インデックスが範囲外でも0なら空を返す
-	if (GetItemCount() <= nIndex && 0 == nIndex) return L"";
-
-	return *GetItem(nIndex);
-}
-
-bool CRecentSearch::DataToReceiveType( LPCWSTR* dst, const CSearchString* src ) const
-{
-	*dst = *src;
-	return true;
-}
-
-int CRecentSearch::CompareItem( const CSearchString* p1, LPCWSTR p2 ) const
-{
-	return wcscmp(*p1,p2);
-}
-

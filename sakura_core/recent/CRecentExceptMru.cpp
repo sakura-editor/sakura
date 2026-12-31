@@ -25,29 +25,3 @@ CRecentExceptMRU::CRecentExceptMRU()
 		nullptr
 	);
 }
-
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-//                      オーバーライド                         //
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-
-/*
-	アイテムの比較要素を取得する。
-
-	@note	取得後のポインタはユーザー管理の構造体にキャストして参照してください。
-*/
-const WCHAR* CRecentExceptMRU::GetItemText( int nIndex ) const
-{
-	return *GetItem(nIndex);
-}
-
-bool CRecentExceptMRU::DataToReceiveType( LPCWSTR* dst, const CMetaPath* src ) const
-{
-	*dst = *src;
-	return true;
-}
-
-int CRecentExceptMRU::CompareItem( const CMetaPath* p1, LPCWSTR p2 ) const
-{
-	return _wcsicmp(*p1,p2);
-}
-

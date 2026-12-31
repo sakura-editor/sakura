@@ -76,10 +76,19 @@ public:
 	const DataType* GetItem( int nIndex ) const;
 	DataType* GetItem( int nIndex ){ return const_cast<DataType*>(static_cast<const Me*>(this)->GetItem(nIndex)); }
 	int FindItem( ReceiveType pItemData ) const;
+
 	bool MoveItem( int nSrcIndex, int nDstIndex );	//アイテムを移動
 
 	//オーバーライド用インターフェース
-	virtual int  CompareItem( const DataType* p1, ReceiveType p2 ) const = 0;
+	virtual int CompareItem(const DataType* lhs, ReceiveType rhs) const
+	{
+		if constexpr (requires { lhs->compare(rhs); }) {
+			return lhs->compare(rhs);
+		}
+		else {
+			return 0;
+		}
+	}
 
 	void CopyItem(
 		DataType* dst,
@@ -94,7 +103,31 @@ public:
 		}
 	}
 
-	virtual bool DataToReceiveType( ReceiveType* dst, const DataType* src ) const = 0;
+	bool DataToReceiveType(
+		ReceiveType* dst,
+		const DataType* src
+	) const
+	{
+		if constexpr (std::is_same_v<ReceiveType, LPCWSTR>) {
+			*dst = *src;
+		}
+		else {
+			*dst = src;
+		}
+		return true;
+	}
+
+	const WCHAR* GetItemText(int nIndex) const override
+	{
+		if constexpr (std::convertible_to<const DataType&, const WCHAR*>) {
+			// インデックスが範囲外でも0なら空を返す
+			if (GetItemCount() <= nIndex && 0 == nIndex) return L"";
+			return *GetItem(nIndex);
+		}
+		else {
+			return nullptr;
+		}
+	}
 
 	virtual bool TextToDataType(
 		 DataType* dst [[maybe_unused]],

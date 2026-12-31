@@ -24,29 +24,3 @@ CRecentGrepFolder::CRecentGrepFolder()
 		nullptr
 	);
 }
-
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-//                      オーバーライド                         //
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-
-/*
-	アイテムの比較要素を取得する。
-
-	@note	取得後のポインタはユーザー管理の構造体にキャストして参照してください。
-*/
-const WCHAR* CRecentGrepFolder::GetItemText( int nIndex ) const
-{
-	return *GetItem(nIndex);
-}
-
-bool CRecentGrepFolder::DataToReceiveType( LPCWSTR* dst, const CGrepFolderString* src ) const
-{
-	*dst = *src;
-	return true;
-}
-
-int CRecentGrepFolder::CompareItem( const CGrepFolderString* p1, LPCWSTR p2 ) const
-{
-	return _wcsicmp(*p1,p2);
-}
-

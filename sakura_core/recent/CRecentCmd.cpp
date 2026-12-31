@@ -24,29 +24,3 @@ CRecentCmd::CRecentCmd()
 		nullptr
 	);
 }
-
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-//                      オーバーライド                         //
-// -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- //
-
-/*
-	アイテムの比較要素を取得する。
-
-	@note	取得後のポインタはユーザー管理の構造体にキャストして参照してください。
-*/
-const WCHAR* CRecentCmd::GetItemText( int nIndex ) const
-{
-	return *GetItem(nIndex);
-}
-
-bool CRecentCmd::DataToReceiveType( LPCWSTR* dst, const CCmdString* src ) const
-{
-	*dst = *src;
-	return true;
-}
-
-int CRecentCmd::CompareItem( const CCmdString* p1, LPCWSTR p2 ) const
-{
-	return wcscmp(*p1,p2);
-}
-
