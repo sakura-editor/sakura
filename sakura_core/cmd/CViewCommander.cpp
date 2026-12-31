@@ -94,6 +94,42 @@ HWND CViewCommander::GetCommanderViewHwnd(HWND hWnd) const
 	return hWnd ? hWnd : m_pCommanderView->GetHwnd();
 }
 
+namespace {
+
+//! マウスによる範囲選択中は利用できないコマンド
+constexpr std::array mouseSelectingUnavailables = {
+	F_ADDTAIL_W,
+	F_CTRL_CODE,
+	F_CUT,
+	F_DELETE_BACK,
+	F_DELETE,
+	F_HOKAN,
+	F_IME_CHAR,
+	F_INDENT_SPACE,
+	F_INDENT_TAB,
+	F_INS_DATE,
+	F_INS_FILE_USED_RECENTLY,
+	F_INS_FOLDER_USED_RECENTLY,
+	F_INS_TIME,
+	F_INSBOXTEXT,
+	F_INSFILE,
+	F_INSTEXT_W,
+	F_LineCutToEnd,
+	F_LineCutToStart,
+	F_PASTE,
+	F_PASTEBOX,
+	F_REDO,
+	F_REPLACE,
+	F_REPLACE_ALL,
+	F_UNDO,
+	F_UNINDENT_SPACE,
+	F_UNINDENT_TAB,
+	F_WCHAR,
+	F_WordCut
+};
+
+} // namespace
+
 /*!
  * @brief コマンドが現在利用できない状態か調べる
  *
@@ -109,32 +145,17 @@ bool CViewCommander::IsCommandUnavailable(
 		return F_PRINT_PREVIEW != nCommand;
 	}
 
-	switch (nCommand) {
 	// マウスによる範囲選択中は利用できない
-	case F_ADDTAIL_W:
-	case F_CUT:
-	case F_DELETE_BACK:
-	case F_DELETE:
-	case F_IME_CHAR:
-	case F_INSBOXTEXT:
-	case F_INSTEXT_W:
-	case F_PASTE:
-	case F_PASTEBOX:
-	case F_REDO:
-	case F_UNDO:
-	case F_WCHAR:
-		return
-			GetSelectionInfo().IsMouseSelecting();
+	if (std::ranges::find(mouseSelectingUnavailables, nCommand) != mouseSelectingUnavailables.end()) {
+		return GetSelectionInfo().IsMouseSelecting();
+	}
 
 	// 操作対象テキストを選択しないと利用できない
-	case F_BASE64DECODE:
-	case F_UUDECODE:
-		return
-			!GetSelectionInfo().IsTextSelected();
-
-	default:
-		return false;
+	if (F_BASE64DECODE == nCommand || F_UUDECODE == nCommand) {
+		return !GetSelectionInfo().IsTextSelected();
 	}
+
+	return false;
 }
 
 /*!
