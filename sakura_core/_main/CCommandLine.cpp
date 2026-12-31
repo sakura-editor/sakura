@@ -408,7 +408,11 @@ void CCommandLine::ParseKanjiCodeFromFileName(
 	const auto fileName = exeFileName.stem().native();
 
 	const auto p0 = fileName.find_last_not_of(L"0123456789");
-	if (std::wstring::npos == p0) return;
+	if (std::wstring::npos == p0 ||
+		fileName.length() <= p0 + 1)
+	{
+		return;
+	}
 
 	const auto numeric = fileName.substr(p0 + 1);
 	if (const auto nCharCode = ECodeType(std::stoi(numeric));
