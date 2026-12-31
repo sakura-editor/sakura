@@ -191,7 +191,7 @@ struct TSakuraEnvironmentTest : public Base, public window::EditorTestSuite {
 		std::wstring buffer{ link.native() };
 		buffer.resize(4096, L'\0');
 
-		CSakuraEnvironment::ResolvePath(std::data(buffer));
+		CSakuraEnvironment::ResolvePath(std::span{ buffer.data(), buffer.size() + 1 });
 		buffer.resize(::wcsnlen(std::data(buffer), std::size(buffer)));
 
 		return buffer;

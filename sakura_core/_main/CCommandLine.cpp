@@ -30,55 +30,148 @@
 #include "dlg/CDlgProfileMgr.h"
 #include "charset/charcode.h"  // 2006.06.28 rastiv
 #include "io/CTextStream.h"
+#include "util/exec/ParseArg.hpp"
 #include "util/shell.h"
 #include "util/file.h"
 #include "env/CSakuraEnvironment.h"
 #include "CSelectLang.h"
 #include "util/string_ex.h"
 
+bool isNumericString(
+	std::wstring_view work
+);
+
+bool isQuotedString(
+	std::wstring_view work
+);
+
+void ltrim(
+	std::wstring_view& work
+);
+
+std::wstring ParseStrOption(
+	const std::wstring_view arg,
+	std::optional<size_t> optMaxChars,
+	bool unquoted
+);
+
 /* コマンドラインオプション用定数 */
-#define CMDLINEOPT_R			1002 //!< ビューモード
-#define CMDLINEOPT_NOWIN		1003 //!< タスクトレイのみ起動
-#define CMDLINEOPT_GREPMODE		1100 //!< Grep実行モードで起動
-#define CMDLINEOPT_GREPDLG		1101 //!< サクラエディタが起動すると同時にGrepダイアログを表示
-#define CMDLINEOPT_DEBUGMODE	1999 //!< アウトプット用のウィンドウとして起動
-#define CMDLINEOPT_NOMOREOPT	1998 //!< これ以降引数無効
-#define CMDLINEOPT_AT			11   //!< レスポンスファイルを指定
-#define CMDLINEOPT_X			1    //!< ファイルを開いたときのカーソルの桁位置を指定
-#define CMDLINEOPT_Y			2    //!< ファイルを開いたときのカーソルの行位置を指定
-#define CMDLINEOPT_VX			3    //!< スクロール：ウィンドウ左端の桁位置
-#define CMDLINEOPT_VY			4    //!< スクロール：ウィンドウ上端の行位置
-#define CMDLINEOPT_TYPE			5    //!< タイプ別設定
-#define CMDLINEOPT_CODE			6    //!< 文字コード種別
-#define CMDLINEOPT_SX			7    //!< ウィンドウの幅
-#define CMDLINEOPT_SY			8    //!< ウィンドウの高さ
-#define CMDLINEOPT_WX			9    //!< ウィンドウ左上のX座標
-#define CMDLINEOPT_WY			10   //!< ウィンドウ左上のY座標
-#define CMDLINEOPT_GKEY			101  //!< Grepの検索文字列
-#define CMDLINEOPT_GFILE		102  //!< Grepの検索対象のファイル
-#define CMDLINEOPT_GFOLDER		103  //!< Grepの検索対象のフォルダー
-#define CMDLINEOPT_GOPT			104  //!< Grepの条件
-#define CMDLINEOPT_GCODE		105  //!< Grepでの文字コードを指定
-#define CMDLINEOPT_M			106  //!< 起動時に実行するマクロのファイル名を指定
-#define CMDLINEOPT_MTYPE		107  //!< マクロの種類を拡張子名で指定
-#define CMDLINEOPT_GREPR		108  //!< Grepの置換文字列
-#define CMDLINEOPT_GROUP		500  //!< タブモードのグループを指定して開く
-#define CMDLINEOPT_PROF			501  //!< プロファイルを選択
-#define CMDLINEOPT_PROFMGR		502  //!< プロファイルマネージャを起動時に表示
+enum class _CommandLineOptions : uint16_t {
+	OPT_R			= 1002,		//!< ビューモード
+	OPT_NOWIN		= 1003,		//!< タスクトレイのみ起動
+	OPT_GREPMODE	= 1100,		//!< Grep実行モードで起動
+	OPT_GREPDLG		= 1101,		//!< サクラエディタが起動すると同時にGrepダイアログを表示
+	OPT_DEBUGMODE	= 1999,		//!< アウトプット用のウィンドウとして起動
+	OPT_NOMOREOPT	= 1998,		//!< これ以降引数無効
+	OPT_AT			= 11,		//!< レスポンスファイルを指定
+	OPT_X			= 1,		//!< ファイルを開いたときのカーソルの桁位置を指定
+	OPT_Y			= 2,		//!< ファイルを開いたときのカーソルの行位置を指定
+	OPT_VX			= 3,		//!< スクロール：ウィンドウ左端の桁位置
+	OPT_VY			= 4,		//!< スクロール：ウィンドウ上端の行位置
+	OPT_TYPE		= 5,		//!< タイプ別設定
+	OPT_CODE		= 6,		//!< 文字コード種別
+	OPT_SX			= 7,		//!< ウィンドウの幅
+	OPT_SY			= 8,		//!< ウィンドウの高さ
+	OPT_WX			= 9,		//!< ウィンドウ左上のX座標
+	OPT_WY			= 10,		//!< ウィンドウ左上のY座標
+	OPT_GKEY		= 101,		//!< Grepの検索文字列
+	OPT_GFILE		= 102,		//!< Grepの検索対象のファイル
+	OPT_GFOLDER		= 103,		//!< Grepの検索対象のフォルダー
+	OPT_GOPT		= 104,		//!< Grepの条件
+	OPT_GCODE		= 105,		//!< Grepでの文字コードを指定
+	OPT_M			= 106,		//!< 起動時に実行するマクロのファイル名を指定
+	OPT_MTYPE		= 107,		//!< マクロの種類を拡張子名で指定
+	OPT_GREPR		= 108,		//!< Grepの置換文字列
+	OPT_GROUP		= 500,		//!< タブモードのグループを指定して開く
+	OPT_PROF		= 501,		//!< プロファイルを選択
+	OPT_PROFMGR		= 502,		//!< プロファイルマネージャを起動時に表示
+};
+
+std::wstring LoadArgsFromFile(
+	std::wstring_view path
+)
+{
+	std::wstring args;
+
+	CTextInputStream input(path.data());
+	if (!input) return {};
+
+	std::wstring line;
+
+	while (input) {
+		input.ReadLineW(line);
+		args += line;
+		args += L' ';
+	}
+
+	if (!args.empty()) {
+		args.pop_back();
+	}
+
+	return args;
+}
+
+template <basis::WritableBuffer<WCHAR> A>
+bool ParseFileName(
+	A& buffer,
+	std::wstring_view arg
+)
+{
+	if (arg.empty()) return false;
+
+	std::wstring work = ParseStrOption(arg, std::nullopt, true);
+
+	// Nov. 11, 2005 susu
+	// 不正なファイル名のままだとファイル保存時ダイアログが出なくなるので
+	// 簡単なファイルチェックを行うように修正
+	if (const std::wstring_view prefix{ L"file:///" };
+		work.starts_with(prefix))
+	{
+		work = work.substr(prefix.length());
+	}
+
+	if (std::size(buffer) <= work.length())
+	{
+		return false;
+	}
+
+	wcscpy_s(buffer, work);
+
+	return true;
+}
+
+int ParseIntOption(
+	const std::wstring_view arg
+)
+{
+	if (!isNumericString(arg)) return 0;
+
+	const std::wstring numeric{ arg };
+	return std::stoi(numeric);
+}
+
+std::wstring ParseStrOption(
+	const std::wstring_view arg,
+	std::optional<size_t> optMaxChars,
+	bool unquoted
+)
+{
+	auto buffer = cxx::ParseArg(arg, unquoted);
+
+	if (optMaxChars.has_value() &&
+		optMaxChars.value() <= buffer.length())
+	{
+		return std::wstring{};
+	}
+
+	return buffer;
+}
 
 /*!
  * @brief コマンドライン文字列を引数リストに分割する
  *
- * 既存コード互換用。
- *
- * プログラム内で組み立ててしまったコマンドラインを引数リストに分解する。
- *
- * 引数リストの組み立ては起動関数の役割としたいが、
- * 「追加のコマンドライン」を呼び出し側で書式化して渡すようになっているので
- * 暫定的に作成したもの。
- *
  * 分割ルール
- * ・区切り文字は \x20（半角スペース）のみ。水平タブには対応しない。
+ * ・区切り文字は \x20（半角スペース）または \x09（水平タブ）。
  * ・引用符は \x22（半角ダブルクォート）のみ。シングルクォートには対応しない。
  * ・引用符に囲まれた範囲では区切り文字を無視する。
  * ・引用符に囲まれた範囲で引用符を使う場合は、2つ続けて書く。\ によるエスケープには対応しない。
@@ -89,81 +182,71 @@ std::vector<std::wstring_view> SplitLegacyCommandLine(std::wstring_view s)
 	std::vector<std::wstring_view> args;
 
 	while (!s.empty()) {
-		// 空白でない最初の文字を探す
-		if (const auto p0 = s.find_first_not_of(L' ');
-			std::wstring_view::npos == p0)
-		{
-			s = std::wstring_view{};	// 残余が空白のみ → 処理終了
-			continue;
-		}
-		// 先頭に空白がある場合
-		else if (p0)
-		{
-			// 先頭の空白を読み飛ばす
-			s.remove_prefix(p0);
-		}
+		// 先頭の空白を読み飛ばす
+		ltrim(s);
+
+		// 空白を読み飛ばして空になったら終了
+		if (s.empty()) continue;
 
 		// 次の区切り文字を探す
-		const auto p1 = s.find_first_of(L' ');
+		const auto p1 = s.find_first_of(L"\t \"");
 
-		// 区切り文字が見付からない場合
+		// 次の区切り文字が見付からない場合
 		if (std::wstring_view::npos == p1)
 		{
-			args.emplace_back(s);	// 残り全部を1つの引数とみなす → 処理終了
+			args.emplace_back( s );	// 残り全部を1つの引数とみなす
+			break;
+		}
+
+		// 見付かったものが区切り文字である場合
+		if (const auto s1 = s.substr(p1);
+			0 == s1.find_first_of(L"\t "))
+		{
+			args.emplace_back(s.substr(0, p1));
+			s.remove_prefix(p1 + 1);
+			continue;
+		}
+
+		// 開き引用符の直後から始まる部分文字列
+		const auto s2 = s.substr(p1 + 1);
+
+		size_t backSlashCount = 0;
+		size_t doubleQuoteCount = 0;
+
+		// 閉じ引用符を検出する
+		auto found = std::ranges::adjacent_find(
+			s2,
+			[&backSlashCount, &doubleQuoteCount] (wchar_t prev, wchar_t next) {
+			// 引用符に続けて空白、を検出した場合
+			if (L'\"' == prev &&
+				(L' ' == next || L'\t' == next))
+			{
+				return
+					!(doubleQuoteCount % 2) &&
+					!(backSlashCount % 2);
+			}
+
+			if (L'\"' == prev) { backSlashCount = 0; ++doubleQuoteCount; return false; }
+			if (L'\\' == prev) { doubleQuoteCount = 0; ++backSlashCount; return false; }
+
+			backSlashCount = 0;
+			doubleQuoteCount = 0;
+
+			return false;
+		});
+
+		// 閉じ引用符を検出できなかった場合、残り全部を1つの引数とみなす
+		if (found == s2.end()) {
+			args.emplace_back(s);
 			s = std::wstring_view{};
 			continue;
 		}
 
-		// 次の引用符を探す
-		const auto p2 = s.find_first_of(L'"');
-
-		// 区切り文字の方が先に見付かった場合
-		if (std::wstring_view::npos == p2 ||
-			p1 < p2 ||
-			s.length() <= p2 + 1)
-		{
-			args.emplace_back(s.substr(0, p1));
-			s.remove_prefix(p1);
-			continue;
-		}
-
-		const auto ss = s.substr(p2 + 1);
-
-		bool escaping = false;
-	
-		// 閉じ引用符を検出する
-		auto found = std::ranges::adjacent_find(
-			ss,
-			[&escaping] (wchar_t prev, wchar_t next) {
-			const auto ret =
-				!escaping &&
-				L'"' == prev &&
-				L' ' == next;
-
-			escaping =
-				prev == next &&
-				L'"' == prev;
-
-			return ret;
-		});
-
-		// 閉じ引用符を検出できなかった場合
-		if (found == ss.end()) {
-			if (L'"' !=ss.back())
-			{
-				args.emplace_back(s);	// 残り全部を1つの引数とみなす → 処理終了
-				s = std::wstring_view{};
-				continue;
-			}
-
-			// 末尾引用符を閉じ引用符とみなす
-			found = std::prev(ss.end());
-		}
-
 		// 閉じ引用符までを切り取って引数にする
-		const auto p3 = p2 + 1 + std::distance(ss.begin(), found) + 1;
-		args.emplace_back(s.substr(0, p3));
-		s.remove_prefix(p3);
+		const auto p2 = p1 + 1 + std::distance(s2.begin(), found) + 1;
+		const auto s3 = s.substr(0, p2);
+		args.emplace_back(s3);
+		s.remove_prefix(p2 + 1);
 	}
 
 	return args;
@@ -180,107 +263,100 @@ std::vector<std::wstring_view> SplitLegacyCommandLine(std::wstring_view s)
 	@date Apr. 6, 2001
 	@date 2006.10.25 ryoji オプション文字列の大文字小文字を区別しない
 */
-int CCommandLine::CheckCommandLine(
-	LPWSTR	str,		//!< [in] 検証する文字列（先頭の-は含まない）
-	WCHAR** arg,		//!< [out] 引数がある場合はその先頭へのポインタ
-	int*	arglen		//!< [out] 引数の長さ
+int CCommandLine::CheckOptionArg(
+	std::wstring_view str,		//!< [in] 検証する文字列（先頭の-は含まない）
+	bool unquoted,
+	std::wstring_view& arg		//!< [out] 引数がある場合はその先頭へのポインタ
 )
 {
-	/*!
-		コマンドラインオプション解析用構造体配列
-	*/
-	struct _CmdLineOpt {
-		LPCWSTR opt;	//!< オプション文字列
-		int len;		//!< オプションの文字列長（計算を省くため）
-		int value;		//!< 変換後の値
-		bool bLen0;
+	using enum _CommandLineOptions;
+
+	// コマンドラインオプション解析用構造体
+	struct _OptDef {
+		std::wstring_view	opt;			//!< オプション文字列
+		_CommandLineOptions	value;			//!< 変換後の値
+
+		VARTYPE				vt = VT_EMPTY;
 	};
 
-	/*!
-		コマンドラインオプション
-		後ろに引数を取らないもの
-	*/
-	static const _CmdLineOpt _COptWoA[] = {
-		{L"R",			1,	CMDLINEOPT_R, false},
-		{L"-",			1,	CMDLINEOPT_NOMOREOPT, false},
-		{L"NOWIN",		5,	CMDLINEOPT_NOWIN, false},
-		{L"GREPMODE",	8,	CMDLINEOPT_GREPMODE, false},
-		{L"GREPDLG",		7,	CMDLINEOPT_GREPDLG, false},
-		{L"DEBUGMODE",	9,	CMDLINEOPT_DEBUGMODE, false},
-		{L"PROFMGR",		7,	CMDLINEOPT_PROFMGR, false},
-		{nullptr, 0, 0}
+	// コマンドラインオプション解析用配列
+	constexpr std::array defs = {
+		_OptDef{ L"@",			OPT_AT,			VT_BSTR },
+		_OptDef{ L"CODE",		OPT_CODE,		VT_I4},
+		_OptDef{ L"GCODE",		OPT_GCODE,		VT_I4},
+		_OptDef{ L"GFILE",		OPT_GFILE,		VT_BSTR},
+		_OptDef{ L"GFOLDER",	OPT_GFOLDER,	VT_BSTR},
+		_OptDef{ L"GKEY",		OPT_GKEY,		VT_BSTR},
+		_OptDef{ L"GOPT",		OPT_GOPT,		VT_BSTR},
+		_OptDef{ L"GREPR",		OPT_GREPR,		VT_BSTR},
+		_OptDef{ L"GROUP",		OPT_GROUP,		VT_I4},
+		_OptDef{ L"M",			OPT_M,			VT_BSTR},
+		_OptDef{ L"MTYPE",		OPT_MTYPE,		VT_BSTR},
+		_OptDef{ L"PROF",		OPT_PROF,		VT_BSTR},
+		_OptDef{ L"SX",			OPT_SX,			VT_I4},
+		_OptDef{ L"SY",			OPT_SY,			VT_I4},
+		_OptDef{ L"TYPE",		OPT_TYPE,		VT_BSTR},
+		_OptDef{ L"VX",			OPT_VX,			VT_I4},
+		_OptDef{ L"VY",			OPT_VY,			VT_I4},
+		_OptDef{ L"WX",			OPT_WX,			VT_I4},
+		_OptDef{ L"WY",			OPT_WY,			VT_I4},
+		_OptDef{ L"X",			OPT_X,			VT_I4},
+		_OptDef{ L"Y",			OPT_Y,			VT_I4},
+
+		_OptDef{ L"DEBUGMODE",	OPT_DEBUGMODE },
+		_OptDef{ L"GREPDLG",	OPT_GREPDLG },
+		_OptDef{ L"GREPMODE",	OPT_GREPMODE },
+		_OptDef{ L"NOWIN",		OPT_NOWIN },
+		_OptDef{ L"PROFMGR",	OPT_PROFMGR },
+		_OptDef{ L"R",			OPT_R },
+
+		_OptDef{ L"-",			OPT_NOMOREOPT },
 	};
 
-	/*!
-		コマンドラインオプション
-		後ろに引数を取るもの
-	*/
-	static const _CmdLineOpt _COptWithA[] = {
-		{L"@",		1,			CMDLINEOPT_AT, false},
-		{L"X",		1,			CMDLINEOPT_X, false},
-		{L"Y",		1,			CMDLINEOPT_Y, false},
-		{L"VX",		2,			CMDLINEOPT_VX, false},
-		{L"VY",		2,			CMDLINEOPT_VY, false},
-		{L"SX",		2,			CMDLINEOPT_SX, false},
-		{L"SY",		2,			CMDLINEOPT_SY, false},
-		{L"WX",		2,			CMDLINEOPT_WX, false},
-		{L"WY",		2,			CMDLINEOPT_WY, false},
-		{L"CODE",	4,			CMDLINEOPT_CODE, false},	// 2002/09/20 Moca _COptWoAから移動
-		{L"TYPE",	4,			CMDLINEOPT_TYPE, false},	//!< タイプ別設定 Mar. 7, 2002 genta
-		{L"GKEY",	4,			CMDLINEOPT_GKEY, false},
-		{L"GREPR",	5,			CMDLINEOPT_GREPR, true},
-		{L"GFILE",	5,			CMDLINEOPT_GFILE, false},
-		{L"GFOLDER",	7,			CMDLINEOPT_GFOLDER, false},
-		{L"GOPT",	4,			CMDLINEOPT_GOPT, false},
-		{L"GCODE",	5,			CMDLINEOPT_GCODE, false},	// 2002/09/21 Moca 追加
-		{L"GROUP",	5,			CMDLINEOPT_GROUP, false},	// 2007.06.26 ryoji
-		{L"M",		1,			CMDLINEOPT_M, false},		// 2009.06.14 syat
-		{L"MTYPE",	5,			CMDLINEOPT_MTYPE, false},	// 2009.06.14 syat
-		{L"PROF",	4,			CMDLINEOPT_PROF, true},	// 2013.12.20 Moca
-		{nullptr, 0, 0}
-	};
-
-	const _CmdLineOpt *ptr;
-	int len = lstrlen( str );
-
-	//	引数がある場合を先に確認
-	for( ptr = _COptWithA; ptr->opt != nullptr; ptr++ )
+	const auto found = std::ranges::find_if(
+		defs,
+		[str, unquoted, &arg] (const auto& def)
 	{
-		if( len >= ptr->len &&	//	長さが足りているか
-			( str[ptr->len] == '=' || str[ptr->len] == ':' ) &&	//	オプション部分の長さチェック
-			wmemicmp( str, ptr->opt, ptr->len ) == 0 )	//	文字列の比較	// 2006.10.25 ryoji memcmp() -> _memicmp()
+		// 値なしオプションは先頭一致してたら有効
+		if (def.vt == VT_EMPTY) return str.starts_with(def.opt);
+
+		// 値ありオプションで、値がないっぽいものは無効
+		const auto pos = def.opt.length();
+		if (str.length() < pos + 1 ||
+			L'=' != str[pos] && L':' != str[pos] ||
+			!str.starts_with(def.opt)) return false;
+
+		// 値部分を切り出す作業変数
+		auto work = str.substr(pos + 1);
+
+		// 引数全体の引用符を外していない場合
+		if (!unquoted &&
+			2 <= work.length() &&
+			work.front() == work.back() &&
+			(L'"' == work.front() || L'\'' == work.front()))
 		{
-			*arg = str + ptr->len + 1;				// 引数開始位置
-			*arglen = len - ptr->len - 1;
-			if (**arg == '"') {						// 引数先頭に"があれば削除
-				(*arg)++;
-				(*arglen)--;
-				if (*arglen > 0 && (*arg)[(*arglen)-1] == '"') {	// 引数末尾に"があれば削除
-					(*arg)[(*arglen)-1] = '\0';
-					(*arglen)--;
-				}
-			}
-			if (*arglen <= 0 && !(ptr->bLen0)) {
-				return 0;		//2010.06.12 syat 値なしはオプションとして認めない
-			}
-			return ptr->value;
+			work.remove_prefix( 1 );
+			work.remove_suffix( 1 );
 		}
+
+		// 数値オプションは値を伴わなければ無効
+		if (def.vt == VT_I4 && work.empty()) return false;
+
+		// 数値または文字列オプションの値部分を呼び元に返す
+		arg = work;
+
+		return true;
+	});
+
+	if (found == defs.end())
+	{
+		return 0;	//	該当無し
 	}
 
-	//	引数がない場合
-	for( ptr = _COptWoA; ptr->opt != nullptr; ptr++ )
-	{
-		if( len == ptr->len &&	//	長さチェック
-			wmemicmp( str, ptr->opt, ptr->len ) == 0 )	//	文字列の比較
-		{
-			*arglen = 0;
-			return ptr->value;
-		}
-	}
-	return 0;	//	該当無し
+	return static_cast<int>(found->value);
 }
 
-/*! 
+/*!
  * コンストラクタ
  *
  * @date 2005/08/24 D.S.Koba ParseCommandLine()変更によりメンバ変数に初期値代入
@@ -303,30 +379,42 @@ CCommandLine::CCommandLine() noexcept
 {
 }
 
+void CCommandLine::AddPath(
+	SFilePath& szPath
+)
+{
+	// パス解決してロングファイル名にする
+	CSakuraEnvironment::ResolvePath(szPath);
+
+	// m_fi.m_szPathに値が入っていない場合
+	if (m_fi.m_szPath.empty()) {
+		m_fi.m_szPath = szPath;
+	}
+	// m_fi.m_szPathに値が入っている場合
+	else {
+		m_vFiles.emplace_back(szPath);
+	}
+}
+
 /*!
  * 実行ファイル名に含まれる数値により文字コードを決定する．
  *
- * @param pszExeFileName 実行ファイル名
- * @param cchExeFileName 実行ファイル名の長さ
+ * @param[in] exeFileName 実行ファイル名
  */
-void CCommandLine::ParseKanjiCodeFromFileName(LPWSTR pszExeFileName, int cchExeFileName)
+void CCommandLine::ParseKanjiCodeFromFileName(
+	const std::filesystem::path& exeFileName
+)
 {
-	for (int i = cchExeFileName - 1; 0 <= i; i--) {
-		if (pszExeFileName[i] == L'.') {
-			pszExeFileName[i] = L'\0';
-			int k = i - 1;
-			for (; 0 < k && WCODE::Is09(pszExeFileName[k]); k--) {}
-			if (k < 0 || !WCODE::Is09(pszExeFileName[k])) {
-				k++;
-			}
-			if (WCODE::Is09(pszExeFileName[k])) {
-				ECodeType n = (ECodeType)_wtoi(&pszExeFileName[k]);
-				if (IsValidCodeOrCPType(n)) {
-					m_fi.m_nCharCode = n;
-				}
-			}
-			break;
-		}
+	const auto fileName = exeFileName.stem().native();
+
+	const auto p0 = fileName.find_last_not_of(L"0123456789");
+	if (std::wstring::npos == p0) return;
+
+	const auto numeric = fileName.substr(p0 + 1);
+	if (const auto nCharCode = ECodeType(std::stoi(numeric));
+		IsValidCodeOrCPType(nCharCode))
+	{
+		m_fi.m_nCharCode = nCharCode;
 	}
 }
 
@@ -345,61 +433,21 @@ void CCommandLine::ParseKanjiCodeFromFileName(LPWSTR pszExeFileName, int cchExeF
 	これが呼び出された時点では共有メモリの初期化が完了していないため，
 	共有メモリにアクセスしてはならない．
 */
-void CCommandLine::ParseCommandLine( LPCWSTR pszCmdLineSrc, bool bResponse )
+void CCommandLine::ParseCommandLine(
+	std::wstring_view cmdline,
+	bool bResponse
+)
 {
 	MY_RUNNINGTIMER( cRunningTimer, L"CCommandLine::Parse" );
 
-	SFilePath szPath;
+	// 先頭にあるパスを拾う
+	SalvageUnquotedPath(cmdline);
 
-	static_assert(
-		decltype(szPath)::size() == decltype(m_fi.m_szPath)::size(),
-		"szPath and m_fi.m_szPath should have same size"
-	);
-
-	bool	bFind = false;				// ファイル名発見フラグ
-	bool	bParseOptDisabled = false;	// 2007.09.09 genta オプション解析を行わなず，ファイル名として扱う
-	int		nPos;
-	int		i = 0;
-	if( pszCmdLineSrc[0] != L'-' ){
-		for( i = 0; i < int(std::size(szPath)); ++i ){
-			if( pszCmdLineSrc[i] == L' ' || pszCmdLineSrc[i] == L'\0' ){
-				/* ファイルの存在をチェック */
-				szPath[i] = L'\0';	// 終端文字
-				if( fexist(szPath) ){
-					bFind = true;
-					break;
-				}
-				if( pszCmdLineSrc[i] == L'\0' ){
-					break;
-				}
-			}
-			szPath[i] = pszCmdLineSrc[i];
-		}
-	}
-	if( bFind ){
-		CSakuraEnvironment::ResolvePath(szPath);
-		m_fi.m_szPath = szPath;
-		nPos = i + 1;
-	}else{
-		m_fi.m_szPath[0] = L'\0';
-		nPos = 0;
-	}
-
-	CNativeW cmResponseFile = L"";
-	std::wstring cmdlineWork{ pszCmdLineSrc };
-	auto pszCmdLineWork = std::data(cmdlineWork);
-	const auto nCmdLineWorkLen = int(std::size(cmdlineWork));
-	LPWSTR pszToken = my_strtok<WCHAR>( pszCmdLineWork, nCmdLineWorkLen, &nPos, L" " );
-	while( pszToken != nullptr )
+	// 残りのコマンドラインを引数に分割し、各個処理する
+	for (const auto& token : SplitLegacyCommandLine(cmdline))
 	{
-		DEBUG_TRACE( L"OPT=[%s]\n", pszToken );
+		DEBUG_TRACE( L"OPT=[%s]\n", token.data() );
 
-		//	2007.09.09 genta オプション判定ルール変更．オプション解析停止と""で囲まれたオプションを考慮
-		if( ( bParseOptDisabled ||
-			! (pszToken[0] == '-' || (pszToken[0] == '"' && pszToken[1] == '-')) )){
-
-			if( pszToken[0] == L'\"' ){
-				CNativeW cmWork;
 				//	Nov. 3, 2005 genta
 				//	末尾のクォーテーションが無い場合を考慮して，
 				//	最後がダブルクォートの場合のみ取り除く
@@ -409,265 +457,275 @@ void CCommandLine::ParseCommandLine( LPCWSTR pszCmdLineSrc, bool bResponse )
 				//	引数がダブルクォート1つの場合に，その1つを最初と最後の1つずつと
 				//	見間違えて，インデックス-1にアクセスしてしまうのを防ぐために長さをチェックする
 				//	ファイル名の後ろにあるOptionを解析するため，ループは継続
-				int len = lstrlen( pszToken + 1 );
-				if( len > 0 ){
-					cmWork.SetString( &pszToken[1], len - ( pszToken[len] == L'"' ? 1 : 0 ));
-					cmWork.Replace( L"\"\"", L"\"" );
-					if( STRUNCATE == ::wcsncpy_s( szPath, cmWork.GetStringPtr(), _TRUNCATE ) ){
-						std::wstring msg;
-						// "%ls\nというファイルを開けません。\nファイルのパスが長すぎます。"
-						strprintf( msg, LS(STR_ERR_FILEPATH_TOO_LONG), cmWork.GetStringPtr() );
-						const WCHAR* msg_str = msg.c_str();
-						MessageBox( nullptr, msg_str, L"FileNameError", MB_OK );
-						szPath[0] = L'\0';
-					}
-				}
-				else {
-					szPath[0] = L'\0';
-				}
-			}
-			else{
-				if( STRUNCATE == ::wcsncpy_s( szPath, pszToken, _TRUNCATE ) ){
-					std::wstring msg;
-					// "%ls\nというファイルを開けません。\nファイルのパスが長すぎます。"
-					strprintf( msg, LS(STR_ERR_FILEPATH_TOO_LONG), pszToken );
-					const WCHAR* msg_str = msg.c_str();
-					MessageBox( nullptr, msg_str, L"FileNameError", MB_OK );
-					szPath[0] = L'\0';
-				}
-			}
 
-			// Nov. 11, 2005 susu
-			// 不正なファイル名のままだとファイル保存時ダイアログが出なくなるので
-			// 簡単なファイルチェックを行うように修正
-			if (const auto path = szPath.str();
-				path.starts_with(L"file:///"))
+		auto work{ token };
+
+		bool unquoted = false;
+
+		if (work.starts_with(L'"'))
+		{
+			if (2 <= work.length() &&
+				work.front() == work.back())
 			{
-				szPath = path.substr(8);	// 8文字スキップ（先頭を捨てる）
+				work.remove_suffix(1);
 			}
 
-			if ( IsInvalidFilenameChars( szPath ) ){
-				std::wstring msg;
-				// "%ls\r\n上記のファイル名は不正です。ファイル名に \\ / : * ? "" < > | の文字は使えません。 "
-				strprintf( msg, LS(STR_CMDLINE_PARSECMD1), szPath );
-				const WCHAR* msg_str = msg.c_str();
-				MessageBox( nullptr, msg_str, L"FileNameError", MB_OK);
-				szPath[0] = L'\0';
-			}
+			work.remove_prefix(1);
 
-			// szPathに値が入っている場合
-			if (szPath[0] != L'\0') {
-				// パス解決してロングファイル名にする
-				CSakuraEnvironment::ResolvePath(szPath);
-
-				// m_fi.m_szPathに値が入っていない場合
-				if (m_fi.m_szPath[0] == L'\0') {
-					m_fi.m_szPath = szPath;
-				}
-				// m_fi.m_szPathに値が入っている場合
-				else {
-					m_vFiles.emplace_back(szPath);
-				}
-			}
+			unquoted = true;
 		}
-		else{
-			if( *pszToken == '"' ){
-				++pszToken;	// 2007.09.09 genta 先頭の"はスキップ
-				auto tokenlen = int(wcslen(pszToken));
-				if( pszToken[ tokenlen-1 ] == '"' ){	// 2009.06.14 syat 末尾の"を取り除く
-					pszToken[ tokenlen-1 ] = '\0';
-				}
-			}
-			++pszToken;	//	先頭の'-'はskip
-			WCHAR *arg = nullptr;
-			int nArgLen;
-			switch( CheckCommandLine( pszToken, &arg, &nArgLen ) ){
-			case CMDLINEOPT_AT:
-				cmResponseFile.SetString( arg, nArgLen );
-				break;
-			case CMDLINEOPT_X: //	X
-				/* 行桁指定を1開始にした */
-				m_fi.m_ptCursor.x = AtoiOptionInt( arg ) - 1;
-				break;
-			case CMDLINEOPT_Y:	//	Y
-				m_fi.m_ptCursor.y = AtoiOptionInt( arg ) - 1;
-				break;
-			case CMDLINEOPT_VX:	// VX
-				/* 行桁指定を1開始にした */
-				m_fi.m_nViewLeftCol = CLayoutInt( AtoiOptionInt( arg ) - 1 );
-				break;
-			case CMDLINEOPT_VY:	//	VY
-				/* 行桁指定を1開始にした */
-				m_fi.m_nViewTopLine = CLayoutInt( AtoiOptionInt( arg ) - 1 );
-				break;
-			case CMDLINEOPT_SX: //	SX
-				m_fi.m_nWindowSizeX = AtoiOptionInt( arg ) - 1;
-				break;
-			case CMDLINEOPT_SY:	//	SY
-				m_fi.m_nWindowSizeY = AtoiOptionInt( arg ) - 1;
-				break;
-			case CMDLINEOPT_WX: //	WX
-				m_fi.m_nWindowOriginX = AtoiOptionInt( arg );
-				break;
-			case CMDLINEOPT_WY:	//	WY
-				m_fi.m_nWindowOriginY = AtoiOptionInt( arg );
-				break;
-			case CMDLINEOPT_TYPE:	//	TYPE
-				// 無条件に値を入れる
-				SetDocType(arg);
-				break;
-			case CMDLINEOPT_CODE:	//	CODE
-				m_fi.m_nCharCode = (ECodeType)AtoiOptionInt( arg );
-				break;
-			case CMDLINEOPT_R:	//	R
-				m_bViewMode = true;
-				break;
-			case CMDLINEOPT_NOWIN:	//	NOWIN
-				m_bNoWindow = true;
-				break;
-			case CMDLINEOPT_GREPMODE:	//	GREPMODE
-				m_bGrepMode = true;
-				// 未設定なら値を入れる
-				if( L'\0' == m_fi.m_szDocType[0] ){
-					SetDocType(L"grepout");
-				}
-				break;
-			case CMDLINEOPT_GREPDLG:	//	GREPDLG
-				m_bGrepDlg = true;
-				break;
-			case CMDLINEOPT_GKEY:	//	GKEY
-				//	前後の""を取り除く
-				m_gi.cmGrepKey.SetString( arg, nArgLen );
-				m_gi.cmGrepKey.Replace( L"\"\"", L"\"" );
-				break;
-			case CMDLINEOPT_GREPR:	//	GREPR
-				//	前後の""を取り除く
-				m_gi.cmGrepRep.SetString( arg, nArgLen );
-				m_gi.cmGrepRep.Replace( L"\"\"", L"\"" );
-				m_gi.bGrepReplace = true;
-				break;
-			case CMDLINEOPT_GFILE:	//	GFILE
-				//	前後の""を取り除く
-				m_gi.cmGrepFile.SetString( arg, nArgLen );
-				m_gi.cmGrepFile.Replace( L"\"\"", L"\"" );
-				break;
-			case CMDLINEOPT_GFOLDER:	//	GFOLDER
-				m_gi.cmGrepFolder.SetString( arg, nArgLen );
-				m_gi.cmGrepFolder.Replace( L"\"\"", L"\"" );
-				break;
-			case CMDLINEOPT_GOPT:	//	GOPT
-				for( ; *arg != '\0' ; ++arg ){
-					switch( *arg ){
-					case 'X':
-						m_gi.bGrepCurFolder = true;	break;
-					case 'U':
-						m_gi.bGrepStdout = true;	break;
-					case 'H':
-						m_gi.bGrepHeader = false;	break;
-					case 'S':
-						// サブフォルダーからも検索する
-						m_gi.bGrepSubFolder = true;	break;
-					case 'L':
-						// 英大文字と英小文字を区別する
-						m_gi.sGrepSearchOption.bLoHiCase = true;	break;
-					case 'R':
-						// 正規表現
-						m_gi.sGrepSearchOption.bRegularExp = true;	break;
-					case 'K':
-						// 文字コード自動判別
-						// 2002/09/21 Moca 互換性保持のための処理
-						m_gi.nGrepCharSet = CODE_AUTODETECT;	break;
-					case 'P':
-						// 結果出力：[行を出力]/該当部分/否マッチ行
-						m_gi.nGrepOutputLineType = 1;	break;
-					case 'N':
-						// 結果出力：行を出力/該当部分/[否マッチ行]
-						m_gi.nGrepOutputLineType = 2;	break;
-					case 'W':
-						// 単語単位で探す
-						m_gi.sGrepSearchOption.bWordOnly = true;	break;
-					case '1':
-						// Grep: 出力形式
-						m_gi.nGrepOutputStyle = 1;	break;
-					case '2':
-						// Grep: 出力形式
-						m_gi.nGrepOutputStyle = 2;	break;
-					case '3':
-						// Grep: 出力形式
-						m_gi.nGrepOutputStyle = 3;	break;
-					case 'F':
-						m_gi.bGrepOutputFileOnly = true;	break;
-					case 'B':
-						m_gi.bGrepOutputBaseFolder = true;	break;
-					case 'D':
-						m_gi.bGrepSeparateFolder = true;	break;
-					case 'C':
-						m_gi.bGrepPaste = true;	break;
-					case 'O':
-						m_gi.bGrepBackup = true;	break;
-					case 'E':
-						// 除外ファイルを正規表現で指定する
-						m_gi.bGrepExceptFileRegexp = true;	break;
-					default:
-						break;
-					}
-				}
-				break;
-			// 2002/09/21 Moca Grepでの文字コードセット 追加
-			case CMDLINEOPT_GCODE:
-				m_gi.nGrepCharSet = (ECodeType)AtoiOptionInt( arg );	break;
-			case CMDLINEOPT_GROUP:	// GROUP	// 2007.06.26 ryoji
-				m_nGroup = AtoiOptionInt( arg );
-				break;
-			case CMDLINEOPT_DEBUGMODE:
-				m_bDebugMode = true;
-				// 2010.06.16 Moca -TYPE=output 扱いとする
-				// 未設定なら値を入れる
-				if( L'\0' == m_fi.m_szDocType[0] ){
-					SetDocType(L"output");
-				}
-				break;
-			case CMDLINEOPT_NOMOREOPT:	// 2007.09.09 genta これ以降引数無効
-				bParseOptDisabled = true;
-				break;
-			case CMDLINEOPT_M:			// 2009.06.14 syat 追加
-				m_cmMacro.SetString( arg, nArgLen );
-				m_cmMacro.Replace( L"\"\"", L"\"" );
-				break;
-			case CMDLINEOPT_MTYPE:		// 2009.06.14 syat 追加
-				m_cmMacroType.SetString( arg, nArgLen );
-				break;
-			case CMDLINEOPT_PROF:		// 2013.12.20 Moca 追加
-				SetProfileName(arg);
-				break;
-			case CMDLINEOPT_PROFMGR:
-				m_bProfileMgr = true;
-				break;
-			default:
-				break;
-			}
+
+		// オプション解析
+		if (!m_ParseOptDisabled &&
+			work.starts_with(L'-'))
+		{
+			// 先頭の '-' を除去して処理する
+			work.remove_prefix(1);
+
+			std::wstring_view arg{};
+			const auto opt = CheckOptionArg(work, unquoted, arg);
+			ParseOptionArg(opt, arg);
+
+			continue;
 		}
-		pszToken = my_strtok<WCHAR>( pszCmdLineWork, nCmdLineWorkLen, &nPos, L" " );
+
+		if (IsInvalidFilenameChars(work)) {
+			// "%ls\r\n上記のファイル名は不正です。ファイル名に \\ / : * ? "" < > | の文字は使えません。 "
+			MessageBoxS(
+				strprintf(LS(STR_CMDLINE_PARSECMD1), work),
+				MB_OK,
+				nullptr,
+				L"FileNameError"
+			);
+
+			continue;
+		}
+
+		decltype(m_fi.m_szPath) szPath{};
+
+		if (!ParseFileName(szPath, work))
+		{
+			// "%ls\nというファイルを開けません。\nファイルのパスが長すぎます。"
+			MessageBoxS(
+				strprintf(LS(STR_ERR_FILEPATH_TOO_LONG), work),
+				MB_OK,
+				nullptr,
+				L"FileNameError"
+			);
+
+			continue;
+		}
+
+		AddPath(szPath);
 	}
 
 	// レスポンスファイル解析
-	if( cmResponseFile.GetStringLength() && bResponse ){
-		CTextInputStream input(cmResponseFile.GetStringPtr());
-		if( !input.Good() ){
-			return;
-		}
-		std::wstring responseData;
-		while(input){
-			// 行の間は空白で区切る(1 行に 1 つずつ書いたオプションが、つながって別のものにならないように)
-			if( !responseData.empty() ){
-				responseData += L' ';
-			}
-			responseData += input.ReadLineW();
-		}
-		ParseCommandLine( responseData.c_str(), false );
+	if (bResponse &&
+		!m_ResponseFile.empty())
+	{
+		const auto argsFromFile = LoadArgsFromFile(m_ResponseFile.native());
+		ParseCommandLine(argsFromFile, false);
 	}
 
 	return;
+}
+
+/*!
+ * @brief コマンドライン先頭にある引用符で囲まれていないファイルパスを救済する
+ *
+ * @param[in, out] cmdline コマンドライン文字列
+ */
+void CCommandLine::SalvageUnquotedPath(
+	std::wstring_view& cmdline
+)
+{
+	if (cmdline.empty()) return;
+
+	if (L'-' == cmdline.front()) return;
+
+	size_t nPos = 0;
+
+	decltype(m_fi.m_szPath) szPath{};
+
+	bool bFound = false;				// ファイル名発見フラグ
+
+	while (!bFound && nPos < cmdline.length())
+	{
+		if (!nPos)
+		{
+			nPos = cmdline.find_first_of(L' ');
+		}
+		else
+		{
+			nPos = cmdline.find_first_of(L' ', nPos + 1);
+		}
+
+		if (std::wstring_view::npos == nPos)
+		{
+			nPos = cmdline.length();
+		}
+
+		if (STRUNCATE != wcsncpy_s(szPath, cmdline, nPos))
+		{
+			bFound = fexist(szPath);
+		}
+	}
+
+	// パスが見付からなければコマンドライン全体を返す
+	if (!bFound) return;
+
+	AddPath(szPath);
+
+	cmdline.remove_prefix(nPos);
+
+	if (!cmdline.empty() &&
+		0 == cmdline.find_first_of(L' '))
+	{
+		cmdline.remove_prefix(1);
+	}
+}
+
+/*!
+ * @brief コマンドオプションの解析
+ *
+ * @param[in] opt オプション番号
+ * @param[in] arg オプションの引数
+ */
+void CCommandLine::ParseOptionArg(
+	int opt,
+	std::wstring_view arg
+)
+{
+	using enum _CommandLineOptions;
+
+	switch (_CommandLineOptions(opt))
+	{
+	case OPT_AT:
+		m_ResponseFile = ParseStrOption(arg, SFilePath::size(), true);
+		break;
+
+	case OPT_X: //	X
+		m_fi.m_ptCursor.x = ParseIntOption(arg) - 1;
+		break;
+
+	case OPT_Y:	//	Y
+		m_fi.m_ptCursor.y = ParseIntOption(arg) - 1;
+		break;
+
+	case OPT_VX:	// VX
+		m_fi.m_nViewLeftCol = CLayoutInt(ParseIntOption(arg)) - 1;
+		break;
+
+	case OPT_VY:	//	VY
+		/* 行桁指定を1開始にした */
+		m_fi.m_nViewTopLine = CLayoutInt(ParseIntOption(arg)) - 1;
+		break;
+
+	case OPT_SX:	//	SX
+		m_fi.m_nWindowSizeX = ParseIntOption(arg);
+		break;
+
+	case OPT_SY:	//	SY
+		m_fi.m_nWindowSizeY = ParseIntOption(arg);
+		break;
+
+	case OPT_WX:	//	WX
+		m_fi.m_nWindowOriginX = ParseIntOption(arg);
+		break;
+
+	case OPT_WY:	//	WY
+		m_fi.m_nWindowOriginY = ParseIntOption(arg);
+		break;
+
+	case OPT_TYPE:	//	TYPE
+		// 無条件に値を入れる
+		SetDocType(arg);
+		break;
+
+	case OPT_CODE:	//	CODE
+		m_fi.m_nCharCode = (ECodeType)ParseIntOption(arg);
+		break;
+
+	case OPT_R:	//	R
+		m_bViewMode = true;
+		break;
+
+	case OPT_NOWIN:	//	NOWIN
+		m_bNoWindow = true;
+		break;
+
+	case OPT_GREPMODE:	//	GREPMODE
+		m_bGrepMode = true;
+		// 未設定なら値を入れる
+		if (m_fi.m_szDocType.empty()) {
+			SetDocType(L"grepout");
+		}
+		break;
+
+	case OPT_GREPDLG:	//	GREPDLG
+		m_bGrepDlg = true;
+		break;
+
+	case OPT_GKEY:	//	GKEY
+		m_gi.cmGrepKey = ParseStrOption(arg, 2048, true);	//要検討
+		break;
+
+	case OPT_GREPR:	//	GREPR
+		m_gi.bGrepReplace = true;
+		m_gi.cmGrepRep = ParseStrOption(arg, 2048, true);	//要検討
+		break;
+
+	case OPT_GFILE:	//	GFILE
+		m_gi.cmGrepFile = ParseStrOption(arg, MAX_GREP_PATH, true);	//要検討
+		break;
+
+	case OPT_GFOLDER:	//	GFOLDER
+		m_gi.cmGrepFolder = ParseStrOption(arg, MAX_GREP_PATH, true);	//要検討
+		break;
+
+	case OPT_GOPT:	//	GOPT
+		m_gi.ParseGOpts(arg);
+		break;
+
+	case OPT_GCODE:
+		m_gi.nGrepCharSet = (ECodeType)ParseIntOption(arg);
+		break;
+
+	case OPT_GROUP:	// GROUP
+		m_nGroup = ParseIntOption(arg);
+		break;
+
+	case OPT_DEBUGMODE:
+		m_bDebugMode = true;
+		// 未設定なら値を入れる
+		if (m_fi.m_szDocType.empty()) {
+			SetDocType(L"output");
+		}
+		break;
+
+	case OPT_NOMOREOPT:
+		m_ParseOptDisabled = true;
+		break;
+
+	case OPT_M:
+		m_cmMacro = ParseStrOption(arg, std::nullopt, true);
+		break;
+
+	case OPT_MTYPE:
+		m_cmMacroType = ParseStrOption(arg, MAX_TYPES_EXTS, true);
+		break;
+
+	case OPT_PROF:
+		SetProfileName(arg);
+		break;
+
+	case OPT_PROFMGR:
+		m_bProfileMgr = true;
+		break;
+
+	default:
+		break;
+	}
 }
 
 void CCommandLine::SetDocType(std::wstring_view newDocType)

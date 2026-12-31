@@ -29,6 +29,7 @@
 #include "mem/CNativeW.h"
 #include "env/DLLSHAREDATA.h"
 #include "env/CSakuraEnvironment.h"
+#include "util/exec/QuoteArg.hpp"
 #include "util/file.h"
 #include "util/os/make_system_error.hpp"
 #include "util/sync/EditorProcessHolder.hpp"
@@ -55,8 +56,6 @@ namespace cxx {
 HWND	FindWindowW(std::wstring_view className, const std::optional<std::wstring>& optWindowName = std::nullopt);
 
 [[noreturn]] void OnTerminated();
-
-std::wstring QuoteArg(const std::wstring_view arg);
 
 template<class T>
 concept DataAndSizeAccessible = requires(const T& value) {
@@ -253,7 +252,7 @@ TEST(OnTerminated, test101)
  */
 TEST(QuoteArg, test001)
 {
-	EXPECT_THAT(cxx::QuoteArg(LR"(途中に"を含む)"), StrEq(LR"("途中に""を含む")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(途中に"を含む)"), StrEq(LR"("途中に""を含む")"));
 }
 
 /*!
@@ -262,7 +261,7 @@ TEST(QuoteArg, test001)
  */
 TEST(QuoteArg, test002)
 {
-	EXPECT_THAT(cxx::QuoteArg(LR"(途中に を含む)"), StrEq(LR"("途中に を含む")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(途中に を含む)"), StrEq(LR"("途中に を含む")"));
 }
 
 /*!
@@ -270,7 +269,7 @@ TEST(QuoteArg, test002)
  */
 TEST(QuoteArg, test003)
 {
-	EXPECT_THAT(cxx::QuoteArg(LR"(-PROF=profile1)"), StrEq(LR"(-PROF=profile1)"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(-PROF=profile1)"), StrEq(LR"(-PROF=profile1)"));
 }
 
 /*!
@@ -278,7 +277,7 @@ TEST(QuoteArg, test003)
  */
 TEST(QuoteArg, test004)
 {
-	EXPECT_THAT(cxx::QuoteArg(LR"( -PROF="profile1")"), StrEq(LR"( -PROF="profile1")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"( -PROF="profile1")"), StrEq(LR"( -PROF="profile1")"));
 }
 
 /*!
@@ -286,9 +285,9 @@ TEST(QuoteArg, test004)
  */
 TEST(QuoteArg, test005)
 {
-	EXPECT_THAT(cxx::QuoteArg(LR"(C:\foo bar\)"), StrEq(LR"("C:\foo bar\\")"));
-	EXPECT_THAT(cxx::QuoteArg(LR"(C:\foo bar\\)"), StrEq(LR"("C:\foo bar\\")"));
-	EXPECT_THAT(cxx::QuoteArg(LR"(C:\foo bar\\\)"), StrEq(LR"("C:\foo bar\\\\")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\)"), StrEq(LR"("C:\foo bar\\\")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\\)"), StrEq(LR"("C:\foo bar\\\\\")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\\\)"), StrEq(LR"("C:\foo bar\\\\\\\")"));
 }
 
 /*!

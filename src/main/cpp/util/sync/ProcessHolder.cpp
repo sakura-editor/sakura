@@ -9,61 +9,20 @@
 
 #include "_main/CCommandLine.h"
 #include "config/system_constants.h"
+#include "util/exec/QuoteArg.hpp"
 #include "util/os/Kernel32.hpp"
 #include "util/os/make_system_error.hpp"
 
+#include <array>
+#include <chrono>
+#include <filesystem>
+#include <format>
+#include <numeric>
+#include <optional>
 #include <system_error>
+#include <vector>
 
 namespace cxx {
-
-/*!
- * @brief コマンドライン引数を引用符で囲む（内部向け）
- *
- * @param arg [in] コマンドライン引数
- * @return 引用符で囲まれたコマンドライン引数
- */
-std::wstring _QuoteArg(const std::wstring_view arg)
-{
-	// 引数の末尾が \ で終わる場合
-	if (0 < arg.length() &&
-		L'\\' == arg.back())
-	{
-		// 末尾の \ を数える
-		if (const auto p0 = arg.find_last_not_of(L'\\');
-			std::wstring_view::npos == p0 ||
-			(arg.length() - p0 + 1) % 2)
-		{
-			// 奇数個なら1個増やして偶数個にする（Windowsの仕様で、そうしないとマズい。）
-			return std::format(LR"("{:s}\")", arg);
-		}
-	}
-	return std::format(LR"("{:s}")", arg);
-}
-
-/*!
- * @brief コマンドライン引数を引用符で囲む
- *
- * @param arg [in] コマンドライン引数
- * @return 引用符で囲まれたコマンドライン引数
- */
-std::wstring QuoteArg(const std::wstring_view arg)
-{
-	const auto endsWithQuote = arg.ends_with(LR"(")");
-	const auto containsQuotes = std::wstring_view::npos != arg.find_first_of(LR"(")");
-	if (const auto needsEscape = std::wstring_view::npos != arg.find_first_of(L"\t ");
-		!endsWithQuote && containsQuotes)
-	{
-		return _QuoteArg(std::regex_replace(arg.data(), std::wregex(LR"(")"), LR"("")"));
-	}
-	else if (!endsWithQuote && needsEscape)
-	{
-		return _QuoteArg(arg);
-	}
-	else
-	{
-		return std::wstring(arg);
-	}
-}
 
 /*!
  * @brief コントロールプロセスを起動する
@@ -202,13 +161,11 @@ std::wstring QuoteArg(const std::wstring_view arg)
 	auto strCommandLine = std::accumulate(
 		args.begin(),
 		args.end(),
-		QuoteArg(exePath.native()),
+		QuoteArgIfNeeded(exePath.native()),
 		[](const std::wstring& a, std::wstring_view b) {
-			return std::format(LR"({} {})", a, QuoteArg(b));
+			return std::format(LR"({} {})", a, QuoteArgIfNeeded(b));
 		}
 	);
-
-	strCommandLine.erase(strCommandLine.cbegin());	// 先頭のスペースを削除
 
 	return Me::CreateProcessW(
 		exePath,

@@ -74,12 +74,10 @@ std::unique_ptr<CProcess> CProcessFactory::CreateInstance(
 	auto& cCommandLine = *cmdLineHolder;
 
 	// 実行ファイル名を取得する
-	std::wstring exeFileName{ GetExeFileName() };
-	auto szExeFileName = exeFileName.data();
-	const auto cchExeFileName = static_cast<int>(exeFileName.length());
+	const auto exeFileName{ GetExeFileName() };
 
 	// 実行ファイル名をもとに漢字コードを固定する．
-	cCommandLine.ParseKanjiCodeFromFileName(szExeFileName, cchExeFileName);
+	cCommandLine.ParseKanjiCodeFromFileName(exeFileName);
 
 	// コマンドラインを解析する
 	cCommandLine.ParseCommandLine(lpCmdLine);

@@ -1,6 +1,6 @@
 ﻿/*! @file */
 /*
-	Copyright (C) 2018-2022, Sakura Editor Organization
+	Copyright (C) 2018-2026, Sakura Editor Organization
 
 	SPDX-License-Identifier: Zlib
 */
@@ -77,15 +77,36 @@
 //
 // #define _CRT_SECURE_NO_WARNINGS
 
-// 標準C++ヘッダー（追加するときは昇順で。）
+// インクルード順に制約があるヘッダー
+// ※順序制約を保つため、必要な場合に限り、このブロックとの二重インクルードを許容する。
+//
+
+// <Windows.h>が内部でインクルードする<winnt.h>は、不完全なNTSTATUSを定義する。
+//   定義が<ntstatus.h>と競合しないように WIN32_NO_STATUS を定義してからインクルードする
+#define WIN32_NO_STATUS
+#include <Windows.h>
+
+// WIN32_NO_STATUSをundefしてから<ntstatus.h>をインクルードする。
+#undef WIN32_NO_STATUS
+#include <ntstatus.h>
+
+// <Windows.h>が定義する型とマクロに依存している。
+#include <windowsx.h>
+
+
+// C++標準ライブラリヘッダー
+//   C標準ライブラリ由来の機能もC++形式で記述する。
+//   追加するときは昇順で。
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cassert>
 #include <chrono>
 #include <climits>
 #include <clocale>
 #include <cmath>
+#include <compare>
 #include <concepts>
 #include <condition_variable>
 #include <cstdarg>
@@ -101,7 +122,9 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
+#include <future>
 #include <initializer_list>
 #include <iostream>
 #include <iterator>
@@ -115,6 +138,7 @@
 #include <new>
 #include <numeric>
 #include <optional>
+#include <ostream>
 #include <ranges>
 #include <regex>
 #include <set>
@@ -124,36 +148,20 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <tuple>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <time.h>
-#include <wchar.h>
 
-// winnt.hによって不完全なNTSTATUSが定義されるのを防ぐ
-#define WIN32_NO_STATUS
-
-// Windowsヘッダー(他のSDKヘッダーとは別格。)
-#include <Windows.h>
-
-// NTSTATUSが定義される設定に戻す
-#undef WIN32_NO_STATUS
-
-// ntstatus.h (他のSDKヘッダーとは別格。)
-// Windows NTのステータスコードNTSTATUSを定義するヘッダー
-#include <ntstatus.h>
-
-// windowsx.h (他のSDKヘッダーとは別格。)
-#include <windowsx.h>
-
-// その他のWindows SDK ヘッダー（ファイル名は最新に合わせる。追加するときは昇順で。）
+// Windows SDKヘッダー
+//   ファイル名は最新SDKに合わせる。
+//   追加するときは昇順で。
 #include <bcrypt.h>
 #include <comdef.h>
 #include <CommCtrl.h>
@@ -168,9 +176,13 @@
 #include <wrl.h>
 #include <wrl/client.h>
 
-// プロジェクト内のファイルだがプリコンパイル対象とする。
-// プリコンパイルの有無がビルドパフォーマンスに大きく影響するため。
+
+// プロジェクト内ヘッダー
+//   プロジェクト内の内部I/Fが定まるまで、何も定義しないこと。
+//   プリコンパイルの有無がビルドパフォーマンスに大きく影響する場合に記述する。
+//   追加するときは昇順で。
 #include "env/DLLSHAREDATA.h"
+
 
 //{{AFX_INSERT_LOCATION}}
 // Microsoft Visual C++ は前行の直前に追加の宣言を挿入します。

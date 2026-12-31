@@ -356,71 +356,103 @@ HWND OpenHtmlHelp(
 	return ::HtmlHelpW( hWnd, szFile, uCmd, data );
 }
 
-/*! ショートカット(.lnk)の解決
-	@date 2009.01.08 ryoji CoInitialize/CoUninitializeを削除（WinMainにOleInitialize/OleUninitializeを追加）
-*/
-BOOL ResolveShortcutLink( HWND hwnd, LPCWSTR lpszLinkFile, LPWSTR lpszPath )
+/*!
+ * @brief ショートカット(.lnk)の解決
+ *
+ * @date 2009.01.08 ryoji CoInitialize/CoUninitializeを削除（WinMainにOleInitialize/OleUninitializeを追加）
+ */
+BOOL ResolveShortcutLink(
+	HWND hwnd,
+	LPCWSTR lpszLinkFile,
+	LPWSTR lpszPath
+)
 {
-	BOOL			bRes;
-	HRESULT			hRes;
-	IShellLink*		pIShellLink;
-	IPersistFile*	pIPersistFile;
-	WIN32_FIND_DATA	wfd;
-	/* 初期化 */
-	pIShellLink = nullptr;
-	pIPersistFile = nullptr;
-	*lpszPath = 0; // assume failure
-	bRes = FALSE;
-
-// 2009.01.08 ryoji CoInitializeを削除（WinMainにOleInitialize追加）
-
-	// Get a pointer to the IShellLink interface.
-//	hRes = 0;
-	WCHAR szAbsLongPath[_MAX_PATH];
-	if( ! ::GetLongFileName( lpszLinkFile, szAbsLongPath ) ){
+	SFilePath szAbsLongPath{};
+	if (!lpszLinkFile ||
+		!::GetLongFileName(lpszLinkFile, szAbsLongPath) ||
+		!lpszPath)
+	{
 		return FALSE;
 	}
+
+	auto buffer = std::span{ lpszPath, _MAX_PATH };
+	wcscpy_s(buffer, L""); // assume failure
 
 	// 2010.08.28 DLL インジェクション対策としてEXEのフォルダーに移動する
 	CCurrentDirectoryBackupPoint dirBack;
 	ChangeCurrentDirectoryToExeDir();
 
-	if( SUCCEEDED( hRes = ::CoCreateInstance( CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLink, (LPVOID *)&pIShellLink ) ) ){
+	cxx::com_pointer<IShellLinkW> pIShellLink = nullptr;
+	cxx::com_pointer<IPersistFile> pIPersistFile = nullptr;
+
+	BOOL bRes = TRUE;
+	try
+	{
+		HRESULT hr;
+
+		// Get a pointer to the IShellLink interface.
+		hr = pIShellLink.CreateInstance(
+			CLSID_ShellLink,
+			nullptr,
+			CLSCTX_INPROC_SERVER
+		);
+		_com_util::CheckError(hr);
+
 		// Get a pointer to the IPersistFile interface.
-		if( SUCCEEDED(hRes = pIShellLink->QueryInterface( IID_IPersistFile, (void**)&pIPersistFile ) ) ){
-			// Load the shortcut.
-			if( SUCCEEDED(hRes = pIPersistFile->Load( szAbsLongPath, STGM_READ ) ) ){
-				// Resolve the link.
-				if( SUCCEEDED( hRes = pIShellLink->Resolve(hwnd, SLR_ANY_MATCH ) ) ){
-					// Get the path to the link target.
-					WCHAR szGotPath[MAX_PATH];
-					szGotPath[0] = L'\0';
-					if( SUCCEEDED( hRes = pIShellLink->GetPath(szGotPath, MAX_PATH, &wfd, SLGP_SHORTPATH ) ) ){
-						// Get the description of the target.
-						WCHAR szDescription[MAX_PATH];
-						if( SUCCEEDED(hRes = pIShellLink->GetDescription(szDescription, MAX_PATH ) ) ){
-							if( L'\0' != szGotPath[0] ){
-								/* 正常終了 */
-								wcscpy_s( lpszPath, _MAX_PATH, szGotPath );
-								bRes = TRUE;
-							}
-						}
-					}
-				}
-			}
-		}
+		hr = pIShellLink->QueryInterface(
+			IID_PPV_ARGS(&pIPersistFile)
+		);
+		_com_util::CheckError(hr);
+
+		// Load the shortcut.
+		hr = pIPersistFile->Load(
+			szAbsLongPath,
+			STGM_READ
+		);
+		_com_util::CheckError(hr);
+
+		// Resolve the link.
+		hr = pIShellLink->Resolve(
+			hwnd,
+			SLR_ANY_MATCH
+		);
+		_com_util::CheckError(hr);
+
+		// Get the path to the link target.
+		SFilePath szGotPath{};
+		WIN32_FIND_DATA	wfd{};
+		hr = pIShellLink->GetPath(	//この関数は _MAX_PATH超 に非対応
+			szGotPath,
+			int(std::size(szGotPath)),
+			&wfd,
+			SLGP_SHORTPATH
+		);
+		_com_util::CheckError(hr);
+
+		// Get the description of the target.
+		SFilePath szDescription{};
+		hr = pIShellLink->GetDescription(
+			szDescription,
+			int(std::size(szDescription))
+		);
+		_com_util::CheckError(hr);
+
+		bRes =
+			!szGotPath.empty() &&
+			STRUNCATE != wcscpy_s(buffer, szGotPath);
 	}
+	// 例外が発生した場合
+	catch (const _com_error&)
+	{
+		bRes = FALSE;
+	}
+
 	// Release the pointer to the IPersistFile interface.
-	if( nullptr != pIPersistFile ){
-		pIPersistFile->Release();
-		pIPersistFile = nullptr;
-	}
+	pIPersistFile = nullptr;
+
 	// Release the pointer to the IShellLink interface.
-	if( nullptr != pIShellLink ){
-		pIShellLink->Release();
-		pIShellLink = nullptr;
-	}
-// 2009.01.08 ryoji CoUninitializeを削除（WinMainにOleUninitialize追加）
+	pIShellLink = nullptr;
+
 	return bRes;
 }
 
