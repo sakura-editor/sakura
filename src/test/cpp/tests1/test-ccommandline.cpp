@@ -443,6 +443,11 @@ TEST(CCommandLine, ParseDocCode)
 	cCommandLine.ParseCommandLine(L"-CODE=4", false);
 	EXPECT_EQ(CODE_UTF8, cCommandLine.GetDocCode());
 
+	// 実行ファイル名に数値を含まない場合の例
+	cCommandLine.ParseKanjiCodeFromFileName(L"sakura.exe");
+	cCommandLine.ParseCommandLine(L"", false);
+	EXPECT_EQ(CODE_UTF8, cCommandLine.GetDocCode());
+
 	// 実行ファイル名に1(=JIS)を含む場合の例
 	cCommandLine.ParseKanjiCodeFromFileName(L"sakura1.exe");
 	cCommandLine.ParseCommandLine(L"", false);
