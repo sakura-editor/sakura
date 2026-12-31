@@ -19,7 +19,7 @@
 #include "sakura_rc.h"
 #include "config/system_constants.h"
 
-static CMutex g_cKeywordMutex( FALSE, GSTR_MUTEX_SAKURA_KEYWORD );
+static CMutex g_cKeywordMutex{ GSTR_MUTEX_SAKURA_KEYWORD };
 
 /*!
  * 共有データの参照を取得する

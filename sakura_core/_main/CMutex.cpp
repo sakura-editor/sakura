@@ -14,7 +14,6 @@
 #include "StdAfx.h"
 #include "_main/CMutex.h"
 
-#include "basis/primitive.h"
 #include "util/sync/HandleHolder.hpp"
 
 /*!
@@ -24,32 +23,10 @@
  */
 CMutex::CMutex(
 	std::wstring_view name,
-	LPSECURITY_ATTRIBUTES psa,
-	bool bInitialOwner
+	LPSECURITY_ATTRIBUTES psa
 )
 	: m_Name{ name }
 	, m_pSa{ psa }
-	, m_bInitialOwner{ bInitialOwner }
-{
-}
-
-/*!
- * @brief コンストラクタ
- *
- * 構築時にはミューテックスを作成しない。初回Lock()時に作成する。
- *
- * 既存コード互換用
- */
-CMutex::CMutex(
-	BOOL bInitialOwner,
-	LPCWSTR pszName,
-	LPSECURITY_ATTRIBUTES psa
-)
-	: CMutex(
-		cxx::NullTerminatedString<WCHAR>{ pszName }.str(),
-		psa,
-		bInitialOwner != FALSE
-	)
 {
 }
 
@@ -70,7 +47,7 @@ bool CMutex::Lock(
 	if (!m_hObj) {
 		m_hObj = MutexHandle::CreateMutexW(
 			m_pSa,
-			m_bInitialOwner,
+			false,	// 所有は下の待機で取る。作るときにも所有すると、1回の解放では放せない
 			m_Name
 		);
 	}
