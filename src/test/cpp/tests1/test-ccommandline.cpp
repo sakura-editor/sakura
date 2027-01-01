@@ -1189,11 +1189,22 @@ INSTANTIATE_TEST_SUITE_P(CommandLineArgCases
 		CommandLineArgTestParam{ LR"(途中に"を含む)",	LR"(途中に""を含む)" },
 		CommandLineArgTestParam{ LR"(途中に を含む)",	LR"(途中に を含む)" },
 		CommandLineArgTestParam{ LR"(途中に\tを含む)",	LR"(途中に\tを含む)" },
-		CommandLineArgTestParam{ LR"(途中に\"を含む)",	LR"(途中に\\\"を含む)" },
-		CommandLineArgTestParam{ LR"(途中に\\"を含む)",	LR"(途中に\\\\\"を含む)" },
-		CommandLineArgTestParam{ LR"(末尾に\)",			LR"(末尾に\\\)" },
-		CommandLineArgTestParam{ LR"(末尾に\\)",		LR"(末尾に\\\\\)" }
+		CommandLineArgTestParam{ LR"(途中に\"を含む)",	LR"(途中に\\""を含む)" },
+		CommandLineArgTestParam{ LR"(途中に\\"を含む)",	LR"(途中に\\\\""を含む)" },
+		CommandLineArgTestParam{ LR"(末尾に\)",			LR"(末尾に\\)" },
+		CommandLineArgTestParam{ LR"(末尾に\\)",		LR"(末尾に\\\\)" },
+		CommandLineArgTestParam{ LR"(末尾に\")",		LR"(末尾に\\"")" }
 	)
 );
+
+/*!
+ * @brief コマンドライン引数テスト：VCランタイムの書き方の \" の読み取り
+ */
+TEST(ParseArg, EscapedQuote)
+{
+	EXPECT_THAT(cxx::ParseArg(LR"("途中に\"を含む")"), StrEq(LR"(途中に"を含む)"));
+	EXPECT_THAT(cxx::ParseArg(LR"("途中に\\\"を含む")"), StrEq(LR"(途中に\"を含む)"));
+	EXPECT_THAT(cxx::ParseArg(LR"("a\"""b""c")"), StrEq(LR"(a""b"c)"));
+}
 
 } // namespace winmain

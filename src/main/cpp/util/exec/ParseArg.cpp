@@ -87,7 +87,9 @@ std::wstring ParseArg(
 		replaceTrailingBackSlashes(buffer);
 		buffer += L'\"';
 
-		work.remove_prefix(p1 + 1);
+		// \ が偶数個のときは、続く "" が1つの引用符を表す
+		const auto isDoubled = !(p1 % 2) && work.substr(p1).starts_with(LR"("")");
+		work.remove_prefix(p1 + (isDoubled ? 2 : 1));
 	}
 
 	replaceTrailingBackSlashes(buffer);
