@@ -41,10 +41,12 @@ std::wstring ParseArg(
 		if (buffer.empty()) return;
 		if (L'\\' != buffer.back()) return;
 
+		// 末尾に続く \ を除いた長さ。npos + 1 の桁あふれを避ける
 		const auto p0 = buffer.find_last_not_of(L'\\');
-		const auto p1 = buffer.length() - (p0 + 1);
+		const auto length = std::wstring::npos == p0 ? 0 : p0 + 1;
+		const auto p1 = buffer.length() - length;
 
-		buffer.resize(p0 + 1);
+		buffer.resize(length);
 
 		buffer.append(size_t(p1 / 2), L'\\');
 	};
