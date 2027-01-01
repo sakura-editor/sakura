@@ -257,6 +257,9 @@ jobs:
     runs-on: *windows_runner
     needs: [build-vcpkg, build-chm]
 
+    env:
+      OutputAsm: 'true'
+
     permissions:
       contents: read
       packages: read
