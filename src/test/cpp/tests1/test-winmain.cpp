@@ -1039,6 +1039,38 @@ TEST_F(WinMainFuncTest, CreateControlProcess106)
 	);
 }
 
+/*!
+ * @brief wWinMainがCランタイムのロケールを日本語にすることのテスト
+ *  検索に使う towlower() は、ASCII以外の文字をロケールに従って変換する。
+ */
+TEST_F(WinMainFuncTest, SetJapaneseLocale)
+{
+	EXPECT_EXIT({
+			Kernel32::setInstance<MockKernel32>();
+
+			auto pKernel32 = (MockKernel32*)Kernel32::getInstance();
+
+			SetUpSelectLang();
+
+			// ロケールの設定だけを見たいので、コントロールプロセスの初期化を失敗させて終わらせる
+			EXPECT_CALL(*pKernel32, CreateMutexW(_, _, _))
+				.WillOnce(testing::Throw(basis::make_initialization_error(L"dummy")));
+
+			::setlocale(LC_ALL, "C");
+
+			const auto hInstance = G_AppInstance();
+			auto cmdLine =std::wstring{ LR"(-NOWIN -PROF="")" };
+			wWinMain(hInstance, nullptr, std::data(cmdLine), SW_SHOWDEFAULT);
+
+			Kernel32::resetInstance();
+
+			exit(L'ａ' == towlower(L'Ａ') ? 0 : 1);
+		},
+		::testing::ExitedWithCode(0),
+		".*"
+	);
+}
+
 #if defined(_MSC_VER)
 
 /*!

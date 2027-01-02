@@ -79,7 +79,7 @@ int WINAPI wWinMain(
 	}
 
 	// Cランタイムのロケールを日本語に設定する
-	::setlocale(LC_ALL, "Japanese-Japan.932");
+	::setlocale(LC_ALL, "Japanese_Japan.932");
 	
 	// COMライブラリを初期化する(失敗したら即終了する)
 	auto oleInit = cxx::OleInit();
