@@ -34,11 +34,9 @@ namespace cxx {
 	const std::optional<std::wstring_view>& optProfileName
 )
 {
-	// 初期化完了イベントの名前を決める
+	// 初期化完了イベントの名前を決める（プロファイル名の省略時は、プロセスのプロファイル名を使う）
 	SFilePath initEventName{ GSTR_EVENT_SAKURA_CP_INITIALIZED };
-	if (optProfileName.has_value()) {
-		initEventName += *optProfileName;
-	}
+	initEventName += optProfileName.value_or(GetProfileName());
 
 	// プロセス起動前に初期化完了イベントを作成する
 	cxx::HandleHolder hEvent = ::CreateEventW(nullptr, TRUE, FALSE, initEventName);
