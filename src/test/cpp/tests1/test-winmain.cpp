@@ -282,13 +282,13 @@ TEST(QuoteArg, test004)
 }
 
 /*!
- * 末尾の連続するバックスラッシュが奇数個の場合は1個追加する
+ * 末尾の連続するバックスラッシュは2倍にする（閉じ引用符の直前を偶数個にする）
  */
 TEST(QuoteArg, test005)
 {
-	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\)"), StrEq(LR"("C:\foo bar\\\")"));
-	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\\)"), StrEq(LR"("C:\foo bar\\\\\")"));
-	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\\\)"), StrEq(LR"("C:\foo bar\\\\\\\")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\)"), StrEq(LR"("C:\foo bar\\")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\\)"), StrEq(LR"("C:\foo bar\\\\")"));
+	EXPECT_THAT(cxx::QuoteArgIfNeeded(LR"(C:\foo bar\\\)"), StrEq(LR"("C:\foo bar\\\\\\")"));
 }
 
 /*!

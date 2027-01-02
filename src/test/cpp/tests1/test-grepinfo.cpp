@@ -366,6 +366,27 @@ TEST(GrepInfo, MakeCommandLine_RoundTrip)
 
 /*!
  * @brief GrepInfo::MakeCommandLine() のテスト
+ *  \ や \" で終わる検索キー・置換後の文字列・フォルダーも、解析で元に戻る(ドライブの直下のフォルダーは \ で終わる)
+ */
+TEST(GrepInfo, MakeCommandLine_TrailingBackslashRoundTrip)
+{
+	for (const auto& key : { LR"(key)", LR"(\)", LR"(\\)", LR"(C:\a b\)", LR"(\")", LR"("\")" }) {
+		GrepInfo gi;
+		gi.cmGrepKey.SetString(key);
+		gi.cmGrepRep.SetString(key);
+		gi.bGrepReplace = true;
+		gi.cmGrepFile.SetString(L"*.txt");
+		gi.cmGrepFolder.SetString(LR"(C:\)");
+		gi.bGrepSubFolder = true;
+
+		CCommandLine cCommandLine;
+		cCommandLine.ParseCommandLine(gi.MakeCommandLine().c_str(), false);
+		EXPECT_THAT(cCommandLine.GetGrepInfoRef() == gi, IsTrue()) << gi.MakeCommandLine();
+	}
+}
+
+/*!
+ * @brief GrepInfo::MakeCommandLine() のテスト
  *  結果出力(該当部分・該当行・否ヒット行)と結果出力形式(1〜3)の組み合わせが、解析で元に戻る
  */
 TEST(GrepInfo, MakeCommandLine_OutputRoundTrip)
