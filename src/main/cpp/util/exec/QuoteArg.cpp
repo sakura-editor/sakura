@@ -16,9 +16,7 @@ namespace cxx {
  * 引用符ルール
  * ・空白を含む引数は引用符で囲む。
  * ・引用符を含む引数は、引用符を二重化して引用符で囲む。
- * ・引用符の直前に \ がある場合、\ の数を調整する。
- * 　・引数の途中に現われる場合、直前の \ は奇数個でなければならない。
- * 　・引数の末尾に現われる場合、直前の \ は偶数個でなければならない。
+ * ・引用符の直前にある \ は、2倍にして偶数個にする。引数の末尾にある \ も同じ（閉じ引用符の直前になる）。
  *
  * @param arg [in] コマンドライン引数
  * @return 引用符で囲まれたコマンドライン引数
@@ -37,17 +35,11 @@ std::wstring QuoteArg(const std::wstring_view arg)
 		{
 			++backSlashCount;
 		}
-		// 引用符を検出したら、直前の \ の各を調べる
-		// 直前に \ が現われない場合、" を二重化する
-		else if (L'"' == ch &&
-			!backSlashCount)
-		{
-			buffer += L'"';
-		}
-		// 直前に \ が現われる場合、\ のを調整する
+		// 引用符を検出したら、直前の \ を2倍にして、" を二重化する
 		else if (L'"' == ch)
 		{
-			buffer.append(backSlashCount + 1, L'\\');
+			buffer.append(backSlashCount, L'\\');
+			buffer += L'"';
 
 			backSlashCount = 0;
 		}
@@ -64,7 +56,7 @@ std::wstring QuoteArg(const std::wstring_view arg)
 		0 < c &&
 		L'\\' == buffer.back())
 	{
-		buffer.append(c + 1, L'\\');
+		buffer.append(c, L'\\');
 	}
 
 	return std::format(LR"("{:s}")", buffer);

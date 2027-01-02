@@ -27,9 +27,13 @@
 #include "mem/CNativeW.h"
 #include "env/DLLSHAREDATA.h"
 #include "env/CDataProfile.h"
+#include "apiwrap/StdControl.h"
 #include "util/file.h"
 
+#include "dlg/ModalDialogCloser.hpp"
 #include "window/TrayWndTestSuite.hpp"
+
+#include "sakura_rc.h"
 
 /*!
  * プロファイルマネージャ設定ファイルを使うテストのためのフィクスチャクラス
@@ -174,6 +178,74 @@ TEST_F( CDlgProfileMgrTest, TrySelectProfile_006 )
 	// プロファイルマネージャー設定が空定義ならプロファイルは確定しない
 	ASSERT_FALSE( CDlgProfileMgr::TrySelectProfile(pCommandLine.get()) );
 }
+
+/*!
+ * プロファイルマネージャを表示して起動するテストのためのフィクスチャクラス
+ *
+ * パラメーターは、一覧で選ぶ位置と、そのプロファイル名。
+ */
+struct ProfileSelectTest : public ::testing::TestWithParam<std::tuple<int, LPCWSTR>> {
+	/*!
+	 * プロファイルマネージャ設定ファイルのパス
+	 */
+	std::filesystem::path profileMgrIniPath = GetExeFileName().replace_extension().concat(L"_prof.ini");
+
+	/*!
+	 * テストが起動される直前に毎回呼ばれる関数
+	 */
+	void SetUp() override {
+		// プロファイル設定を作る
+		CDataProfile cProfile;
+		cProfile.SetWritingMode();
+		cProfile.SetProfileData(L"Profile", L"szDllLanguage", L"");
+		cProfile.SetProfileData(L"Profile", L"nDefaultIndex", L"-1");
+		cProfile.SetProfileData(L"Profile", L"nCount", L"1");
+		cProfile.SetProfileData(L"Profile", L"P[1]", L"保存用");
+		cProfile.SetProfileData(L"Profile", L"bDefaultSelect", L"0");
+		ASSERT_TRUE(cProfile.WriteProfile(profileMgrIniPath.c_str(), L"Sakura Profile ini"));
+	}
+
+	/*!
+	 * テストが実行された直後に毎回呼ばれる関数
+	 */
+	void TearDown() override {
+		// プロファイル設定を削除する
+		std::error_code ec;
+		std::filesystem::remove(profileMgrIniPath, ec);
+	}
+};
+
+/*!
+ * @brief プロファイルマネージャで選んだプロファイルの扱いを確認するテスト
+ *
+ * コマンドラインで指定されたものとして扱わないと、コントロールプロセスや新しいウインドウに
+ * -PROF= が渡らず、選んだプロファイルで起動しない。
+ */
+TEST_P(ProfileSelectTest, CreateInstance)
+{
+	// 一覧からプロファイルを選んで起動する
+	const auto nIndex = std::get<0>(GetParam());
+	dialog::ModalDialogCloser closer(L"プロファイルマネージャ", [nIndex] (HWND hWndDlg) {
+		ApiWrap::List_SetCurSel(::GetDlgItem(hWndDlg, IDC_LIST_PROFILE), nIndex);
+		::SendMessageW(hWndDlg, WM_COMMAND, IDOK, 0L);
+	});
+	const auto process = CProcessFactory().CreateInstance(L"-PROFMGR");
+	ASSERT_THAT(process, NotNull());
+
+	EXPECT_THAT(CCommandLine::getInstance()->IsSetProfile(), IsTrue());
+	EXPECT_THAT(GetProfileName(), StrEq(std::get<1>(GetParam())));
+}
+
+/*!
+ * @brief パラメータテストをインスタンス化する
+ */
+INSTANTIATE_TEST_SUITE_P(CProcessFactory
+	, ProfileSelectTest
+	, ::testing::Values(
+		std::make_tuple(0, L""),		// (default)
+		std::make_tuple(1, L"保存用")
+	)
+);
 
 /*!
  * @brief プロファイルマネージャ設定ファイルパスの取得
